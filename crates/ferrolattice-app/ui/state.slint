@@ -133,24 +133,6 @@ export global AppState {
     in-out property <bool> viewer-loading: false;
     in-out property <image> viewer-image;
     in-out property <string> viewer-title;
-    // Video player (overlay). The frames come from the built-in decoder.
-    in-out property <bool> video-open: false;
-    in-out property <bool> video-loading: false;
-    in-out property <bool> video-playing: false;
-    in-out property <bool> video-ended: false;
-    in-out property <bool> video-has-audio: true;
-    in-out property <bool> video-fullscreen: false;
-    in-out property <image> video-frame;
-    in-out property <string> video-title;
-    in-out property <int> video-position-ms: 0;
-    in-out property <int> video-duration-ms: 0;
-    in-out property <float> video-volume: 1.0;
-    callback video-toggle();
-    callback video-seek(int);
-    callback video-set-volume(float);
-    callback video-close();
-    callback video-save();
-    callback video-toggle-fullscreen();
     // Dialog before sending a file: preview, name, size, files still waiting.
     in-out property <bool> send-open: false;
     in-out property <bool> send-has-preview: false;

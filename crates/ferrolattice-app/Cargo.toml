@@ -20,7 +20,6 @@ chrono.workspace = true
 directories.workspace = true
 ferrolattice-core.workspace = true
 ferrolattice-theme.workspace = true
-ferrolattice-video.workspace = true
 image.workspace = true
 rfd.workspace = true
 serde.workspace = true

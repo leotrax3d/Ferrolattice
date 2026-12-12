@@ -169,7 +169,7 @@ export component MainWindow inherits Window {
         }
 
         capture-key-pressed(event) => {
-            if !self.chats-active || AppState.viewer-open || AppState.video-open || AppState.send-open || AppState.forward-open || AppState.browse-open {
+            if !self.chats-active || AppState.viewer-open || AppState.send-open || AppState.forward-open || AppState.browse-open {
                 return reject;
             }
             if People.confirm != 0 || People.dialog != 0 || People.info-open {
@@ -217,7 +217,7 @@ export component MainWindow inherits Window {
         }
 
         key-pressed(event) => {
-            if event.text != Key.Escape || !self.chats-active || AppState.viewer-open || AppState.video-open || AppState.send-open || AppState.forward-open || AppState.browse-open {
+            if event.text != Key.Escape || !self.chats-active || AppState.viewer-open || AppState.send-open || AppState.forward-open || AppState.browse-open {
                 return reject;
             }
             if AppState.search-text != "" {

@@ -2596,11 +2596,6 @@ msgid "You could not leave this chat. Please try again."
 msgstr "Du konntest den Chat nicht verlassen. Bitte versuche es noch einmal."
 
 #: ui/*.slint
-msgctxt "Errors"
-msgid "This video format cannot be played in Ferrolattice. It opens in your video player instead."
-msgstr "Dieses Videoformat kann in Ferrolattice nicht abgespielt werden. Es wird stattdessen in deinem Videoprogramm geöffnet."
-
-#: ui/*.slint
 msgctxt "VideoViewer"
 msgid "Loading…"
 msgstr "Wird geladen…"
