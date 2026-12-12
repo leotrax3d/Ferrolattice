@@ -310,7 +310,10 @@ async fn encrypted_dm_send_and_receive() -> TestResult {
     app.session_state(SessionVerification::Verified).await?;
 
     let room_id = dm_from_bob(&bob, &alice_id, &mut app).await?;
-    assert!(app.room(&room_id).is_some_and(|r| r.is_encrypted));
+    assert!(
+        app.room(&room_id)
+            .is_some_and(|r| r.is_encrypted == Some(true))
+    );
 
     let room = bob.get_room(&room_id).ok_or("bob lost the room")?;
     assert!(room.latest_encryption_state().await?.is_encrypted());

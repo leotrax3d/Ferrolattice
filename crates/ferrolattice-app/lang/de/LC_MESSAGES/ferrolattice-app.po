@@ -3040,3 +3040,7 @@ msgstr "Blockierung aufheben"
 msgctxt "SettingsPage"
 msgid "Privacy"
 msgstr "Datenschutz"
+
+msgctxt "People"
+msgid "Images"
+msgstr "Bilder"

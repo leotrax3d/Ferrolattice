@@ -190,12 +190,20 @@ pub fn install(window: &MainWindow) {
 
 /// Runs a file dialog for one picture on a helper thread.
 fn pick_image(done: impl FnOnce(&mut Ui, Option<PathBuf>) + Send + 'static) {
+    let Some(filter_name) = with(|ui| {
+        ui.window
+            .upgrade()
+            .map(|w| w.global::<People>().get_image_filter_name().to_string())
+    })
+    .flatten() else {
+        return;
+    };
     let spawned = std::thread::Builder::new()
         .name("ferrolattice-dialog".to_owned())
         .spawn(move || {
             let path = rfd::FileDialog::new()
                 .set_title("Ferrolattice")
-                .add_filter("Image", &["png", "jpg", "jpeg", "webp", "gif"])
+                .add_filter(filter_name, &["png", "jpg", "jpeg", "webp", "gif"])
                 .pick_file();
             let _ = slint::invoke_from_event_loop(move || {
                 with(|ui| done(ui, path));
