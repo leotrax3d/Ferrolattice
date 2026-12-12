@@ -23,6 +23,8 @@ export global AppState {
     in-out property <bool> chat-open: false;
     in-out property <bool> invite-open: false;
     in-out property <string> room-title;
+    in-out property <bool> room-muted;
+    callback toggle-mute();
     in-out property <string> room-initials;
     in-out property <int> room-color-index;
     in-out property <image> room-avatar;

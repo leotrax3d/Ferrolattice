@@ -59,6 +59,8 @@ slint-build = "1.19.1"
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 tokio = { version = "1.54.2", default-features = false }
+ksni = "0.3.9"
+tray-icon = { version = "0.26.1", default-features = false }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "env-filter", "ansi"] }
 url = "2.5.9"

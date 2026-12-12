@@ -352,7 +352,7 @@ pub(crate) fn timeline_item(item: &timeline::TimelineItem, own: &UserId) -> Time
 
 /// Builds the room list entry of `room`. Avatar paths are filled in later by
 /// the caller.
-pub(crate) async fn room_summary(room: &Room) -> RoomSummary {
+pub(crate) async fn room_summary(room: &Room, is_muted: bool) -> RoomSummary {
     use matrix_sdk_ui::timeline::RoomExt as _;
 
     let name = match room.cached_display_name() {
@@ -425,10 +425,7 @@ pub(crate) async fn room_summary(room: &Room) -> RoomSummary {
         unread_mentions: room.num_unread_mentions(),
         unread_notifications: room.num_unread_notifications(),
         marked_unread: room.is_marked_unread(),
-        is_muted: matches!(
-            room.cached_user_defined_notification_mode(),
-            Some(matrix_sdk::notification_settings::RoomNotificationMode::Mute)
-        ),
+        is_muted,
         last_message,
         timestamp_ms: room.latest_event_timestamp().map_or(0, millis),
     }

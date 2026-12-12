@@ -1919,3 +1919,51 @@ msgstr "Abbrechen"
 msgctxt "Errors"
 msgid "Could not find the original message. Load older messages and try again."
 msgstr "Die ursprüngliche Nachricht wurde nicht gefunden. Lade ältere Nachrichten und versuche es erneut."
+
+msgctxt "Setup"
+msgid "Open Ferrolattice"
+msgstr "Ferrolattice öffnen"
+
+msgctxt "Setup"
+msgid "Do not disturb"
+msgstr "Nicht stören"
+
+msgctxt "Setup"
+msgid "Quit"
+msgstr "Beenden"
+
+msgctxt "Setup"
+msgid "Open chat"
+msgstr "Chat öffnen"
+
+msgctxt "Setup"
+msgid "Reply"
+msgstr "Antworten"
+
+msgctxt "Setup"
+msgid "New message"
+msgstr "Neue Nachricht"
+
+msgctxt "NotificationStep"
+msgid "Waiting for your system to confirm…"
+msgstr "Warte auf die Bestätigung des Systems…"
+
+msgctxt "NotificationStep"
+msgid "Could not change automatic startup. Check your system settings."
+msgstr "Der Autostart konnte nicht geändert werden. Prüfe deine Systemeinstellungen."
+
+msgctxt "NotificationStep"
+msgid "Keep running in the tray when the window closes"
+msgstr "Nach dem Schließen des Fensters im Infobereich weiterlaufen"
+
+msgctxt "NotificationStep"
+msgid "No system tray detected. Ferrolattice will open in a window."
+msgstr "Kein Infobereich erkannt. Ferrolattice startet in einem Fenster."
+
+msgctxt "ChatHeader"
+msgid "Mute chat"
+msgstr "Chat stummschalten"
+
+msgctxt "ChatHeader"
+msgid "Unmute chat"
+msgstr "Stummschaltung aufheben"

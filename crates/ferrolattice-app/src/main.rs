@@ -3,17 +3,21 @@
 // Release builds on Windows are GUI programs without a console window.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod autostart;
 mod bridge;
 mod convert;
 mod emoji;
 mod errors;
 mod format;
+mod instance;
 mod lists;
 mod media;
+mod notifications;
 mod platform;
 mod settings;
 mod state;
 mod theme;
+mod tray;
 mod wallpaper;
 
 use anyhow::Context as _;
@@ -23,12 +27,27 @@ slint::include_modules!();
 
 fn main() -> anyhow::Result<()> {
     init_logging();
+    let theme_demo = std::env::args().any(|a| a == "--theme-demo");
+    let minimized = std::env::args().any(|a| a == "--minimized");
+    // A second start only asks the running instance to come forward.
+    let instance = if theme_demo {
+        None
+    } else {
+        match instance::Instance::acquire(ferrolattice_core::MOCK_BACKEND_ENABLED) {
+            Ok(Some(instance)) => Some(std::rc::Rc::new(instance)),
+            Ok(None) => return Ok(()),
+            Err(error) => {
+                tracing::warn!(%error, "single-instance check failed; continuing");
+                None
+            }
+        }
+    };
     // Create the window first: this initializes the Slint backend, which
     // `invoke_from_event_loop` in the event bridge relies on.
     let window = MainWindow::new().context("could not create the main window")?;
 
     // `--theme-demo` shows the page with all design tokens (see CLAUDE.md).
-    window.set_show_theme_demo(std::env::args().any(|a| a == "--theme-demo"));
+    window.set_show_theme_demo(theme_demo);
     let preferences = settings::install(&window);
     let _theme_timer = theme::init(&window, preferences);
     if window.get_show_theme_demo() {
@@ -39,8 +58,12 @@ fn main() -> anyhow::Result<()> {
     let bridge = bridge::spawn(events)?;
 
     state::install(&window, backend);
+    // Keeps the desktop timer (tray, notifications, activation) alive.
+    let _desktop_timer = state::install_desktop(&window, instance, minimized)
+        .context("could not show the main window")?;
 
-    window.run().context("the UI event loop failed")?;
+    slint::run_event_loop_until_quit().context("the UI event loop failed")?;
+    state::shutdown_desktop();
 
     // Take the handle out of the UI state again: shutting down joins the thread.
     if let Some(backend) = state::take_backend() {
