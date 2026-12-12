@@ -13,9 +13,7 @@ use matrix_sdk::{
     media::{MediaFormat, MediaRequestParameters, MediaThumbnailSettings},
     ruma::{
         OwnedUserId, RoomId, UInt, UserId,
-        api::client::{
-            authenticated_media::get_media_preview, room::create_room, user_directory::search_users,
-        },
+        api::client::{authenticated_media::get_media_preview, room::create_room},
         events::room::power_levels::UserPowerLevel,
         events::{
             InitialStateEvent, StateEventType,
@@ -323,14 +321,13 @@ impl Chat {
                 avatar_url: None,
             }));
         }
-        let response: search_users::v3::Response = self
-            .client
-            .search_users(term, SEARCH_LIMIT)
-            .await
-            .map_err(|error| {
-                tracing::warn!(%error, "user directory search failed");
-                CoreError::User(UserError::UserSearchFailed)
-            })?;
+        let Ok(response) = self.client.search_users(term, SEARCH_LIMIT).await else {
+            if users.is_empty() {
+                tracing::warn!("user directory search failed");
+                return Err(UserError::UserSearchFailed.into());
+            }
+            return Ok(users);
+        };
         for user in response.results {
             if user.user_id == own || users.iter().any(|u| u.user_id == user.user_id.as_str()) {
                 continue;
