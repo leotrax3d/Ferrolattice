@@ -186,7 +186,7 @@ mod native {
                         button: MouseButton::Left,
                         button_state: MouseButtonState::Up,
                         ..
-                    } if &id == self.icon.id() => Some(Action::Open),
+                    } if id == *self.icon.id() => Some(Action::Open),
                     _ => None,
                 })
         }

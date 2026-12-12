@@ -20,6 +20,7 @@ pub enum Action {
 
 #[derive(Clone, Default)]
 struct Labels {
+    #[cfg_attr(windows, allow(dead_code))]
     open: String,
     reply: String,
 }
@@ -495,13 +496,12 @@ mod native {
                 Request::Show(generation, alert)
                     if generation == active.load(Ordering::Relaxed) =>
                 {
-                    match show(&notifier, &alert, generation, actions.clone()) {
-                        Ok(toast) => {
-                            if let Some(previous) = shown.insert(alert.room_id, toast) {
-                                let _ = notifier.Hide(&previous);
-                            }
+                    if let Ok(toast) = show(&notifier, &alert, generation, actions.clone()) {
+                        if let Some(previous) = shown.insert(alert.room_id, toast) {
+                            let _ = notifier.Hide(&previous);
                         }
-                        Err(_) => tracing::debug!("Windows toast delivery failed"),
+                    } else {
+                        tracing::debug!("Windows toast delivery failed");
                     }
                 }
                 Request::Clear => {
