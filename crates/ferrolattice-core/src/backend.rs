@@ -443,6 +443,18 @@ impl Backend {
                 let room = open_room(session, &room_id)?;
                 room.paginate_backwards(count);
             }
+            Command::QuickReply { room_id, body } => {
+                let room = get_room(&session.client, &room_id)?;
+                spawn_reporting(self.events.clone(), async move {
+                    crate::notifications::quick_reply(&room, &body).await
+                });
+            }
+            Command::SetMuted { room_id, muted } => {
+                let room = get_room(&session.client, &room_id)?;
+                spawn_reporting(self.events.clone(), async move {
+                    crate::notifications::set_muted(&room, muted).await
+                });
+            }
             Command::SendText { room_id, body } => {
                 let room = open_room(session, &room_id)?.handle();
                 spawn_reporting(
@@ -769,6 +781,9 @@ impl Backend {
         }
         let mut tasks = vec![self.watch_session_changes(&client, &meta)];
 
+        tasks.push(
+            crate::notifications::listen(&client, avatars.clone(), self.events.clone()).await,
+        );
         let mut sync = SyncHandle::Classic;
         if !matches!(client.sliding_sync_version(), SlidingSyncVersion::None) {
             match SyncService::builder(client.clone())

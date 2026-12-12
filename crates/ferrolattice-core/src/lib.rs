@@ -17,6 +17,7 @@ mod media;
 mod message;
 #[cfg(feature = "mock")]
 mod mock;
+mod notifications;
 mod room;
 mod room_list;
 mod session;

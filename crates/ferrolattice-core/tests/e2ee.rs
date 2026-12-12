@@ -623,3 +623,79 @@ fn list_diff_reset_replaces() {
     ListDiff::Reset(vec![3]).apply(&mut list);
     assert_eq!(list, [3]);
 }
+
+#[tokio::test]
+#[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
+async fn desktop_push_rules_and_quick_reply() -> TestResult {
+    wait_for_server().await?;
+    let alice_name = unique("alice");
+    let alice_id = register(&alice_name)
+        .await?
+        .user_id()
+        .ok_or("no id")?
+        .to_owned();
+    let bob = register(&unique("bob")).await?;
+    let mut app = App::start()?;
+    app.login(&alice_name).await?;
+    app.session_state(SessionVerification::Verified).await?;
+    let id = dm_from_bob(&bob, &alice_id, &mut app).await?;
+    let room = bob.get_room(&id).ok_or("missing room")?;
+
+    app.send(Command::SetMuted {
+        room_id: id.to_string(),
+        muted: true,
+    })?;
+    app.until("muted room", |app, _| {
+        app.room(&id).is_some_and(|r| r.is_muted)
+    })
+    .await?;
+    room.send(RoomMessageEventContent::text_plain("quiet"))
+        .await?;
+    app.until("muted message", |app, event| {
+        assert!(!matches!(event, Event::Notification { .. }));
+        app.has_text("quiet")
+    })
+    .await?;
+
+    app.send(Command::SetMuted {
+        room_id: id.to_string(),
+        muted: false,
+    })?;
+    app.until("unmuted room", |app, _| {
+        app.room(&id).is_some_and(|r| !r.is_muted)
+    })
+    .await?;
+    app.send(Command::CloseRoom)?;
+    room.send(RoomMessageEventContent::text_plain("loud"))
+        .await?;
+    let notice = app
+        .until("notification", |_, event| {
+            matches!(event, Event::Notification { .. })
+        })
+        .await?;
+    assert!(
+        matches!(&notice, Event::Notification { room_id, sender, body, .. }
+        if room_id == id.as_str() && !sender.is_empty() && body.as_str() == "loud")
+    );
+    assert!(!format!("{notice:?}").contains("loud"));
+
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    bob.add_event_handler(move |event: OriginalSyncRoomMessageEvent| {
+        let tx = tx.clone();
+        async move {
+            if event.content.body() == "reply" {
+                let _ = tx.send(());
+            }
+        }
+    });
+    app.send(Command::QuickReply {
+        room_id: id.to_string(),
+        body: Text::new("reply"),
+    })?;
+    sync_until(&bob, "encrypted notification reply", |_| {
+        rx.try_recv().is_ok()
+    })
+    .await?;
+    app.stop()?;
+    Ok(())
+}

@@ -438,6 +438,7 @@ impl Mock<'_> {
             }
             Command::Logout | Command::RemoveSession => {
                 self.logged_in = false;
+                self.later.clear();
                 self.open = None;
                 self.emit(Event::Session(SessionState::LoggedOut));
             }
@@ -459,7 +460,28 @@ impl Mock<'_> {
             Command::PaginateBackwards { room_id, count } => {
                 self.paginate(&room_id, usize::from(count));
             }
-            Command::SendText { room_id, body } => self.send_text(&room_id, &body),
+            Command::SetMuted { room_id, muted } => {
+                if let Some(i) = self.room_index(&room_id) {
+                    self.rooms[i].summary.is_muted = muted;
+                    self.emit_set(i);
+                }
+            }
+            Command::QuickReply { room_id, body }
+                if self.open.as_ref().is_none_or(|o| o.room_id != room_id) =>
+            {
+                if !body.trim().is_empty() {
+                    self.bump_room(
+                        &room_id,
+                        me(),
+                        true,
+                        &MessageContent::Text { body, html: None },
+                        SendState::Sent,
+                    );
+                }
+            }
+            Command::QuickReply { room_id, body } | Command::SendText { room_id, body } => {
+                self.send_text(&room_id, &body);
+            }
             Command::RetrySend {
                 room_id,
                 transaction_id,
@@ -723,6 +745,28 @@ impl Mock<'_> {
         };
         let mut room = self.rooms.remove(i);
         room.summary.timestamp_ms = now_ms();
+        if !is_own {
+            let notify = !room.summary.is_muted;
+            if self.open.as_ref().is_none_or(|o| o.room_id != room_id) {
+                room.summary.unread_messages += 1;
+                room.summary.unread_notifications += u64::from(notify);
+            }
+            if notify && let MessageContent::Text { body, .. } = content {
+                self.emit(Event::Notification {
+                    room_id: room_id.to_owned(),
+                    sender: Text::new(
+                        sender
+                            .display_name
+                            .as_ref()
+                            .unwrap_or(&sender.user_id)
+                            .as_str(),
+                    ),
+                    body: body.clone(),
+                    avatar: None,
+                    sound: true,
+                });
+            }
+        }
         room.summary.last_message = Some(LastMessage {
             sender,
             is_own,
@@ -837,6 +881,55 @@ mod tests {
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(ids.len(), items.len());
+    }
+
+    #[test]
+    fn muted_room_and_closed_room_reply() {
+        let (events, mut rx) = mpsc::unbounded_channel();
+        let mut mock = Mock {
+            events: &events,
+            rooms: make_rooms(),
+            open: None,
+            later: Vec::new(),
+            logged_in: true,
+            files: media::Files::default(),
+            voice: media::Voice::default(),
+        };
+        let room_id = mock
+            .rooms
+            .iter()
+            .find(|r| !r.summary.is_invite)
+            .expect("joined room")
+            .summary
+            .room_id
+            .clone();
+        for muted in [true, false] {
+            mock.handle(Command::SetMuted {
+                room_id: room_id.clone(),
+                muted,
+            });
+            mock.reply(&room_id, user("Robin"));
+            let mut notices = 0;
+            while let Ok(event) = rx.try_recv() {
+                if let Event::Notification { room_id: id, .. } = event {
+                    assert_eq!(id, room_id);
+                    notices += 1;
+                }
+            }
+            assert_eq!(notices, i32::from(!muted));
+        }
+        mock.handle(Command::QuickReply {
+            room_id,
+            body: Text::new("answer"),
+        });
+        assert!(mock.open.is_none());
+        assert!(
+            mock.rooms[0]
+                .summary
+                .last_message
+                .as_ref()
+                .is_some_and(|m| m.is_own)
+        );
     }
 
     #[test]

@@ -10,7 +10,11 @@ use std::{
 };
 
 use futures_util::StreamExt as _;
-use matrix_sdk::{Client, Room, RoomState, ruma::OwnedRoomId};
+use matrix_sdk::{
+    Client, Room, RoomState,
+    notification_settings::{NotificationSettings, RoomNotificationMode},
+    ruma::{OwnedRoomId, RoomId},
+};
 use matrix_sdk_ui::{
     RoomListService,
     room_list_service::filters::{
@@ -27,8 +31,11 @@ const PAGE_SIZE: usize = 10_000;
 
 /// Builds the summary of `room` including a cached avatar path (or starts
 /// the avatar download).
-async fn summary(room: &Room, avatars: &Avatars) -> RoomSummary {
-    let mut summary = convert::room_summary(room).await;
+async fn summary(room: &Room, avatars: &Avatars, settings: &NotificationSettings) -> RoomSummary {
+    let mode = settings
+        .get_user_defined_room_notification_mode(room.room_id())
+        .await;
+    let mut summary = convert::room_summary(room, mode == Some(RoomNotificationMode::Mute)).await;
     if let Some(url) = &summary.avatar_url {
         summary.avatar_path = avatars.get(url).await;
     }
@@ -48,10 +55,47 @@ pub(crate) async fn run_sliding(
         Box::new(new_filter_not(Box::new(new_filter_space()))),
     ])));
     let mut stream = pin!(stream);
-    while let Some(diffs) = stream.next().await {
+    // Account-data changes can arrive without any room timeline update.
+    // Keep just the IDs and mute flags to address affected rows by index.
+    let settings = service.client().notification_settings().await;
+    let mut rule_updates = settings.subscribe_to_changes();
+    let mut shown: Vec<(String, bool)> = Vec::new();
+    loop {
+        let diffs = tokio::select! {
+            next = stream.next() => match next {
+                Some(diffs) => diffs,
+                None => break,
+            },
+            result = rule_updates.recv() => {
+                if matches!(result, Err(broadcast::error::RecvError::Closed)) {
+                    break;
+                }
+                let mut updates = Vec::new();
+                for (index, (id, muted)) in shown.iter_mut().enumerate() {
+                    let Ok(id) = <&RoomId>::try_from(id.as_str()) else { continue };
+                    let mode = settings.get_user_defined_room_notification_mode(id).await;
+                    if *muted != (mode == Some(RoomNotificationMode::Mute))
+                        && let Some(room) = service.client().get_room(id)
+                    {
+                        let value = summary(&room, &avatars, &settings).await;
+                        *muted = value.is_muted;
+                        updates.push(ListDiff::Set { index, value });
+                    }
+                }
+                if !updates.is_empty() && !events.emit(Event::RoomList(updates)) {
+                    break;
+                }
+                continue;
+            }
+        };
         let mut converted = Vec::with_capacity(diffs.len());
         for diff in diffs {
-            converted.push(convert_diff(diff, &avatars).await);
+            let value = convert_diff(diff, &avatars, &settings).await;
+            value
+                .clone()
+                .map(|row| (row.room_id, row.is_muted))
+                .apply(&mut shown);
+            converted.push(value);
         }
         if !events.emit(Event::RoomList(converted)) {
             break;
@@ -63,6 +107,7 @@ pub(crate) async fn run_sliding(
 async fn convert_diff(
     diff: matrix_sdk_ui::eyeball_im::VectorDiff<matrix_sdk_ui::room_list_service::RoomListItem>,
     avatars: &Avatars,
+    settings: &NotificationSettings,
 ) -> ListDiff<RoomSummary> {
     // Building a summary is async, so first map to rooms, then fill in.
     let diff = convert::list_diff(
@@ -70,17 +115,17 @@ async fn convert_diff(
         matrix_sdk_ui::room_list_service::RoomListItem::into_inner,
     );
     match diff {
-        ListDiff::Append(rooms) => ListDiff::Append(summaries(&rooms, avatars).await),
-        ListDiff::Reset(rooms) => ListDiff::Reset(summaries(&rooms, avatars).await),
-        ListDiff::PushFront(room) => ListDiff::PushFront(summary(&room, avatars).await),
-        ListDiff::PushBack(room) => ListDiff::PushBack(summary(&room, avatars).await),
+        ListDiff::Append(rooms) => ListDiff::Append(summaries(&rooms, avatars, settings).await),
+        ListDiff::Reset(rooms) => ListDiff::Reset(summaries(&rooms, avatars, settings).await),
+        ListDiff::PushFront(room) => ListDiff::PushFront(summary(&room, avatars, settings).await),
+        ListDiff::PushBack(room) => ListDiff::PushBack(summary(&room, avatars, settings).await),
         ListDiff::Insert { index, value } => ListDiff::Insert {
             index,
-            value: summary(&value, avatars).await,
+            value: summary(&value, avatars, settings).await,
         },
         ListDiff::Set { index, value } => ListDiff::Set {
             index,
-            value: summary(&value, avatars).await,
+            value: summary(&value, avatars, settings).await,
         },
         ListDiff::Clear => ListDiff::Clear,
         ListDiff::PopFront => ListDiff::PopFront,
@@ -90,10 +135,14 @@ async fn convert_diff(
     }
 }
 
-async fn summaries(rooms: &[Room], avatars: &Avatars) -> Vec<RoomSummary> {
+async fn summaries(
+    rooms: &[Room],
+    avatars: &Avatars,
+    settings: &NotificationSettings,
+) -> Vec<RoomSummary> {
     let mut out = Vec::with_capacity(rooms.len());
     for room in rooms {
-        out.push(summary(room, avatars).await);
+        out.push(summary(room, avatars, settings).await);
     }
     out
 }
@@ -107,6 +156,8 @@ pub(crate) async fn run_classic(
     events: EventSink,
 ) {
     let mut notable = client.room_info_notable_update_receiver();
+    let settings = client.notification_settings().await;
+    let mut rule_updates = settings.subscribe_to_changes();
     let mut cache: HashMap<OwnedRoomId, RoomSummary> = HashMap::new();
     let mut shown: Vec<RoomSummary> = Vec::new();
     let mut first = true;
@@ -117,6 +168,10 @@ pub(crate) async fn run_classic(
             first = false;
         } else {
             tokio::select! {
+                result = rule_updates.recv() => match result {
+                    Err(broadcast::error::RecvError::Closed) => break,
+                    _ => cache.clear(),
+                },
                 ids = changed.recv() => match ids {
                     Some(ids) => dirty.extend(ids),
                     None => break,
@@ -149,7 +204,7 @@ pub(crate) async fn run_classic(
         for room in &rooms {
             let id = room.room_id().to_owned();
             if dirty.contains(&id) || !cache.contains_key(&id) {
-                let summary = summary(room, &avatars).await;
+                let summary = summary(room, &avatars, &settings).await;
                 cache.insert(id, summary);
             }
         }

@@ -98,6 +98,20 @@ pub enum Command {
         /// The message text, Markdown formatted.
         body: Text,
     },
+    /// Send plain text from a desktop notification without opening a timeline.
+    QuickReply {
+        /// The joined room that triggered the notification.
+        room_id: String,
+        /// The reply entered by the user.
+        body: Text,
+    },
+    /// Change the Matrix push rules for a room.
+    SetMuted {
+        /// The joined room.
+        room_id: String,
+        /// Whether to suppress notifications.
+        muted: bool,
+    },
     /// Retry a message whose [`SendState`] is [`SendState::Failed`].
     RetrySend {
         /// The room ID; must be the open room.
@@ -275,6 +289,19 @@ pub enum Event {
     /// The sync connection state changed.
     Sync(SyncState),
 
+    /// A new message selected by the account's Matrix push rules.
+    Notification {
+        /// The room to open or reply to.
+        room_id: String,
+        /// Sender display name or Matrix ID.
+        sender: Text,
+        /// Plain-text preview. Empty if the event could not be decrypted.
+        body: Text,
+        /// Cached sender avatar, if available.
+        avatar: Option<PathBuf>,
+        /// The matching rule requests a sound.
+        sound: bool,
+    },
     /// Changes to the room list, in order. Sorted by recent activity.
     RoomList(Vec<ListDiff<RoomSummary>>),
     /// Changes to the open room's timeline, oldest item first. Opening a room
