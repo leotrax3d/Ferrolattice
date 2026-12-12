@@ -5,9 +5,12 @@
 
 mod bridge;
 mod convert;
+mod emoji;
 mod errors;
 mod format;
 mod lists;
+mod media;
+mod platform;
 mod state;
 mod theme;
 mod wallpaper;
@@ -19,7 +22,6 @@ slint::include_modules!();
 
 fn main() -> anyhow::Result<()> {
     init_logging();
-
     // Create the window first: this initializes the Slint backend, which
     // `invoke_from_event_loop` in the event bridge relies on.
     let window = MainWindow::new().context("could not create the main window")?;

@@ -11,7 +11,7 @@ export struct DeviceRow {
     verified: bool,
 }
 
-export struct EmojiRow {
+export struct SasEmojiRow {
     symbol: string,
     // 0–63, index into `EmojiNames`.
     index: int,
@@ -45,7 +45,7 @@ export global Security {
     in-out property <int> verify-phase: 0;
     // 1 by you, 2 by them, 3 emojis differ, 4 timeout, 5 accepted elsewhere, 6 other.
     in-out property <int> cancel-reason: 0;
-    in-out property <[EmojiRow]> emojis;
+    in-out property <[SasEmojiRow]> emojis;
 
     // The new recovery key while its dialog is open (cleared on close).
     in-out property <string> recovery-key;

@@ -16,7 +16,7 @@ use zeroize::Zeroizing;
 
 use super::{Ui, with};
 use crate::{
-    DeviceRow, EmojiRow, MainWindow, Security, TimelineRow, convert::TimelineMeta, format,
+    DeviceRow, MainWindow, SasEmojiRow, Security, TimelineRow, convert::TimelineMeta, format,
 };
 
 /// Dialog numbers, see `Security.dialog` in `ui/security_state.slint`.
@@ -543,7 +543,7 @@ impl Ui {
                 3,
                 emojis
                     .iter()
-                    .map(|e| EmojiRow {
+                    .map(|e| SasEmojiRow {
                         symbol: e.symbol.as_str().into(),
                         index: i32::from(e.index),
                     })

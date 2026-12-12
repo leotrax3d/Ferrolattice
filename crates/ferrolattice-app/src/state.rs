@@ -13,7 +13,7 @@ use std::{
 
 use ferrolattice_core::{
     BackendHandle, Command, Event, ListDiff, PaginationState, Secret, SessionState, SyncState,
-    Text, UserRef,
+    UserRef,
 };
 use slint::{ComponentHandle as _, Model as _, ModelExt as _, ModelRc, SharedString, Weak};
 
@@ -24,6 +24,8 @@ use crate::{
     lists::{ListState, Touched},
 };
 
+#[path = "media_actions.rs"]
+mod media_actions;
 mod security;
 
 thread_local! {
@@ -70,6 +72,7 @@ pub struct Ui {
     typing_sent: Option<Instant>,
     error_timer: slint::Timer,
     crypto: security::CryptoState,
+    media: media_actions::MediaState,
 }
 
 /// Creates the state, hooks the models into the window and installs all
@@ -110,10 +113,13 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
         typing_sent: None,
         error_timer: slint::Timer::default(),
         crypto: security::CryptoState::default(),
+        media: media_actions::MediaState::default(),
     };
     UI.with(|cell| *cell.borrow_mut() = Some(ui));
     install_callbacks(&app);
     security::install_callbacks(window);
+    media_actions::install(&app);
+    media_actions::install_drop(window);
 }
 
 fn install_callbacks(app: &AppState<'_>) {
@@ -244,6 +250,7 @@ impl Ui {
             return;
         };
         self.stop_typing();
+        self.reset_media();
         self.timeline.clear();
         self.open_room = None;
         self.pagination = PaginationState::Idle;
@@ -275,6 +282,7 @@ impl Ui {
 
     fn close_room(&mut self) {
         self.stop_typing();
+        self.reset_media();
         self.open_room = None;
         self.timeline.clear();
         self.send(Command::CloseRoom);
@@ -308,10 +316,7 @@ impl Ui {
             return;
         }
         self.stop_typing();
-        self.send(Command::SendText {
-            room_id,
-            body: Text::new(text),
-        });
+        self.send_composed(room_id, text);
         // Your own message always scrolls into view.
         self.app(|a| a.set_scroll_token(a.get_scroll_token().wrapping_add(1)));
     }
@@ -410,8 +415,27 @@ impl Ui {
                 }
             }
             Event::AvatarLoaded { mxc_uri, path } => self.on_avatar(&mxc_uri, &path),
-            Event::Error(error) => self.on_error(errors::code(error)),
             Event::Crypto(event) => self.on_crypto(event),
+            Event::MediaThumbnail { source, path } => self.on_media_thumbnail(&source, &path),
+            Event::MediaFetched {
+                item_id,
+                purpose,
+                path,
+            } => self.on_media_fetched(&item_id, &purpose, path),
+            Event::VoiceRecording { elapsed_ms, level } => {
+                self.on_voice_recording(elapsed_ms, level);
+            }
+            Event::VoicePlayback {
+                item_id,
+                state,
+                position_ms,
+            } => self.on_voice_playback(&item_id, state, position_ms),
+            Event::Error(error) => {
+                if media_actions::ends_recording(error) {
+                    self.recording_failed();
+                }
+                self.on_error(errors::code(error));
+            }
             // `Pong` only confirms the round trip; new events are ignored
             // until the UI handles them.
             _ => {}
@@ -422,6 +446,9 @@ impl Ui {
         match state {
             SessionState::LoggedOut => {
                 self.reset_crypto();
+                self.reset_media();
+                // Drop temporary clipboard files and saved paths between accounts.
+                self.media = media_actions::MediaState::default();
                 self.open_room = None;
                 self.rooms.clear();
                 self.timeline.clear();

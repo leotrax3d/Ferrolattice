@@ -6,12 +6,14 @@
 // The backend must never panic on bad input or I/O; return `CoreError` instead.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod audio;
 mod avatars;
 mod backend;
 mod config;
 mod convert;
 mod crypto;
 mod error;
+mod media;
 mod message;
 #[cfg(feature = "mock")]
 mod mock;
@@ -20,6 +22,8 @@ mod room_list;
 mod session;
 mod text;
 mod verification;
+mod voice;
+mod voice_session;
 
 pub use backend::{BackendHandle, EventReceiver, spawn, spawn_with};
 pub use config::{BackendConfig, MemorySecrets, SecretStorage};

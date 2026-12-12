@@ -16,25 +16,31 @@ use futures_util::StreamExt as _;
 use matrix_sdk::{
     Client, Room,
     event_handler::EventHandlerDropGuard,
+    room::edit::EditedContent,
     ruma::{
         OwnedRoomId, OwnedTransactionId, OwnedUserId, RoomId,
         api::client::receipt::create_receipt::v3::ReceiptType,
-        events::room::message::RoomMessageEventContent,
+        events::room::message::{
+            RoomMessageEventContent, RoomMessageEventContentWithoutRelation,
+            TextMessageEventContent,
+        },
     },
 };
 use matrix_sdk_ui::{
     RoomListService,
     timeline::{
-        RoomExt as _, SendTarget, Timeline, TimelineEventItemId, TimelineReadReceiptTracking,
+        AttachmentConfig, MsgLikeKind, RoomExt as _, SendTarget, Timeline, TimelineEventItemId,
+        TimelineItemContent, TimelineReadReceiptTracking,
     },
 };
 
 use crate::{
-    CoreError, Event, ListDiff, PaginationState, Text, TimelineItem, TimelineItemKind, UserError,
-    UserRef,
+    CoreError, Event, ListDiff, MediaKind, MediaPurpose, PaginationState, Text, TimelineItem,
+    TimelineItemKind, UserError, UserRef,
     avatars::Avatars,
     backend::{EventSink, Task},
     convert,
+    media::{self, MediaStore},
 };
 
 /// Events loaded right after opening if the cache has fewer items.
@@ -43,6 +49,7 @@ const INITIAL_EVENTS: u16 = 30;
 /// State of the open room.
 pub(crate) struct OpenRoom {
     pub room_id: OwnedRoomId,
+    media: MediaStore,
     timeline: Arc<Timeline>,
     room_list: Option<Arc<RoomListService>>,
     paginating: Arc<AtomicBool>,
@@ -66,6 +73,7 @@ pub(crate) async fn open(
     room_id: &str,
     room_list: Option<Arc<RoomListService>>,
     avatars: Avatars,
+    media: MediaStore,
     events: EventSink,
 ) -> Result<OpenRoom, CoreError> {
     let room_id = RoomId::parse(room_id).map_err(|_| UserError::RoomNotFound)?;
@@ -83,9 +91,13 @@ pub(crate) async fn open(
     );
     let (items, stream) = timeline.subscribe().await;
     let mut announcer = AvatarAnnouncer::new(avatars, events.clone());
+    let own_id = room.own_user_id().to_owned();
+    for item in &items {
+        announce_media(&media, item).await;
+    }
     let initial: Vec<TimelineItem> = items
         .iter()
-        .map(|item| convert::timeline_item(item))
+        .map(|item| convert::timeline_item(item, &own_id))
         .collect();
     announcer.announce(&initial).await;
     let initial_len = initial.len();
@@ -97,12 +109,18 @@ pub(crate) async fn open(
     let forward = {
         let events = events.clone();
         let room_id = room_id.to_string();
+        let media = media.clone();
         Task::spawn(async move {
             let mut stream = pin!(stream);
             while let Some(diffs) = stream.next().await {
+                for diff in &diffs {
+                    announce_media_diff(&media, diff).await;
+                }
                 let diffs: Vec<ListDiff<TimelineItem>> = diffs
                     .into_iter()
-                    .map(|diff| convert::list_diff(diff, |item| convert::timeline_item(&item)))
+                    .map(|diff| {
+                        convert::list_diff(diff, |item| convert::timeline_item(&item, &own_id))
+                    })
                     .collect();
                 for diff in &diffs {
                     match diff {
@@ -147,6 +165,7 @@ pub(crate) async fn open(
 
     let open = OpenRoom {
         room_id,
+        media,
         timeline,
         room_list,
         paginating: Arc::new(AtomicBool::new(false)),
@@ -229,6 +248,7 @@ impl OpenRoom {
     pub(crate) fn handle(&self) -> RoomHandle {
         RoomHandle {
             timeline: self.timeline.clone(),
+            media: self.media.clone(),
         }
     }
 }
@@ -236,6 +256,7 @@ impl OpenRoom {
 /// Cloneable access to the open room's timeline for spawned tasks.
 pub(crate) struct RoomHandle {
     timeline: Arc<Timeline>,
+    media: MediaStore,
 }
 
 impl RoomHandle {
@@ -275,6 +296,233 @@ impl RoomHandle {
         Ok(())
     }
 
+    // ---- media, reactions, replies (Prompt 5) ----
+
+    /// The event item with the given [`TimelineItem::id`].
+    async fn find(
+        &self,
+        item_id: &str,
+    ) -> Result<matrix_sdk_ui::timeline::EventTimelineItem, CoreError> {
+        self.timeline
+            .items()
+            .await
+            .iter()
+            .find(|item| item.unique_id().0 == item_id)
+            .and_then(|item| item.as_event().cloned())
+            .ok_or_else(|| CoreError::User(UserError::RoomNotFound))
+    }
+
+    /// The event ID of a reply target.
+    async fn reply_target(
+        &self,
+        item_id: Option<&str>,
+    ) -> Result<Option<matrix_sdk::ruma::OwnedEventId>, CoreError> {
+        let Some(item_id) = item_id else {
+            return Ok(None);
+        };
+        let item = self.find(item_id).await?;
+        Ok(Some(
+            item.event_id().ok_or(UserError::SendFailed)?.to_owned(),
+        ))
+    }
+
+    /// Uploads a file as a message with local echo and progress.
+    pub(crate) async fn send_media(
+        &self,
+        path: std::path::PathBuf,
+        caption: Option<&Text>,
+        reply_to: Option<&str>,
+    ) -> Result<(), CoreError> {
+        let in_reply_to = self.reply_target(reply_to).await?;
+        let prepared = tokio::task::spawn_blocking(move || media::prepare_file(&path))
+            .await
+            .map_err(|_| UserError::FileUnreadable)??;
+        let mut config = prepared.config;
+        config.in_reply_to = in_reply_to;
+        config.caption = caption
+            .filter(|text| !text.as_str().trim().is_empty())
+            .map(|text| TextMessageEventContent::markdown(text.as_str()));
+        self.send_attachment(prepared.file_name, prepared.data, prepared.mime, config)
+            .await
+    }
+
+    /// Sends a recorded voice message (Opus in Ogg) with MSC3245 markers.
+    pub(crate) async fn send_voice(
+        &self,
+        ogg: Vec<u8>,
+        duration_ms: u64,
+        waveform: &[u8],
+        reply_to: Option<&str>,
+    ) -> Result<(), CoreError> {
+        use matrix_sdk::attachment::{AttachmentInfo, BaseAudioInfo};
+        let config = AttachmentConfig {
+            info: Some(AttachmentInfo::Voice(BaseAudioInfo {
+                duration: Some(std::time::Duration::from_millis(duration_ms)),
+                size: matrix_sdk::ruma::UInt::try_from(ogg.len() as u64).ok(),
+                waveform: Some(waveform.iter().map(|bar| f32::from(*bar) / 255.0).collect()),
+            })),
+            in_reply_to: self.reply_target(reply_to).await?,
+            ..AttachmentConfig::default()
+        };
+        self.send_attachment(
+            "Voice message.ogg".to_owned(),
+            ogg,
+            "audio/ogg"
+                .parse()
+                .unwrap_or(mime::APPLICATION_OCTET_STREAM),
+            config,
+        )
+        .await
+    }
+
+    async fn send_attachment(
+        &self,
+        file_name: String,
+        data: Vec<u8>,
+        mime: mime::Mime,
+        config: AttachmentConfig,
+    ) -> Result<(), CoreError> {
+        self.timeline
+            .send_attachment(
+                matrix_sdk_ui::timeline::AttachmentSource::Data {
+                    bytes: data,
+                    filename: file_name,
+                },
+                mime,
+                config,
+            )
+            .use_send_queue()
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "could not queue attachment");
+                CoreError::User(UserError::SendFailed)
+            })
+    }
+
+    /// Adds or removes the user's reaction.
+    pub(crate) async fn toggle_reaction(&self, item_id: &str, key: &str) -> Result<(), CoreError> {
+        let item = self.find(item_id).await?;
+        self.timeline
+            .toggle_reaction(&item.identifier(), key)
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "reaction failed");
+                CoreError::User(UserError::SendFailed)
+            })?;
+        Ok(())
+    }
+
+    /// Sends a Markdown reply.
+    pub(crate) async fn send_reply(&self, item_id: &str, body: &Text) -> Result<(), CoreError> {
+        let item = self.find(item_id).await?;
+        let event_id = item.event_id().ok_or(UserError::SendFailed)?.to_owned();
+        let content = RoomMessageEventContentWithoutRelation::text_markdown(body.as_str());
+        self.timeline
+            .send_reply(content, event_id)
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "reply failed");
+                CoreError::User(UserError::SendFailed)
+            })?;
+        Ok(())
+    }
+
+    /// Replaces the text or caption of an own message.
+    pub(crate) async fn edit(&self, item_id: &str, body: &Text) -> Result<(), CoreError> {
+        let item = self.find(item_id).await?;
+        if !item.is_editable() {
+            return Err(UserError::Forbidden.into());
+        }
+        let new_content = if media::from_content(item.content()).is_some() {
+            EditedContent::MediaCaption {
+                caption: Some(body.as_str().to_owned()),
+                formatted_caption: None,
+                mentions: None,
+            }
+        } else {
+            EditedContent::RoomMessage(RoomMessageEventContentWithoutRelation::text_markdown(
+                body.as_str(),
+            ))
+        };
+        self.timeline
+            .edit(&item.identifier(), new_content)
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "edit failed");
+                CoreError::User(UserError::SendFailed)
+            })
+    }
+
+    /// Deletes a message.
+    pub(crate) async fn redact(&self, item_id: &str) -> Result<(), CoreError> {
+        let item = self.find(item_id).await?;
+        self.timeline
+            .redact(&item.identifier(), None)
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "redaction failed");
+                CoreError::User(UserError::Forbidden)
+            })
+    }
+
+    /// Sends a copy of a message to another room.
+    pub(crate) async fn forward(&self, item_id: &str, target: &str) -> Result<(), CoreError> {
+        let item = self.find(item_id).await?;
+        let TimelineItemContent::MsgLike(msg_like) = item.content() else {
+            return Err(UserError::SendFailed.into());
+        };
+        let MsgLikeKind::Message(message) = &msg_like.kind else {
+            return Err(UserError::SendFailed.into());
+        };
+        let content = RoomMessageEventContent::new(message.msgtype().clone());
+        let target = RoomId::parse(target).map_err(|_| UserError::RoomNotFound)?;
+        let room = self
+            .timeline
+            .room()
+            .client()
+            .get_room(&target)
+            .ok_or(UserError::RoomNotFound)?;
+        room.send_queue()
+            .send(content.into())
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "forwarding failed");
+                CoreError::User(UserError::SendFailed)
+            })?;
+        Ok(())
+    }
+
+    /// Makes the file of a media message available locally.
+    pub(crate) async fn fetch_media(
+        &self,
+        item_id: &str,
+        purpose: &MediaPurpose,
+    ) -> Result<std::path::PathBuf, CoreError> {
+        let item = self.find(item_id).await?;
+        let request = media::from_content(item.content()).ok_or(UserError::MediaFailed)?;
+        let view = matches!(purpose, MediaPurpose::View)
+            && matches!(request.info.kind, MediaKind::Image | MediaKind::Sticker);
+        let path = self.media.fetch(&request, view).await?;
+        match purpose {
+            MediaPurpose::SaveTo(destination) => {
+                tokio::fs::copy(&path, destination).await?;
+                Ok(destination.clone())
+            }
+            _ => Ok(path),
+        }
+    }
+
+    /// Fetches a voice message and decodes it to mono PCM at 48 kHz.
+    pub(crate) async fn load_voice(&self, item_id: &str) -> Result<Vec<f32>, CoreError> {
+        let item = self.find(item_id).await?;
+        let request = media::from_content(item.content()).ok_or(UserError::MediaFailed)?;
+        let path = self.media.fetch(&request, false).await?;
+        let bytes = tokio::fs::read(&path).await?;
+        tokio::task::spawn_blocking(move || crate::voice::decode_ogg(&bytes))
+            .await
+            .map_err(|_| UserError::MediaFailed)?
+    }
+
     /// Sends a read receipt for the newest event.
     pub(crate) async fn mark_as_read(&self) -> Result<(), CoreError> {
         self.timeline.mark_as_read(ReceiptType::Read).await?;
@@ -285,6 +533,34 @@ impl RoomHandle {
     pub(crate) async fn set_typing(&self, typing: bool) -> Result<(), CoreError> {
         self.timeline.room().typing_notice(typing).await?;
         Ok(())
+    }
+}
+
+/// Starts the thumbnail of a media message, if the item is one.
+async fn announce_media(media: &MediaStore, item: &matrix_sdk_ui::timeline::TimelineItem) {
+    if let Some(event) = item.as_event()
+        && let Some(request) = media::from_content(event.content())
+    {
+        media.announce_thumbnail(&request).await;
+    }
+}
+
+async fn announce_media_diff(
+    media: &MediaStore,
+    diff: &matrix_sdk_ui::eyeball_im::VectorDiff<Arc<matrix_sdk_ui::timeline::TimelineItem>>,
+) {
+    use matrix_sdk_ui::eyeball_im::VectorDiff;
+    match diff {
+        VectorDiff::Append { values } | VectorDiff::Reset { values } => {
+            for item in values {
+                announce_media(media, item).await;
+            }
+        }
+        VectorDiff::PushFront { value }
+        | VectorDiff::PushBack { value }
+        | VectorDiff::Insert { value, .. }
+        | VectorDiff::Set { value, .. } => announce_media(media, value).await,
+        _ => {}
     }
 }
 

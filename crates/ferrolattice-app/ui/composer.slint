@@ -1,12 +1,129 @@
 // Message input bar: emoji, attach, multiline field, send / microphone.
+// Above it: the quote while replying or editing; while recording a voice
+// message the field is replaced by the recording bar.
 
 import { Theme } from "globals.slint";
 import { Icon, IconButton, Icons } from "controls.slint";
 import { AppState } from "state.slint";
+import { MediaText } from "message_parts.slint";
 
 component BottomSlot inherits Rectangle {
     width: 40px;
     @children
+}
+
+// "Replying to Alex" / "Editing message" with the quoted text.
+component ComposeBanner inherits Rectangle {
+    height: 52px;
+    background: Theme.sidebar;
+    Rectangle {
+        x: Theme.space-3 + 40px;
+        width: parent.width - 2 * (Theme.space-3 + 40px);
+        height: 44px;
+        y: 4px;
+        border-radius: 8px;
+        background: Theme.text-primary.with-alpha(0.07);
+        clip: true;
+        Rectangle {
+            width: 4px;
+            background: Theme.accent;
+        }
+
+        VerticalLayout {
+            padding-left: 14px;
+            padding-right: 8px;
+            alignment: center;
+            Text {
+                text: AppState.compose-mode == 2 ? @tr("Editing message") : AppState.compose-name == "" ? @tr("You") : AppState.compose-name;
+                color: Theme.accent;
+                font-size: Theme.font-size-caption;
+                font-weight: Theme.font-weight-strong;
+                overflow: elide;
+            }
+
+            Text {
+                text: AppState.compose-text;
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+                overflow: elide;
+            }
+        }
+    }
+
+    IconButton {
+        x: parent.width - self.width - Theme.space-3;
+        y: (parent.height - self.height) / 2;
+        icon: Icons.close;
+        label: @tr("Cancel");
+        clicked => {
+            AppState.cancel-compose();
+        }
+    }
+}
+
+component RecordingBar inherits Rectangle {
+    height: 60px;
+    background: Theme.sidebar;
+    HorizontalLayout {
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+        padding-top: Theme.space-2;
+        padding-bottom: Theme.space-2;
+        spacing: Theme.space-3;
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.trash;
+            label: @tr("Discard recording");
+            clicked => {
+                AppState.stop-recording(false);
+            }
+        }
+
+        Rectangle {
+            width: 12px;
+            height: 12px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 6px;
+            // Blinks twice per second.
+            background: Math.mod(animation-tick() / 500ms, 2.0) < 1.0 ? #d9382c : #d9382c55;
+        }
+
+        Text {
+            text: MediaText.clock(AppState.recording-ms);
+            color: Theme.text-primary;
+            font-size: Theme.font-size-body;
+            vertical-alignment: center;
+            min-width: 44px;
+        }
+
+        // Live level of the microphone.
+        Rectangle {
+            horizontal-stretch: 1;
+            height: 8px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 4px;
+            background: Theme.divider;
+            Rectangle {
+                width: parent.width * AppState.recording-level / 100;
+                border-radius: 4px;
+                background: Theme.accent;
+                animate width {
+                    duration: 90ms;
+                }
+            }
+        }
+
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.send;
+            filled: true;
+            tint: Theme.accent;
+            label: @tr("Send voice message");
+            clicked => {
+                AppState.stop-recording(true);
+            }
+        }
+    }
 }
 
 export component Composer inherits Rectangle {
@@ -19,90 +136,136 @@ export component Composer inherits Rectangle {
         }
     }
     background: Theme.sidebar;
-    height: max(60px, box.height + 2 * Theme.space-2);
+    height: col.preferred-height;
 
-    HorizontalLayout {
-        padding-left: Theme.space-3;
-        padding-right: Theme.space-3;
-        padding-top: Theme.space-2;
-        padding-bottom: Theme.space-2;
-        spacing: Theme.space-1;
-        BottomSlot {
-            IconButton {
-                y: parent.height - self.height;
-                icon: Icons.emoji;
-                label: @tr("Emoji");
-                enabled: false;
-            }
-        }
+    // Prefill (editing), insertion (emoji picker) and focus requests.
+    property <int> prefill-token: AppState.composer-prefill-token;
+    changed prefill-token => {
+        input.text = AppState.composer-prefill;
+        input.focus();
+    }
+    property <int> insert-token: AppState.composer-insert-token;
+    changed insert-token => {
+        input.text = input.text + AppState.composer-insert;
+        input.focus();
+    }
+    property <int> focus-token: AppState.focus-token;
+    changed focus-token => {
+        input.focus();
+    }
 
-        BottomSlot {
-            IconButton {
-                y: parent.height - self.height;
-                icon: Icons.attach;
-                label: @tr("Attach");
-                enabled: false;
-            }
-        }
-
-        box := Rectangle {
-            horizontal-stretch: 1;
-            height: min(max(44px, input.preferred-height + 2 * Theme.space-3), 140px);
-            border-radius: 22px;
-            background: Theme.surface;
-            border-width: 1px;
-            border-color: input.has-focus ? Theme.accent : Theme.divider;
-
-            if input.text == "": Text {
-                x: Theme.space-4;
-                text: @tr("Type a message");
-                color: Theme.text-secondary;
-                font-size: Theme.font-size-body;
-                vertical-alignment: center;
-            }
-            input := TextInput {
-                x: Theme.space-4;
-                y: Theme.space-3;
-                width: parent.width - 2 * Theme.space-4;
-                height: parent.height - 2 * Theme.space-3;
-                wrap: word-wrap;
-                single-line: false;
-                color: Theme.text-primary;
-                font-size: Theme.font-size-body;
-                selection-background-color: Theme.accent;
-                selection-foreground-color: Theme.accent-text;
-                accessible-label: @tr("Type a message");
-                enabled: AppState.chat-open && !AppState.invite-open;
-                key-pressed(event) => {
-                    if (event.text == Key.Return && !event.modifiers.shift) {
-                        root.submit();
-                        return accept;
+    col := VerticalLayout {
+        if AppState.compose-mode != 0 && !AppState.recording: ComposeBanner { }
+        Rectangle {
+            height: max(60px, box.height + 2 * Theme.space-2);
+            HorizontalLayout {
+                visible: !AppState.recording;
+                padding-left: Theme.space-3;
+                padding-right: Theme.space-3;
+                padding-top: Theme.space-2;
+                padding-bottom: Theme.space-2;
+                spacing: Theme.space-1;
+                BottomSlot {
+                    IconButton {
+                        y: parent.height - self.height;
+                        icon: Icons.emoji;
+                        label: @tr("Emoji");
+                        clicked => {
+                            AppState.open-picker(0, 0);
+                        }
                     }
-                    return reject;
                 }
-                edited => {
-                    AppState.typing(self.text != "");
-                }
-            }
-        }
 
-        if input.text != "": BottomSlot {
-            IconButton {
-                y: parent.height - self.height;
-                icon: Icons.send;
-                filled: true;
-                tint: Theme.accent;
-                label: @tr("Send");
-                clicked => {
-                    root.submit();
+                BottomSlot {
+                    IconButton {
+                        y: parent.height - self.height;
+                        icon: Icons.attach;
+                        label: @tr("Attach");
+                        enabled: AppState.compose-mode != 2;
+                        clicked => {
+                            AppState.attach();
+                        }
+                    }
+                }
+
+                box := Rectangle {
+                    horizontal-stretch: 1;
+                    height: min(max(44px, input.preferred-height + 2 * Theme.space-3), 140px);
+                    border-radius: 22px;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: input.has-focus ? Theme.accent : Theme.divider;
+
+                    if input.text == "": Text {
+                        x: Theme.space-4;
+                        text: @tr("Type a message");
+                        color: Theme.text-secondary;
+                        font-size: Theme.font-size-body;
+                        vertical-alignment: center;
+                    }
+                    input := TextInput {
+                        x: Theme.space-4;
+                        y: Theme.space-3;
+                        width: parent.width - 2 * Theme.space-4;
+                        height: parent.height - 2 * Theme.space-3;
+                        wrap: word-wrap;
+                        single-line: false;
+                        color: Theme.text-primary;
+                        font-size: Theme.font-size-body;
+                        selection-background-color: Theme.accent;
+                        selection-foreground-color: Theme.accent-text;
+                        accessible-label: @tr("Type a message");
+                        enabled: AppState.chat-open && !AppState.invite-open;
+                        key-pressed(event) => {
+                            if (event.text == Key.Return && !event.modifiers.shift) {
+                                root.submit();
+                                return accept;
+                            }
+                            if (event.text == Key.Escape && AppState.compose-mode != 0) {
+                                AppState.cancel-compose();
+                                input.text = "";
+                                return accept;
+                            }
+                            // Ctrl+V with a picture or file on the clipboard
+                            // opens the send dialog; text pastes as usual.
+                            if (event.text == "v" && event.modifiers.control && AppState.paste()) {
+                                return accept;
+                            }
+                            return reject;
+                        }
+                        edited => {
+                            AppState.typing(self.text != "");
+                        }
+                    }
+                }
+
+                if input.text != "": BottomSlot {
+                    IconButton {
+                        y: parent.height - self.height;
+                        icon: Icons.send;
+                        filled: true;
+                        tint: Theme.accent;
+                        label: @tr("Send");
+                        clicked => {
+                            root.submit();
+                        }
+                    }
+                }
+                if input.text == "": IconButton {
+                    y: parent.height - self.height;
+                    icon: Icons.mic;
+                    label: @tr("Voice message");
+                    enabled: AppState.compose-mode != 2;
+                    clicked => {
+                        AppState.start-recording();
+                    }
                 }
             }
-        }
-        if input.text == "": IconButton {
-            y: parent.height - self.height;
-            icon: Icons.mic;
-            label: @tr("Voice message");
-            enabled: false;
+
+            if AppState.recording: RecordingBar {
+                width: parent.width;
+                height: parent.height;
+            }
         }
     }
 }

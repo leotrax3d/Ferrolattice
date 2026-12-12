@@ -417,6 +417,7 @@ pub(crate) async fn wipe(config: &BackendConfig, store_id: Option<&str>) -> Resu
         Err(error) => return Err(error.into()),
     }
     remove_dir(&config.avatar_dir()).await?;
+    remove_dir(&config.media_dir()).await?;
     Ok(())
 }
 

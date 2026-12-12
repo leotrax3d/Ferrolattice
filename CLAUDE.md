@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-Ferrolattice is a lightweight open-source Matrix client in pure Rust for Windows and Linux, with a layout modeled on WhatsApp Desktop but its own identity. Prompt 0 (workspace scaffold: empty window, backend skeleton, CI) is done. The roadmap is `Ferrolattice-Prompts.md` (German): numbered prompts 0–11 that are executed in order, each step compiled and tested before the next begins. Read it before starting any step; it is the source of truth for scope.
+Ferrolattice is a lightweight open-source Matrix client in pure Rust for Windows and Linux, with a layout modeled on WhatsApp Desktop but its own identity. Check the current branch and worktrees for implementation progress. The roadmap is `Ferrolattice-Prompts.md` (German): numbered prompts 0–11 that are executed in order, each step compiled and tested before the next begins. Read it before starting any step; it is the source of truth for scope.
 
 `WA/` holds WhatsApp Desktop screenshots (gitignored) that serve as the **design reference** for layout, spacing, proportions and interaction patterns: look at them when building UI. They contain real contact names and messages, so never commit them or copy their text into code, mock data or docs. Ferrolattice keeps its own identity: own colors, logo, icons and chat wallpaper; no WhatsApp branding or assets.
 
@@ -51,6 +51,12 @@ UI and backend communicate **only** through typed Commands/Events over mpsc chan
 - **Storage:** `<data>/session.json` (store ID, user ID, homeserver URL; no secrets); `<data>/stores/<store_id>/` SQLite state/crypto/event-cache stores encrypted with a random 256-bit passphrase; keyring entry service `Ferrolattice`, account `<store_id>`, holds JSON `{passphrase, auth}` (access/refresh tokens), rewritten on token refresh. Avatars: `<cache>/avatars/<server>_<media-id>.<ext>` (96 px thumbnails, SDK media cache bypassed, max. 4 parallel downloads). Logout/RemoveSession/expired token delete keyring entry, store, `session.json` and avatar cache; stores without session (failed or cancelled logins, Windows file locks) are removed on the next start. Linux needs a running Secret Service (GNOME Keyring, KWallet); otherwise `UserError::KeyringUnavailable`.
 - **Tests:** unit tests use `BackendConfig::in_dir(tmp)` with in-memory secrets, never the real keyring or data dir. Integration tests (`tests/integration.rs`, `#[ignore]`d) run the backend against Continuwuity from `docker/compose.yml` and cover homeserver check, password login (and wrong password cleanup), restore after restart, logout, room list ordering by activity, invite accept/decline, open room, send with Markdown, local echo keeping its ID in the remote echo, back-pagination to the room start, typing, mark as read. Not automated: browser login (OAuth/SSO) and the real OS keyring. Compose env vars use the `CONTINUWUITY_` prefix; the image lacks the `openreg` feature, so the tests register through a static registration token, and `CONTINUWUITY_ADMIN_EXECUTE` creates the bootstrap account (otherwise the server accepts only a one-time token from its log until a first user exists).
 
+### Encryption and attachments
+
+- `message/crypto.rs` defines the typed crypto protocol. `crypto.rs` and `verification.rs` handle device trust, backup, recovery and emoji verification. The UI uses `state/security.rs`, `security_state.slint` and `security.slint`. Keep SAS emoji rows separate from picker rows. Recovery key exports require a new file and use mode 0600 on Unix.
+- `media.rs` in core handles SDK media encryption, thumbnails and downloads. The app receives local paths. Treat the media cache as private, since it contains decrypted files. Keep logout cleanup intact. Audio capture and playback use cpal, with Ogg Opus and waveform handling in `voice.rs`. Linux builds need ALSA development headers.
+- `media_actions.rs` connects the composer, timeline and overlays to media commands. Use `mock_media.rs` for offline scenarios. Real encryption tests require the local homeserver.
+
 ### Slint configuration
 
 `slint` is used with `default-features = false` and features `std`, `compat-1-2`, `backend-winit` (Wayland + X11 on Linux, Win32 on Windows), `renderer-software`, `accessibility`.
@@ -86,7 +92,7 @@ cargo test --workspace
 cargo test -p ferrolattice-core <test_name>   # single test
 docker compose -f docker/compose.yml up -d    # test homeserver on 127.0.0.1:6167 (tmpfs, open registration)
 FERROLATTICE_TEST_HOMESERVER=http://localhost:6167 \
-  cargo test -p ferrolattice-core --test integration -- --ignored --test-threads=1
+  cargo test -p ferrolattice-core --test integration --test e2ee -- --ignored --test-threads=1
 docker compose -f docker/compose.yml down
 ```
 
@@ -95,6 +101,6 @@ Release profile (in root `Cargo.toml`): `lto = "fat"`, `codegen-units = 1`, `str
 ### Build prerequisites
 
 - **Rust:** stable ≥ 1.96 (via rustup), with `rustfmt` and `clippy`.
-- **Linux, build time:** a C compiler (`gcc`/`clang`, for the bundled SQLite and `aws-lc-sys`), `pkg-config`, fontconfig dev headers. Debian/Ubuntu: `sudo apt install build-essential pkg-config libfontconfig1-dev libfreetype-dev libxkbcommon-dev`; Fedora: `sudo dnf install gcc pkgconf-pkg-config fontconfig-devel freetype-devel libxkbcommon-devel`; Arch: `sudo pacman -S base-devel fontconfig freetype2 libxkbcommon`.
+- **Linux, build time:** a C compiler (`gcc`/`clang`, for the bundled SQLite and `aws-lc-sys`), `pkg-config`, fontconfig dev headers. Debian/Ubuntu: `sudo apt install build-essential pkg-config libfontconfig1-dev libfreetype-dev libxkbcommon-dev libasound2-dev`; Fedora: `sudo dnf install gcc pkgconf-pkg-config fontconfig-devel freetype-devel libxkbcommon-devel alsa-lib-devel`; Arch: `sudo pacman -S base-devel fontconfig freetype2 libxkbcommon alsa-lib`.
 - **Linux, runtime:** `libxkbcommon` plus either a Wayland compositor (`libwayland-client`) or X11 (`libX11`, `libxcb`, `libxkbcommon-x11`); these are `dlopen`ed, not linked. Without `WAYLAND_DISPLAY` winit falls back to X11.
 - **Windows:** Rust MSVC toolchain (`x86_64-pc-windows-msvc`) with Visual Studio Build Tools ("Desktop development with C++" workload, provides the C compiler and Windows SDK). `aws-lc-sys` (TLS for matrix-sdk) may additionally need CMake on Windows; it uses prebuilt NASM objects, so NASM is not required. No other system libraries (SQLite is bundled).

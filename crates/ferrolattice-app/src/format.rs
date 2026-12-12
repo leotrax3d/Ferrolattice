@@ -54,6 +54,35 @@ fn prefers_german() -> bool {
         .is_some_and(|v| v.starts_with("de"))
 }
 
+/// File size for people: `812 B`, `2.4 MB`. Decimal units, one decimal place
+/// from the megabyte up (like file managers on both platforms).
+pub fn size(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    #[allow(clippy::cast_precision_loss)]
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1000.0 && unit + 1 < UNITS.len() {
+        value /= 1000.0;
+        unit += 1;
+    }
+    match unit {
+        0 => format!("{bytes} B"),
+        1 => format!("{value:.0} KB"),
+        _ => format!("{value:.1} {}", UNITS[unit]),
+    }
+}
+
+/// Length of audio or video: `0:07`, `12:30`, `1:02:03`.
+pub fn duration(ms: u64) -> String {
+    let total = ms / 1000;
+    let (hours, minutes, seconds) = (total / 3600, total / 60 % 60, total % 60);
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{}:{seconds:02}", total / 60)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -72,6 +101,25 @@ mod tests {
             day_of(ms(now - chrono::Duration::days(5)), today),
             Day::Other
         );
+    }
+
+    #[test]
+    fn sizes_for_people() {
+        assert_eq!(size(0), "0 B");
+        assert_eq!(size(999), "999 B");
+        assert_eq!(size(1_000), "1 KB");
+        assert_eq!(size(1_843), "2 KB");
+        assert_eq!(size(2_457_600), "2.5 MB");
+        assert_eq!(size(48_234_496), "48.2 MB");
+        assert_eq!(size(3_000_000_000), "3.0 GB");
+    }
+
+    #[test]
+    fn durations() {
+        assert_eq!(duration(0), "0:00");
+        assert_eq!(duration(7_400), "0:07");
+        assert_eq!(duration(62_000), "1:02");
+        assert_eq!(duration(3_723_000), "1:02:03");
     }
 
     #[test]

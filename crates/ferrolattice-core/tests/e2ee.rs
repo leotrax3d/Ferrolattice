@@ -329,6 +329,43 @@ async fn encrypted_dm_send_and_receive() -> TestResult {
             .is_ok_and(|r| r.iter().any(|body| body == "secret answer"))
     })
     .await?;
+    // The SDK encrypts this attachment independently of the room event.
+    // Verify that the app can download and decrypt the original bytes.
+    let bytes = b"private attachment\x00\xff";
+    room.send_attachment(
+        "private.bin",
+        &mime::APPLICATION_OCTET_STREAM,
+        bytes.to_vec(),
+        matrix_sdk::attachment::AttachmentConfig::new(),
+    )
+    .await?;
+    let mut attachment = None;
+    app.until("encrypted file", |app, _| {
+        attachment = app.timeline.iter().find_map(|item| {
+            let TimelineItemKind::Message(m) = &item.kind else {
+                return None;
+            };
+            matches!(&m.content, MessageContent::Media { info, .. }
+                if info.file_name == "private.bin")
+            .then(|| item.id.clone())
+        });
+        attachment.is_some()
+    })
+    .await?;
+    let item_id = attachment.ok_or("missing attachment")?;
+    let dir = tempfile::tempdir()?;
+    let saved = dir.path().join("download.bin");
+    app.send(Command::FetchMedia {
+        room_id: room_id.to_string(),
+        item_id: item_id.clone(),
+        purpose: ferrolattice_core::MediaPurpose::SaveTo(saved.clone()),
+    })?;
+    app.until(
+        "file saved",
+        |_, event| matches!(event, Event::MediaFetched { item_id: id, .. } if id == &item_id),
+    )
+    .await?;
+    assert_eq!(std::fs::read(saved)?, bytes);
     app.stop()?;
     Ok(())
 }

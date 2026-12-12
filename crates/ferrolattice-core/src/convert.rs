@@ -16,8 +16,9 @@ use matrix_sdk_ui::{
 };
 
 use crate::{
-    LastMessage, ListDiff, MembershipChange, MessageContent, MessageItem, RoomSummary, SendState,
-    StateChange, StateChangeItem, Text, TimelineItem, TimelineItemKind, UserRef,
+    LastMessage, ListDiff, MembershipChange, MessageContent, MessageItem, Reaction, ReplyPreview,
+    RoomSummary, SendState, StateChange, StateChangeItem, Text, TimelineItem, TimelineItemKind,
+    UserRef, media,
 };
 
 pub(crate) fn millis(timestamp: MilliSecondsSinceUnixEpoch) -> u64 {
@@ -119,19 +120,31 @@ fn message_content(content: &TimelineItemContent) -> Option<(MessageContent, boo
                 MessageType::Image(_)
                 | MessageType::Video(_)
                 | MessageType::Audio(_)
-                | MessageType::File(_) => MessageContent::Media {
-                    body: Text::new(message.body().to_owned()),
-                },
+                | MessageType::File(_) => media::from_message_type(message.msgtype()).map_or_else(
+                    || MessageContent::Unsupported {
+                        event_type: message.msgtype().msgtype().to_owned(),
+                    },
+                    |request| MessageContent::Media {
+                        body: request.body,
+                        info: request.info,
+                    },
+                ),
                 other => MessageContent::Unsupported {
                     event_type: other.msgtype().to_owned(),
                 },
             };
             (converted, message.is_edited())
         }
-        MsgLikeKind::Sticker(sticker) => (
-            MessageContent::Media {
-                body: Text::new(sticker.content().body.clone()),
-            },
+        MsgLikeKind::Sticker(_) => (
+            media::from_content(content).map_or_else(
+                || MessageContent::Unsupported {
+                    event_type: "m.sticker".to_owned(),
+                },
+                |request| MessageContent::Media {
+                    body: request.body,
+                    info: request.info,
+                },
+            ),
             false,
         ),
         MsgLikeKind::Redacted => (MessageContent::Redacted, false),
@@ -221,11 +234,70 @@ fn state_change(content: &TimelineItemContent) -> StateChange {
     }
 }
 
-fn event_item(event: &EventTimelineItem) -> TimelineItemKind {
+/// Reactions per emoji with counts, in order of first appearance.
+fn reactions(event: &EventTimelineItem, own: &UserId) -> Vec<Reaction> {
+    event
+        .reactions()
+        .iter()
+        .filter(|(_, senders)| !senders.is_empty())
+        .map(|(key, senders)| Reaction {
+            key: key.clone(),
+            count: u32::try_from(senders.len()).unwrap_or(u32::MAX),
+            own: senders.contains_key(own),
+        })
+        .collect()
+}
+
+/// The quote shown above a reply.
+fn reply_preview(content: &TimelineItemContent) -> Option<ReplyPreview> {
+    let TimelineItemContent::MsgLike(msg_like) = content else {
+        return None;
+    };
+    let reply = msg_like.in_reply_to.as_ref()?;
+    let event_id = reply.event_id.to_string();
+    let TimelineDetails::Ready(embedded) = &reply.event else {
+        return Some(ReplyPreview {
+            event_id,
+            sender: None,
+            body: Text::new(String::new()),
+            media: None,
+        });
+    };
+    let sender = user_ref(&embedded.sender, &embedded.sender_profile);
+    let (body, media) = match message_content(&embedded.content) {
+        Some((
+            MessageContent::Text { body, .. }
+            | MessageContent::Emote { body }
+            | MessageContent::Notice { body },
+            _,
+        )) => (body, None),
+        Some((MessageContent::Media { info, .. }, _)) => {
+            (Text::new(info.file_name), Some(info.kind))
+        }
+        _ => (Text::new(String::new()), None),
+    };
+    Some(ReplyPreview {
+        event_id,
+        sender: Some(sender),
+        body: Text::new(body.as_str().chars().take(200).collect::<String>()),
+        media,
+    })
+}
+
+fn event_item(event: &EventTimelineItem, own: &UserId) -> TimelineItemKind {
     let sender = user_ref(event.sender(), event.sender_profile());
     let timestamp_ms = millis(event.timestamp());
     match message_content(event.content()) {
-        Some((content, edited)) => {
+        Some((mut content, edited)) => {
+            if let MessageContent::Media { info, .. } = &mut content
+                && let Some(EventSendState::NotSentYet {
+                    progress: Some(progress),
+                }) = event.send_state()
+            {
+                let total = progress.progress.total.max(1);
+                info.upload_progress =
+                    u8::try_from(progress.progress.current.min(total) * 100 / total).ok();
+            }
             let sender_id = event.sender();
             let read_by = event
                 .read_receipts()
@@ -234,6 +306,9 @@ fn event_item(event: &EventTimelineItem) -> TimelineItemKind {
                 .map(ToString::to_string)
                 .collect();
             TimelineItemKind::Message(MessageItem {
+                reactions: reactions(event, own),
+                reply_to: reply_preview(event.content()),
+                editable: event.is_editable(),
                 event_id: event.event_id().map(ToString::to_string),
                 transaction_id: event.transaction_id().map(ToString::to_string),
                 sender,
@@ -254,9 +329,9 @@ fn event_item(event: &EventTimelineItem) -> TimelineItemKind {
 }
 
 /// Converts one SDK timeline item.
-pub(crate) fn timeline_item(item: &timeline::TimelineItem) -> TimelineItem {
+pub(crate) fn timeline_item(item: &timeline::TimelineItem, own: &UserId) -> TimelineItem {
     let kind = match item.kind() {
-        timeline::TimelineItemKind::Event(event) => event_item(event),
+        timeline::TimelineItemKind::Event(event) => event_item(event, own),
         timeline::TimelineItemKind::Virtual(VirtualTimelineItem::DateDivider(timestamp)) => {
             TimelineItemKind::DateDivider {
                 timestamp_ms: millis(*timestamp),

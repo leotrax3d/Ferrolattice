@@ -546,6 +546,236 @@ msgctxt "TimelineRowView"
 msgid "Not sent. Click to try again."
 msgstr "Nicht gesendet. Zum erneuten Versuch klicken."
 
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "Photo"
+msgstr "Foto"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "Video"
+msgstr "Video"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "Voice message"
+msgstr "Sprachnachricht"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "File"
+msgstr "Datei"
+
+#: ui/composer.slint
+msgctxt "ComposeBanner"
+msgid "Editing message"
+msgstr "Nachricht bearbeiten"
+
+#: ui/composer.slint
+msgctxt "ComposeBanner"
+msgid "You"
+msgstr "Du"
+
+#: ui/composer.slint
+msgctxt "RecordingBar"
+msgid "Discard recording"
+msgstr "Aufnahme verwerfen"
+
+#: ui/composer.slint
+msgctxt "RecordingBar"
+msgid "Send voice message"
+msgstr "Sprachnachricht senden"
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "The file could not be loaded. Please try again."
+msgstr "Die Datei konnte nicht geladen werden. Bitte versuche es noch einmal."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "This file could not be read."
+msgstr "Diese Datei konnte nicht gelesen werden."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "No microphone found, or access to it was denied."
+msgstr "Es wurde kein Mikrofon gefunden oder der Zugriff wurde verweigert."
+
+#: ui/message_parts.slint
+msgctxt "MediaText"
+msgid "Photo"
+msgstr "Foto"
+
+#: ui/message_parts.slint
+msgctxt "MediaText"
+msgid "Video"
+msgstr "Video"
+
+#: ui/message_parts.slint
+msgctxt "MediaText"
+msgid "Voice message"
+msgstr "Sprachnachricht"
+
+#: ui/message_parts.slint
+msgctxt "MediaText"
+msgid "Original message"
+msgstr "Ursprüngliche Nachricht"
+
+#: ui/message_parts.slint
+msgctxt "VoiceBlock"
+msgid "Pause"
+msgstr "Pause"
+
+#: ui/message_parts.slint
+msgctxt "VoiceBlock"
+msgid "Play"
+msgstr "Abspielen"
+
+#: ui/message_parts.slint
+msgctxt "VoiceBlock"
+msgid "Playback speed"
+msgstr "Wiedergabegeschwindigkeit"
+
+#: ui/message_parts.slint
+msgctxt "FileBlock"
+msgid "Downloading…"
+msgstr "Wird heruntergeladen…"
+
+#: ui/message_parts.slint
+msgctxt "FileBlock"
+msgid "Show in folder"
+msgstr "Im Ordner anzeigen"
+
+#: ui/message_parts.slint
+msgctxt "FileBlock"
+msgid "Download"
+msgstr "Herunterladen"
+
+#: ui/overlays.slint
+msgctxt "QuickReactions"
+msgid "More emojis"
+msgstr "Weitere Emojis"
+
+#: ui/overlays.slint
+msgctxt "EmojiPicker"
+msgid "Search emojis"
+msgstr "Emojis suchen"
+
+#: ui/overlays.slint
+msgctxt "ContextMenu"
+msgid "Reply"
+msgstr "Antworten"
+
+#: ui/overlays.slint
+msgctxt "ContextMenu"
+msgid "Copy"
+msgstr "Kopieren"
+
+#: ui/overlays.slint
+msgctxt "ContextMenu"
+msgid "Save as…"
+msgstr "Speichern unter…"
+
+#: ui/overlays.slint
+msgctxt "ContextMenu"
+msgid "Edit"
+msgstr "Bearbeiten"
+
+#: ui/overlays.slint
+msgctxt "ContextMenu"
+msgid "Forward"
+msgstr "Weiterleiten"
+
+#: ui/overlays.slint
+msgctxt "ContextMenu"
+msgid "Delete"
+msgstr "Löschen"
+
+#: ui/overlays.slint
+msgctxt "SendDialog"
+msgid "Send file ({} more waiting)"
+msgstr "Datei senden ({} weitere warten)"
+
+#: ui/overlays.slint
+msgctxt "SendDialog"
+msgid "Send file"
+msgstr "Datei senden"
+
+#: ui/overlays.slint
+msgctxt "SendDialog"
+msgid "Add a caption"
+msgstr "Beschriftung hinzufügen"
+
+#: ui/overlays.slint
+msgctxt "ForwardDialog"
+msgid "Forward to…"
+msgstr "Weiterleiten an…"
+
+#: ui/overlays.slint
+msgctxt "ForwardDialog"
+msgid "Search"
+msgstr "Suchen"
+
+#: ui/overlays.slint
+msgctxt "ImageViewer"
+msgid "Loading…"
+msgstr "Wird geladen…"
+
+#: ui/overlays.slint
+msgctxt "ImageViewer"
+msgid "Zoom out"
+msgstr "Verkleinern"
+
+#: ui/overlays.slint
+msgctxt "ImageViewer"
+msgid "Fit to window"
+msgstr "An Fenster anpassen"
+
+#: ui/overlays.slint
+msgctxt "ImageViewer"
+msgid "Zoom in"
+msgstr "Vergrößern"
+
+#: ui/overlays.slint
+msgctxt "ImageViewer"
+msgid "Save as…"
+msgstr "Speichern unter…"
+
+#: ui/overlays.slint
+msgctxt "ImageViewer"
+msgid "Close"
+msgstr "Schließen"
+
+#: ui/timeline.slint
+msgctxt "MetaRow"
+msgid "edited"
+msgstr "bearbeitet"
+
+#: ui/timeline.slint
+msgctxt "TimelineRowView"
+msgid "Message menu"
+msgstr "Nachrichtenmenü"
+
+#: ui
+msgctxt "ComposeBanner"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ui
+msgctxt "SendDialog"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ui
+msgctxt "SendDialog"
+msgid "Send"
+msgstr "Senden"
+
+#: ui
+msgctxt "ForwardDialog"
+msgid "Cancel"
+msgstr "Abbrechen"
+
 #: ui/security.slint
 msgctxt "EmojiNames"
 msgid "Dog"
