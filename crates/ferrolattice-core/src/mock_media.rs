@@ -360,7 +360,12 @@ impl Mock<'_> {
     }
 
     /// Applies `change` to message `item_id` of the open room and emits the update.
-    pub(super) fn modify(&mut self, room_id: &str, item_id: &str, change: impl FnOnce(&mut MessageItem)) {
+    pub(super) fn modify(
+        &mut self,
+        room_id: &str,
+        item_id: &str,
+        change: impl FnOnce(&mut MessageItem),
+    ) {
         let Some(open) = self.open.as_mut().filter(|o| o.room_id == room_id) else {
             return;
         };
@@ -392,7 +397,12 @@ impl Mock<'_> {
     }
 
     /// Appends an own message as a local echo that turns sent shortly after.
-    pub(super) fn push_own(&mut self, room_id: &str, content: MessageContent, reply_to: Option<ReplyPreview>) {
+    pub(super) fn push_own(
+        &mut self,
+        room_id: &str,
+        content: MessageContent,
+        reply_to: Option<ReplyPreview>,
+    ) {
         let ts = now_ms();
         let editable = matches!(content, MessageContent::Text { .. });
         let Some(open) = self.open.as_mut().filter(|o| o.room_id == room_id) else {

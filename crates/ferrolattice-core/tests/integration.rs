@@ -1643,3 +1643,213 @@ async fn encrypted_chat_search_reads_the_stored_messages() -> TestResult {
     app.stop()?;
     Ok(())
 }
+
+#[tokio::test]
+#[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
+#[allow(clippy::too_many_lines)]
+async fn polls_votes_end_and_locations() -> TestResult {
+    use matrix_sdk::ruma::events::{
+        poll::{
+            start::PollKind,
+            unstable_response::UnstablePollResponseEventContent,
+            unstable_start::{
+                NewUnstablePollStartEventContent, UnstablePollAnswer, UnstablePollAnswers,
+                UnstablePollStartContentBlock, UnstablePollStartEventContent,
+            },
+        },
+        room::message::{LocationMessageEventContent, MessageType},
+    };
+
+    wait_for_server().await?;
+    let alice = register(&unique("alice")).await?;
+    let bob_name = unique("bob");
+    let bob = register(&bob_name).await?;
+    let bob_id = bob.user_id().ok_or("no bob id")?.to_owned();
+    drop(bob);
+
+    let dir = tempfile::tempdir()?;
+    let mut app = App::start(config(dir.path()))?;
+    app.login(&bob_name).await?;
+    let room = alice.create_room(create_room::v3::Request::new()).await?;
+    let room_id = room.room_id().to_owned();
+    room.invite_user_by_id(&bob_id).await?;
+    app.until("invite", |app, _| {
+        app.room(&room_id).is_some_and(|r| r.is_invite)
+    })
+    .await?;
+    app.send(Command::AcceptInvite {
+        room_id: room_id.to_string(),
+    })?;
+    app.until("joined", |app, _| {
+        app.room(&room_id).is_some_and(|r| !r.is_invite)
+    })
+    .await?;
+    app.send(Command::OpenRoom {
+        room_id: room_id.to_string(),
+    })?;
+    alice
+        .sync_once(matrix_sdk::config::SyncSettings::default())
+        .await?;
+    let room = alice.get_room(&room_id).ok_or("alice lost the room")?;
+    let rid = room_id.to_string();
+
+    // Bob creates an undisclosed poll.
+    app.send(Command::CreatePoll {
+        room_id: rid.clone(),
+        question: Text::new("Tea or coffee?"),
+        answers: vec![Text::new("Tea"), Text::new("Coffee")],
+        disclosed: false,
+    })?;
+    app.until("poll sent", |app, _| {
+        app.message(|m| {
+            m.send_state == SendState::Sent
+                && m.event_id.is_some()
+                && matches!(&m.content, MessageContent::Poll(p)
+                    if p.question.as_str() == "Tea or coffee?"
+                        && p.answers.len() == 2
+                        && !p.disclosed
+                        && p.can_end)
+        })
+        .is_some()
+    })
+    .await?;
+    let (poll_id, poll_event) = app
+        .message(|m| matches!(m.content, MessageContent::Poll(_)))
+        .map(|(id, m)| (id.to_owned(), m.event_id.clone()))
+        .ok_or("no poll")?;
+    let poll_event = poll_event.ok_or("poll without event id")?;
+
+    // Alice votes for "Tea" (a1); Bob sees one voter but no results yet.
+    room.send(UnstablePollResponseEventContent::new(
+        vec!["a1".to_owned()],
+        poll_event.parse()?,
+    ))
+    .await?;
+    app.until("alice voted", |app, _| {
+        app.message(|m| {
+            matches!(&m.content, MessageContent::Poll(p)
+            if p.voters == 1 && p.answers.iter().all(|a| a.votes == 0 && !a.own))
+        })
+        .is_some()
+    })
+    .await?;
+
+    // Bob votes for "Coffee" (a2), then changes to a1 and back.
+    for (answer, expected) in [("a2", [false, true]), ("a1", [true, false])] {
+        app.send(Command::VotePoll {
+            room_id: rid.clone(),
+            item_id: poll_id.clone(),
+            answer_id: answer.to_owned(),
+        })?;
+        app.until("bob voted", |app, _| {
+            app.message(|m| {
+                matches!(&m.content, MessageContent::Poll(p)
+                if p.voters == 2
+                    && p.answers.iter().map(|a| a.own).collect::<Vec<_>>() == expected)
+            })
+            .is_some()
+        })
+        .await?;
+    }
+    app.send(Command::VotePoll {
+        room_id: rid.clone(),
+        item_id: poll_id.clone(),
+        answer_id: "a2".to_owned(),
+    })?;
+    app.until("bob changed vote", |app, _| {
+        app.message(|m| {
+            matches!(&m.content, MessageContent::Poll(p)
+            if p.answers.iter().map(|a| a.own).collect::<Vec<_>>() == [false, true])
+        })
+        .is_some()
+    })
+    .await?;
+
+    // Ending reveals the counts.
+    app.send(Command::EndPoll {
+        room_id: rid.clone(),
+        item_id: poll_id,
+    })?;
+    app.until("poll ended", |app, _| {
+        app.message(|m| {
+            matches!(&m.content, MessageContent::Poll(p)
+            if p.ended
+                && !p.can_end
+                && p.voters == 2
+                && p.answers.iter().map(|a| a.votes).collect::<Vec<_>>() == [1, 1])
+        })
+        .is_some()
+    })
+    .await?;
+
+    // Alice's disclosed poll: Bob votes and sees the counts at once.
+    let mut block = UnstablePollStartContentBlock::new(
+        "Which day?",
+        UnstablePollAnswers::try_from(vec![
+            UnstablePollAnswer::new("mon", "Monday"),
+            UnstablePollAnswer::new("tue", "Tuesday"),
+        ])?,
+    );
+    block.kind = PollKind::Disclosed;
+    room.send(UnstablePollStartEventContent::New(
+        NewUnstablePollStartEventContent::plain_text("Which day?", block),
+    ))
+    .await?;
+    app.until("alice's poll", |app, _| {
+        app.message(|m| {
+            matches!(&m.content, MessageContent::Poll(p)
+            if p.question.as_str() == "Which day?" && p.disclosed && !p.can_end)
+        })
+        .is_some()
+    })
+    .await?;
+    let theirs = app
+        .message(|m| matches!(&m.content, MessageContent::Poll(p) if p.question.as_str() == "Which day?"))
+        .map(|(id, _)| id.to_owned())
+        .ok_or("no poll")?;
+    app.send(Command::VotePoll {
+        room_id: rid.clone(),
+        item_id: theirs,
+        answer_id: "tue".to_owned(),
+    })?;
+    app.until("vote in alice's poll", |app, _| {
+        app.message(|m| {
+            matches!(&m.content, MessageContent::Poll(p)
+            if p.question.as_str() == "Which day?"
+                && p.answers.iter().map(|a| (a.votes, a.own)).collect::<Vec<_>>()
+                    == [(0, false), (1, true)])
+        })
+        .is_some()
+    })
+    .await?;
+
+    // A location message.
+    let mut location = LocationMessageEventContent::new(
+        "Meeting point".to_owned(),
+        "geo:51.507351,-0.127758".to_owned(),
+    );
+    location.body = "Meeting point".to_owned();
+    room.send(RoomMessageEventContent::new(MessageType::Location(
+        location,
+    )))
+    .await?;
+    app.until("location", |app, _| {
+        app.message(|m| {
+            matches!(&m.content, MessageContent::Location(l)
+            if l.latitude_e6 == 51_507_351
+                && l.longitude_e6 == -127_758
+                && l.description.as_str() == "Meeting point")
+        })
+        .is_some()
+    })
+    .await?;
+
+    app.send(Command::CloseRoom)?;
+    app.send(Command::Logout)?;
+    app.until("logged out", |_, e| {
+        *e == Event::Session(SessionState::LoggedOut)
+    })
+    .await?;
+    app.stop()?;
+    Ok(())
+}

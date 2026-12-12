@@ -2,8 +2,8 @@
 //! people voting over time.
 
 use super::{
-    Command, Event, Later, LocationInfo, MessageContent, Mock, PollAnswer, PollInfo,
-    Text, TimelineItemKind,
+    Command, Event, Later, LocationInfo, MessageContent, Mock, PollAnswer, PollInfo, Text,
+    TimelineItemKind,
 };
 
 /// Questions and answers of the generated polls.
@@ -224,4 +224,3 @@ impl Mock<'_> {
         }
     }
 }
-

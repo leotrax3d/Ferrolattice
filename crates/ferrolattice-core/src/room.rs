@@ -613,11 +613,10 @@ impl RoomHandle {
         } else {
             PollKind::Undisclosed
         };
-        let content = AnyMessageLikeEventContent::UnstablePollStart(
-            UnstablePollStartEventContent::New(NewUnstablePollStartEventContent::plain_text(
-                fallback, block,
-            )),
-        );
+        let content =
+            AnyMessageLikeEventContent::UnstablePollStart(UnstablePollStartEventContent::New(
+                NewUnstablePollStartEventContent::plain_text(fallback, block),
+            ));
         self.timeline.send(content).await.map_err(|error| {
             tracing::warn!(%error, "could not queue poll");
             CoreError::User(UserError::SendFailed)
@@ -632,11 +631,7 @@ impl RoomHandle {
         };
         let item = self.find(item_id).await?;
         let event_id = item.event_id().ok_or(UserError::SendFailed)?.to_owned();
-        let own = self
-            .timeline
-            .room()
-            .own_user_id()
-            .to_owned();
+        let own = self.timeline.room().own_user_id().to_owned();
         let selected = {
             let poll = item.content().as_poll().ok_or(UserError::SendFailed)?;
             let result = poll.results();
@@ -656,7 +651,11 @@ impl RoomHandle {
                 })
                 .map(|answer| answer.id.clone())
                 .collect();
-            next_selection(&current, answer_id, usize::try_from(result.max_selections).unwrap_or(1))
+            next_selection(
+                &current,
+                answer_id,
+                usize::try_from(result.max_selections).unwrap_or(1),
+            )
         };
         let Some(selected) = selected else {
             return Ok(());
@@ -686,7 +685,7 @@ impl RoomHandle {
         let text = item
             .content()
             .as_poll()
-            .and_then(|poll| poll.fallback_text())
+            .and_then(matrix_sdk_ui::timeline::PollState::fallback_text)
             .unwrap_or_default();
         self.timeline
             .send(AnyMessageLikeEventContent::UnstablePollEnd(
@@ -1049,4 +1048,36 @@ pub(crate) fn next_selection(
         selected.push(clicked.to_owned());
     }
     Some(selected)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::next_selection;
+
+    fn list(items: &[&str]) -> Vec<String> {
+        items.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn one_choice_polls_replace_the_vote() {
+        assert_eq!(next_selection(&[], "a1", 1), Some(list(&["a1"])));
+        assert_eq!(next_selection(&list(&["a1"]), "a2", 1), Some(list(&["a2"])));
+        assert_eq!(next_selection(&list(&["a1"]), "a1", 1), None);
+    }
+
+    #[test]
+    fn multiple_choice_polls_toggle_and_respect_the_limit() {
+        assert_eq!(
+            next_selection(&list(&["a1"]), "a2", 2),
+            Some(list(&["a1", "a2"]))
+        );
+        assert_eq!(
+            next_selection(&list(&["a1", "a2"]), "a3", 2),
+            Some(list(&["a2", "a3"]))
+        );
+        assert_eq!(
+            next_selection(&list(&["a1", "a2"]), "a1", 2),
+            Some(list(&["a2"]))
+        );
+    }
 }

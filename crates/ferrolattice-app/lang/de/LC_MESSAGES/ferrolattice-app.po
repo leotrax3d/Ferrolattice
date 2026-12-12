@@ -3412,3 +3412,149 @@ msgid ""
 msgstr ""
 "Ferrolattice verwendet Open-Source-Komponenten von Dritten. Ihre Lizenzen "
 "stehen in der Datei THIRD-PARTY-LICENSES, die der App beiliegt."
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "Poll: {}"
+msgstr "Umfrage: {}"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "Location"
+msgstr "Standort"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "Live location"
+msgstr "Live-Standort"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadTexts"
+msgid "Poll: {}"
+msgstr "Umfrage: {}"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadTexts"
+msgid "Location"
+msgstr "Standort"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadTexts"
+msgid "Live location"
+msgstr "Live-Standort"
+
+#: ui/message_parts.slint
+msgctxt "PollTexts"
+msgid "Poll · ended"
+msgstr "Umfrage · beendet"
+
+#: ui/message_parts.slint
+msgctxt "PollTexts"
+msgid "Poll · results are shown when it ends"
+msgstr "Umfrage · Ergebnis erscheint nach dem Ende"
+
+#: ui/message_parts.slint
+msgctxt "PollTexts"
+msgid "Poll · choose up to {}"
+msgstr "Umfrage · bis zu {} Antworten wählbar"
+
+#: ui/message_parts.slint
+msgctxt "PollTexts"
+msgid "Poll"
+msgstr "Umfrage"
+
+#: ui/message_parts.slint
+msgctxt "PollTexts"
+msgid "Final result: {n} vote"
+msgid_plural "Final result: {n} votes"
+msgstr[0] "Endergebnis: {n} Stimme"
+msgstr[1] "Endergebnis: {n} Stimmen"
+
+#: ui/message_parts.slint
+msgctxt "PollTexts"
+msgid "{n} vote"
+msgid_plural "{n} votes"
+msgstr[0] "{n} Stimme"
+msgstr[1] "{n} Stimmen"
+
+#: ui/message_parts.slint
+msgctxt "PollBlock"
+msgid "{}, {n} vote"
+msgid_plural "{}, {n} votes"
+msgstr[0] "{}, {n} Stimme"
+msgstr[1] "{}, {n} Stimmen"
+
+#: ui/message_parts.slint
+msgctxt "PollBlock"
+msgid "End poll"
+msgstr "Umfrage beenden"
+
+#: ui/message_parts.slint
+msgctxt "LocationBlock"
+msgid "Live location"
+msgstr "Live-Standort"
+
+#: ui/message_parts.slint
+msgctxt "LocationBlock"
+msgid "Shared location"
+msgstr "Geteilter Standort"
+
+#: ui/message_parts.slint
+msgctxt "LocationBlock"
+msgid "Live locations cannot be shown yet"
+msgstr "Live-Standorte können noch nicht angezeigt werden"
+
+#: ui/message_parts.slint
+msgctxt "LocationBlock"
+msgid "Open in map"
+msgstr "In Karte öffnen"
+
+#: ui/overlays.slint
+msgctxt "PopupMenu"
+msgid "Photo or file"
+msgstr "Foto oder Datei"
+
+#: ui/overlays.slint
+msgctxt "PopupMenu"
+msgid "Poll"
+msgstr "Umfrage"
+
+#: ui/overlays.slint
+msgctxt "PollDialog"
+msgid "Create a poll"
+msgstr "Umfrage erstellen"
+
+#: ui/overlays.slint
+msgctxt "PollDialog"
+msgid "Ask a question"
+msgstr "Frage stellen"
+
+#: ui/overlays.slint
+msgctxt "PollDialog"
+msgid "Answer {}"
+msgstr "Antwort {}"
+
+#: ui/overlays.slint
+msgctxt "PollDialog"
+msgid "Remove answer"
+msgstr "Antwort entfernen"
+
+#: ui/overlays.slint
+msgctxt "PollDialog"
+msgid "Add answer"
+msgstr "Antwort hinzufügen"
+
+#: ui/overlays.slint
+msgctxt "PollDialog"
+msgid "Show results while people are voting"
+msgstr "Ergebnis schon während der Abstimmung zeigen"
+
+#: ui/overlays.slint
+msgctxt "PollDialog"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ui/overlays.slint
+msgctxt "PollDialog"
+msgid "Send"
+msgstr "Senden"

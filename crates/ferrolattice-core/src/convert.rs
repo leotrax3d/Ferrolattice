@@ -18,10 +18,9 @@ use matrix_sdk_ui::{
 use std::collections::HashSet;
 
 use crate::{
-    LastMessage, ListDiff, LocationInfo, MembershipChange, MessageContent, MessageItem,
-    PollAnswer, PollInfo, Reaction, ReplyPreview,
-    RoomSummary, SendState, StateChange, StateChangeItem, Text, TimelineItem, TimelineItemKind,
-    UserRef, media,
+    LastMessage, ListDiff, LocationInfo, MembershipChange, MessageContent, MessageItem, PollAnswer,
+    PollInfo, Reaction, ReplyPreview, RoomSummary, SendState, StateChange, StateChangeItem, Text,
+    TimelineItem, TimelineItemKind, UserRef, media,
 };
 
 pub(crate) fn millis(timestamp: MilliSecondsSinceUnixEpoch) -> u64 {
@@ -180,13 +179,13 @@ fn poll_content(state: &PollState, own: Option<&UserId>) -> MessageContent {
     let ended = result.end_time.is_some();
     let disclosed = matches!(result.kind, PollKind::Disclosed);
     let visible = disclosed || ended;
-    let mut voters = HashSet::new();
+    let mut people = HashSet::new();
     let answers = result
         .answers
         .iter()
         .map(|answer| {
             let votes = result.votes.get(&answer.id).map_or(&[][..], Vec::as_slice);
-            voters.extend(votes.iter());
+            people.extend(votes.iter());
             PollAnswer {
                 id: answer.id.clone(),
                 text: Text::new(answer.text.clone()),
@@ -205,7 +204,7 @@ fn poll_content(state: &PollState, own: Option<&UserId>) -> MessageContent {
         disclosed,
         ended,
         max_selections: u32::try_from(result.max_selections).unwrap_or(1).max(1),
-        voters: u32::try_from(voters.len()).unwrap_or(u32::MAX),
+        voters: u32::try_from(people.len()).unwrap_or(u32::MAX),
         can_end: false,
     })
 }
@@ -541,6 +540,22 @@ pub(crate) async fn room_summary(room: &Room, is_muted: bool) -> RoomSummary {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn geo_uris_are_parsed_into_microdegrees() {
+        assert_eq!(
+            parse_geo_uri("geo:51.507351,-0.127758"),
+            Some((51_507_351, -127_758))
+        );
+        assert_eq!(
+            parse_geo_uri("GEO:48.8,2.29,35;u=20"),
+            Some((48_800_000, 2_290_000))
+        );
+        assert_eq!(parse_geo_uri("geo:91,0"), None);
+        assert_eq!(parse_geo_uri("geo:1,181"), None);
+        assert_eq!(parse_geo_uri("geo:abc"), None);
+        assert_eq!(parse_geo_uri("https://example.org"), None);
+    }
 
     #[test]
     fn vector_diffs_map_one_to_one() {

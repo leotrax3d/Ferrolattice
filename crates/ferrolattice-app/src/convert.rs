@@ -7,9 +7,8 @@ use std::{
 
 use ferrolattice_core::{
     LocationInfo, MediaInfo, MediaKind, MembershipChange, MessageContent, MessageItem, PollInfo,
-    ReplyPreview, RoomSummary,
-    SendState, SpaceChild, SpaceSummary, StateChange, ThreadEntry, TimelineItem, TimelineItemKind,
-    UserRef, UtdReason,
+    ReplyPreview, RoomSummary, SendState, SpaceChild, SpaceSummary, StateChange, ThreadEntry,
+    TimelineItem, TimelineItemKind, UserRef, UtdReason,
 };
 use slint::{Image, ModelRc, SharedString, VecModel};
 
@@ -543,7 +542,11 @@ fn poll_fields(row: &mut TimelineRow, poll: &PollInfo) {
 fn degrees(e6: i32) -> String {
     let sign = if e6 < 0 { "-" } else { "" };
     let magnitude = e6.unsigned_abs();
-    format!("{sign}{}.{:06}", magnitude / 1_000_000, magnitude % 1_000_000)
+    format!(
+        "{sign}{}.{:06}",
+        magnitude / 1_000_000,
+        magnitude % 1_000_000
+    )
 }
 
 /// Fills the location fields.
