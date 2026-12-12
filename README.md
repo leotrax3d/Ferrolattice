@@ -9,7 +9,7 @@ protocol is handled by [matrix-rust-sdk](https://github.com/matrix-org/matrix-ru
 view, no Electron and no Tauri. The goal is a chat app that starts fast, stays small and uses little memory:
 
 - under 150 MB of RAM when idle,
-- a single native binary of roughly 16 MB (release build),
+- a single native binary with no runtime dependencies besides system libraries (about 80 MB release build, most of it the Matrix SDK),
 - software rendering, so no GPU driver stack is loaded.
 
 Ferrolattice has a familiar two-column chat layout (chat list on the left, conversation on the right) but its
