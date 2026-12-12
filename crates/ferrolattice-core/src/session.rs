@@ -476,11 +476,28 @@ pub(crate) async fn remove_orphaned_stores(config: &BackendConfig, keep: Option<
     }
 }
 
-async fn remove_dir(path: &Path) -> Result<(), CoreError> {
-    match tokio::fs::remove_dir_all(path).await {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error.into()),
+/// SQLite pool workers can still hold the database briefly after the last
+/// SDK client drops. Windows refuses to delete those files until they close.
+pub(crate) async fn remove_dir(path: &Path) -> Result<(), CoreError> {
+    let mut delays = [25, 50, 100, 200, 400, 800].into_iter();
+    loop {
+        match tokio::fs::remove_dir_all(path).await {
+            Ok(()) => return Ok(()),
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+            Err(error) => {
+                if cfg!(windows)
+                    && (matches!(
+                        error.kind(),
+                        ErrorKind::PermissionDenied | ErrorKind::DirectoryNotEmpty
+                    ) || matches!(error.raw_os_error(), Some(32 | 33)))
+                    && let Some(ms) = delays.next()
+                {
+                    tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+                } else {
+                    return Err(error.into());
+                }
+            }
+        }
     }
 }
 

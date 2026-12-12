@@ -816,11 +816,11 @@ impl Backend {
                     session::wipe(&self.config, store_id.as_deref()).await
                 } else if let Some(store_id) = &store_id {
                     // A failed new login: drop only its fresh store.
-                    self.config.secrets.delete(store_id).await.and(
-                        tokio::fs::remove_dir_all(self.config.store_dir(store_id))
-                            .await
-                            .or_else(ignore_not_found),
-                    )
+                    self.config
+                        .secrets
+                        .delete(store_id)
+                        .await
+                        .and(session::remove_dir(&self.config.store_dir(store_id)).await)
                 } else {
                     Ok(())
                 };
@@ -1002,14 +1002,6 @@ enum LoginKind {
         identity_provider: Option<String>,
     },
     Register,
-}
-
-fn ignore_not_found(error: std::io::Error) -> Result<(), CoreError> {
-    if error.kind() == std::io::ErrorKind::NotFound {
-        Ok(())
-    } else {
-        Err(error.into())
-    }
 }
 
 fn get_room(client: &Client, room_id: &str) -> Result<matrix_sdk::Room, CoreError> {
