@@ -4,6 +4,13 @@
 //! included) and prints CPU time, event-loop stalls and memory per phase to
 //! stderr. Used with the mock backend; contains no message content.
 
+// A measuring tool: numeric casts here are for statistics only.
+#![allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss
+)]
+
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -28,7 +35,12 @@ fn cpu_seconds() -> f64 {
     // Fields after the parenthesized name: state is field 3, utime 14, stime 15.
     let rest = stat.rsplit(')').next().unwrap_or_default();
     let fields: Vec<&str> = rest.split_whitespace().collect();
-    let ticks = |i: usize| fields.get(i).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+    let ticks = |i: usize| {
+        fields
+            .get(i)
+            .and_then(|v| v.parse::<f64>().ok())
+            .unwrap_or(0.0)
+    };
     (ticks(11) + ticks(12)) / 100.0
 }
 
@@ -138,7 +150,7 @@ pub fn start(window: &MainWindow, process_start: Instant) -> Timer {
                 run.direction = 1.0;
             }
             // Reverse every 2 s so that the content never runs out.
-            if run.sent % 120 == 0 && !(deep && run.phase == Phase::TimelineScroll) {
+            if run.sent.is_multiple_of(120) && !(deep && run.phase == Phase::TimelineScroll) {
                 run.direction = -run.direction;
             }
             run.sent += 1;

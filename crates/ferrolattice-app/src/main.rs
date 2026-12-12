@@ -80,7 +80,10 @@ fn main() -> anyhow::Result<()> {
 
     // Opt-in probe for measurements (`FERROLATTICE_BENCH`), see bench.rs.
     let _bench = bench::enabled().then(|| bench::start(&window, process_start));
-    tracing::debug!(elapsed_ms = process_start.elapsed().as_millis(), "window shown, entering the event loop");
+    tracing::debug!(
+        elapsed_ms = process_start.elapsed().as_millis(),
+        "window shown, entering the event loop"
+    );
     slint::run_event_loop_until_quit().context("the UI event loop failed")?;
     state::shutdown_desktop();
 
