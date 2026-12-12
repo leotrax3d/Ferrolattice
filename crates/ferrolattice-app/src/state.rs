@@ -24,9 +24,12 @@ use crate::{
     lists::{ListState, Touched},
 };
 
+mod desktop;
 #[path = "media_actions.rs"]
 mod media_actions;
 mod security;
+
+pub use desktop::{install as install_desktop, shutdown as shutdown_desktop};
 
 thread_local! {
     static UI: RefCell<Option<Ui>> = const { RefCell::new(None) };
@@ -73,6 +76,7 @@ pub struct Ui {
     error_timer: slint::Timer,
     crypto: security::CryptoState,
     media: media_actions::MediaState,
+    desktop: Option<desktop::Desktop>,
 }
 
 /// Creates the state, hooks the models into the window and installs all
@@ -114,6 +118,7 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
         error_timer: slint::Timer::default(),
         crypto: security::CryptoState::default(),
         media: media_actions::MediaState::default(),
+        desktop: None,
     };
     UI.with(|cell| *cell.borrow_mut() = Some(ui));
     install_callbacks(&app);
@@ -171,6 +176,9 @@ fn install_callbacks(app: &AppState<'_>) {
     });
     app.on_logout(|| {
         with(|ui| ui.send(Command::Logout));
+    });
+    app.on_toggle_mute(|| {
+        with(Ui::toggle_mute);
     });
     app.on_dismiss_error(|| {
         with(|ui| ui.app(|a| a.set_error_code(0)));
@@ -284,6 +292,7 @@ impl Ui {
             a.set_room_avatar(row.avatar.clone());
             a.set_room_has_avatar(row.has_avatar);
             a.set_room_direct(row.direct);
+            a.set_room_muted(row.muted);
             a.set_invite_from(row.preview.clone());
             a.set_typing_count(0);
             a.set_loading_older(false);
@@ -386,7 +395,19 @@ impl Ui {
         });
     }
 
+    fn toggle_mute(&mut self) {
+        let Some(id) = self.selected_id() else {
+            return;
+        };
+        let muted = !self.rooms.model.iter().any(|r| r.id == id && r.muted);
+        self.app(|a| a.set_room_muted(muted));
+        self.send(Command::SetMuted { room_id: id, muted });
+    }
+
     fn mark_read(&self) {
+        if !self.can_mark_read() {
+            return;
+        }
         if let Some(room_id) = self.open_room.clone() {
             self.send(Command::MarkAsRead { room_id });
         }
@@ -452,6 +473,13 @@ impl Ui {
                     ferrolattice_core::UserError::BrowserUnavailable,
                 ));
             }),
+            Event::Notification {
+                room_id,
+                sender,
+                body,
+                avatar,
+                sound,
+            } => self.notify(room_id, sender, body, avatar, sound),
             Event::Crypto(event) => self.on_crypto(event),
             Event::MediaThumbnail { source, path } => self.on_media_thumbnail(&source, &path),
             Event::MediaFetched {
@@ -497,6 +525,9 @@ impl Ui {
                 self.media = media_actions::MediaState::default();
                 self.open_room = None;
                 self.rooms.clear();
+                if let Some(desktop) = &mut self.desktop {
+                    desktop.clear();
+                }
                 self.timeline.clear();
                 self.avatars.clear();
                 self.app(|a| {
@@ -566,6 +597,12 @@ impl Ui {
         {
             self.close_room();
         }
+        if let Some(id) = self.selected_id()
+            && let Some(row) = self.rooms.model.iter().find(|r| r.id == id)
+        {
+            self.app(|a| a.set_room_muted(row.muted));
+        }
+        self.update_badge();
     }
 
     fn on_timeline(

@@ -51,6 +51,7 @@ pub(crate) struct Preferences {
     sound: bool,
     preview: bool,
     autostart: bool,
+    close_to_tray: bool,
 }
 
 impl Default for Preferences {
@@ -64,6 +65,7 @@ impl Default for Preferences {
             sound: true,
             preview: false,
             autostart: false,
+            close_to_tray: true,
         }
     }
 }
@@ -159,6 +161,42 @@ pub(crate) fn install(window: &MainWindow) -> Rc<RefCell<Store>> {
     setup.set_sound(prefs.sound);
     setup.set_preview(prefs.preview);
     setup.set_autostart(prefs.autostart);
+    setup.set_close_to_tray(prefs.close_to_tray);
+    let weak = window.as_weak();
+    setup.on_toggle_autostart(move || {
+        let Some(window) = weak.upgrade() else { return };
+        let setup = window.global::<Setup>();
+        if setup.get_autostart_pending() {
+            return;
+        }
+        let enabled = !setup.get_autostart();
+        if mock || window.get_show_theme_demo() {
+            setup.set_autostart(enabled);
+            setup.invoke_options_changed();
+            return;
+        }
+        setup.set_autostart_pending(true);
+        setup.set_autostart_error(false);
+        let target = window.as_weak();
+        let result = std::thread::Builder::new()
+            .name("ferrolattice-autostart".into())
+            .spawn(move || {
+                let success = crate::autostart::change(enabled).is_ok();
+                let _ = target.upgrade_in_event_loop(move |window| {
+                    let setup = window.global::<Setup>();
+                    setup.set_autostart_pending(false);
+                    setup.set_autostart_error(!success);
+                    if success {
+                        setup.set_autostart(enabled);
+                        setup.invoke_options_changed();
+                    }
+                });
+            });
+        if result.is_err() {
+            setup.set_autostart_pending(false);
+            setup.set_autostart_error(true);
+        }
+    });
 
     let store = Rc::new(RefCell::new(store));
     let state = Rc::clone(&store);
@@ -183,6 +221,7 @@ pub(crate) fn install(window: &MainWindow) -> Rc<RefCell<Store>> {
         state.preferences.sound = setup.get_sound();
         state.preferences.preview = setup.get_preview();
         state.preferences.autostart = setup.get_autostart();
+        state.preferences.close_to_tray = setup.get_close_to_tray();
         state.save(&setup);
     });
 
@@ -226,6 +265,7 @@ mod tests {
         store.preferences.sound = false;
         store.preferences.preview = true;
         store.preferences.autostart = true;
+        store.preferences.close_to_tray = false;
         store.write(&path)?;
         store.preferences.completed = true;
         store.write(&path)?;
@@ -239,6 +279,7 @@ mod tests {
         assert!(!prefs.sound);
         assert!(prefs.preview);
         assert!(prefs.autostart);
+        assert!(!prefs.close_to_tray);
         Ok(())
     }
 
@@ -250,6 +291,7 @@ mod tests {
         assert!(prefs.notifications);
         assert!(!prefs.preview);
         assert!(!prefs.autostart);
+        assert!(prefs.close_to_tray);
         Ok(())
     }
 }

@@ -259,10 +259,27 @@ component NotificationStep inherits VerticalLayout {
     OptionRow {
         label: @tr("Start minimized in the tray when you sign in to your computer");
         checked: Setup.autostart;
+        enabled: !Setup.autostart-pending;
+        changed => { Setup.toggle-autostart(); }
+    }
+    if Setup.autostart-pending: SetupBody {
+        text: @tr("Waiting for your system to confirm…");
+    }
+    if Setup.autostart-error: SetupBody {
+        text: @tr("Could not change automatic startup. Check your system settings.");
+        color: Theme.accent;
+    }
+    OptionRow {
+        label: @tr("Keep running in the tray when the window closes");
+        checked: Setup.close-to-tray && Setup.tray-available;
+        enabled: Setup.tray-available;
         changed => {
-            Setup.autostart = !Setup.autostart;
+            Setup.close-to-tray = !Setup.close-to-tray;
             Setup.options-changed();
         }
+    }
+    if !Setup.tray-available: SetupBody {
+        text: @tr("No system tray detected. Ferrolattice will open in a window.");
     }
 }
 

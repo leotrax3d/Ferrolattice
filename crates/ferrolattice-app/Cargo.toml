@@ -29,6 +29,7 @@ sys-locale = "0.3.2"
 tempfile.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+tokio = { workspace = true, features = ["sync"] }
 zeroize.workspace = true
 
 [build-dependencies]
@@ -36,3 +37,16 @@ slint-build.workspace = true
 
 [lints]
 workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = "0.11.1"
+futures-util.workspace = true
+ksni.workspace = true
+tokio = { workspace = true, features = ["rt", "macros", "net", "sync", "time"] }
+zbus = { version = "5.19.0", default-features = false, features = ["tokio"] }
+
+[target.'cfg(windows)'.dependencies]
+tray-icon.workspace = true
+url.workspace = true
+windows = { version = "0.62.2", features = ["Data_Xml_Dom", "Foundation_Collections", "UI_Notifications"] }
+winreg = "0.56.0"
