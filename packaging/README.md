@@ -79,3 +79,23 @@ curl -fsSLO https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/mast
 python3 -m venv venv && venv/bin/pip install aiohttp tomlkit toml
 cd /path/to/Ferrolattice && ~/fcg/venv/bin/python -I ~/fcg/flatpak-cargo-generator.py Cargo.lock -o packaging/flatpak/cargo-sources.json
 ```
+
+## Binary size
+
+Measured on Linux x86_64 (`cargo build --release -p ferrolattice-app`, fat LTO, stripped):
+
+| Profile | Size |
+| --- | --- |
+| `opt-level = 3` everywhere | 95.0 MB (13 min build) |
+| `opt-level = "s"`, UI path at 3 (current) | 79.1 MB (6 min build) |
+| `opt-level = "z"` | 79.5 MB (no gain) |
+
+Largest contributors in `.text` (`cargo bloat --release --crates`, 69 MiB of code): `std` (monomorphized
+generics, 10 MiB), `ruma_events` (7.6), `i_slint_core` (3.6), `matrix_sdk` (3.5), `serde_json` (3.3),
+the app itself (3.2), `serde_core` (3.2), `matrix_sdk_crypto` (2.8), `tokio` (1.9), `zbus` (1.6),
+`matrix_sdk_sqlite` (1.5), `aws_lc_sys` (1.3), `image` (1.2). Embedded data is small (emoji pack 1.5 MB,
+fonts 0.1 MB); the mock backend and its test clip are not in normal builds. The size comes from
+matrix-sdk/ruma generics, not from assets. Not done because of behavior or feature impact: `panic = "abort"`
+(would save about 8 MB of unwind tables but turns panics that tokio now contains into crashes), dropping
+the extra `image` formats pulled in by Slint's `image-default-formats`, and the duplicate crate versions
+(`cargo tree -d`), which come from Slint and matrix-sdk dependencies.

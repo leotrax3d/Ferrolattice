@@ -78,7 +78,17 @@ unsafe_code = "deny"
 pedantic = { level = "warn", priority = -1 }
 
 [profile.release]
-opt-level = 3
+# Size over speed for the bulk of the code (matrix-sdk, ruma, serde, zbus, image
+# decoders: network- and IO-bound), see packaging/README.md. The UI path stays at 3.
+opt-level = "s"
 lto = "fat"
 codegen-units = 1
 strip = true
+
+# Rendering, text layout and the generated UI code are CPU-bound: keep full optimization.
+[profile.release.package.i-slint-core]
+opt-level = 3
+[profile.release.package.i-slint-renderer-software]
+opt-level = 3
+[profile.release.package.ferrolattice-app]
+opt-level = 3
