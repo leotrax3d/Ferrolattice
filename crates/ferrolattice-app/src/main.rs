@@ -4,6 +4,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod bridge;
+mod theme;
 
 use anyhow::Context as _;
 use ferrolattice_core::Command;
@@ -17,6 +18,10 @@ fn main() -> anyhow::Result<()> {
     // Create the window first: this initializes the Slint backend, which
     // `invoke_from_event_loop` in the event bridge relies on.
     let window = MainWindow::new().context("could not create the main window")?;
+
+    // `--theme-demo` shows the page with all design tokens (see CLAUDE.md).
+    window.set_show_theme_demo(std::env::args().any(|a| a == "--theme-demo"));
+    let _theme_timer = theme::init(&window);
 
     let (backend, events) = ferrolattice_core::spawn().context("could not start the backend")?;
     let bridge = bridge::spawn(window.as_weak(), events)?;

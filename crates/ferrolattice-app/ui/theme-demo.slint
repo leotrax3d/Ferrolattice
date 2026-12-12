@@ -1,0 +1,257 @@
+// Theme demo: shows every token so color schemes can be compared.
+// Start the app with `--theme-demo` to see it.
+
+import { Theme, Swatch } from "globals.slint";
+import { ChatWallpaper, Bubble, ChipButton, UnreadBadge } from "components.slint";
+
+component Heading inherits Text {
+    color: Theme.text-secondary;
+    font-family: Theme.font-family;
+    font-size: Theme.font-size-caption;
+    font-weight: Theme.font-weight-strong;
+}
+
+export component ThemeDemo inherits Rectangle {
+    callback scheme-selected(int);
+    callback mode-selected(int);
+    background: Theme.surface;
+
+    Flickable {
+        content-height: content.preferred-height;
+        content := VerticalLayout {
+            padding: Theme.space-6;
+            spacing: Theme.space-6;
+            alignment: start;
+
+            Text {
+                text: @tr("Theme demo");
+                color: Theme.text-primary;
+                font-family: Theme.font-family;
+                font-size: Theme.font-size-headline;
+                font-weight: Theme.font-weight-strong;
+            }
+
+            VerticalLayout {
+                spacing: Theme.space-2;
+                Heading { text: @tr("Color scheme"); }
+
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    alignment: start;
+                    for name[i] in Theme.scheme-names: ChipButton {
+                        text: name;
+                        selected: i == Theme.scheme-index;
+                        clicked => {
+                            root.scheme-selected(i);
+                        }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                spacing: Theme.space-2;
+                Heading { text: @tr("Appearance"); }
+
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    alignment: start;
+                    ChipButton {
+                        text: @tr("Follow system");
+                        selected: Theme.mode-index == 0;
+                        clicked => {
+                            root.mode-selected(0);
+                        }
+                    }
+
+                    ChipButton {
+                        text: @tr("Light");
+                        selected: Theme.mode-index == 1;
+                        clicked => {
+                            root.mode-selected(1);
+                        }
+                    }
+
+                    ChipButton {
+                        text: @tr("Dark");
+                        selected: Theme.mode-index == 2;
+                        clicked => {
+                            root.mode-selected(2);
+                        }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                spacing: Theme.space-2;
+                Heading { text: @tr("Colors"); }
+
+                GridLayout {
+                    spacing: Theme.space-2;
+                    for sw[i] in Theme.swatches: HorizontalLayout {
+                        row: floor(i / 3);
+                        col: mod(i, 3);
+                        spacing: Theme.space-2;
+                        Rectangle {
+                            width: 40px;
+                            height: 40px;
+                            background: sw.color;
+                            border-radius: Theme.radius-control;
+                            border-width: 1px;
+                            border-color: Theme.divider;
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                text: sw.name;
+                                color: Theme.text-primary;
+                                font-family: Theme.font-family;
+                                font-size: Theme.font-size-body;
+                            }
+
+                            Text {
+                                text: sw.hex;
+                                color: Theme.text-secondary;
+                                font-family: Theme.font-family;
+                                font-size: Theme.font-size-caption;
+                            }
+                        }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                spacing: Theme.space-2;
+                Heading { text: @tr("Chat preview"); }
+
+                ChatWallpaper {
+                    height: 200px;
+                    VerticalLayout {
+                        padding: Theme.space-4;
+                        spacing: Theme.space-2;
+                        alignment: start;
+                        HorizontalLayout {
+                            padding-left: Theme.bubble-tail-width;
+                            alignment: start;
+                            Bubble {
+                                Text {
+                                    text: @tr("Hi! Have you seen the new lattice wallpaper?");
+                                    color: Theme.text-primary;
+                                    font-family: Theme.font-family;
+                                    font-size: Theme.font-size-body;
+                                }
+
+                                Text {
+                                    text: @tr("09:41");
+                                    color: Theme.text-secondary;
+                                    font-family: Theme.font-family;
+                                    font-size: Theme.font-size-caption;
+                                    horizontal-alignment: right;
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            padding-right: Theme.bubble-tail-width;
+                            alignment: end;
+                            Bubble {
+                                outgoing: true;
+                                Text {
+                                    text: @tr("Yes, it looks great in every color scheme.");
+                                    color: Theme.text-primary;
+                                    font-family: Theme.font-family;
+                                    font-size: Theme.font-size-body;
+                                }
+
+                                Text {
+                                    text: @tr("09:42");
+                                    color: Theme.text-secondary;
+                                    font-family: Theme.font-family;
+                                    font-size: Theme.font-size-caption;
+                                    horizontal-alignment: right;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                spacing: Theme.space-2;
+                Heading { text: @tr("Controls"); }
+
+                HorizontalLayout {
+                    spacing: Theme.space-4;
+                    alignment: start;
+                    Rectangle {
+                        background: Theme.accent;
+                        border-radius: Theme.radius-control;
+                        preferred-width: btn.preferred-width + 2 * Theme.space-4;
+                        height: 36px;
+                        btn := Text {
+                            text: @tr("Accent button");
+                            color: Theme.accent-text;
+                            font-family: Theme.font-family;
+                            font-size: Theme.font-size-body;
+                            font-weight: Theme.font-weight-strong;
+                        }
+                    }
+
+                    UnreadBadge { text: "3"; }
+
+                    UnreadBadge { text: "128"; }
+                }
+            }
+
+            VerticalLayout {
+                spacing: Theme.space-1;
+                Heading { text: @tr("Typography and spacing"); }
+
+                Text {
+                    text: @tr("Headline 20 px semibold");
+                    color: Theme.text-primary;
+                    font-family: Theme.font-family;
+                    font-size: Theme.font-size-headline;
+                    font-weight: Theme.font-weight-strong;
+                }
+
+                Text {
+                    text: @tr("Title 16 px semibold");
+                    color: Theme.text-primary;
+                    font-family: Theme.font-family;
+                    font-size: Theme.font-size-title;
+                    font-weight: Theme.font-weight-strong;
+                }
+
+                Text {
+                    text: @tr("Body 14 px regular. Umlauts: äöü ß, accents: é è ñ.");
+                    color: Theme.text-primary;
+                    font-family: Theme.font-family;
+                    font-size: Theme.font-size-body;
+                }
+
+                Text {
+                    text: @tr("Caption 12 px, secondary color");
+                    color: Theme.text-secondary;
+                    font-family: Theme.font-family;
+                    font-size: Theme.font-size-caption;
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    alignment: start;
+                    for s in [4, 8, 12, 16, 20, 24, 32]: Rectangle {
+                        width: s * 1px;
+                        height: s * 1px;
+                        background: Theme.accent;
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Theme.divider;
+            }
+        }
+    }
+}

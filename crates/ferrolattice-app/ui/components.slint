@@ -1,0 +1,110 @@
+// Small themed building blocks. More come with the main layout.
+
+import { Theme } from "globals.slint";
+
+// Chat area background: flat color plus a thin lattice pattern.
+export component ChatWallpaper inherits Rectangle {
+    background: Theme.background;
+    clip: true;
+    Path {
+        x: 0;
+        y: 0;
+        width: 4096px;
+        height: 2304px;
+        viewbox-width: 4096;
+        viewbox-height: 2304;
+        commands: Theme.chat-wallpaper-path;
+        stroke: Theme.chat-wallpaper-pattern;
+        stroke-width: 1px;
+    }
+}
+
+// Speech bubble with rounded corners and a small tail at the top corner on
+// the sender's side. Put the message content inside.
+export component Bubble inherits Rectangle {
+    in property <bool> outgoing;
+    property <color> fill: outgoing ? Theme.bubble-outgoing : Theme.bubble-incoming;
+
+    // The tail sticks out of the layout box by its own width.
+    preferred-width: body.preferred-width;
+    preferred-height: body.preferred-height;
+
+    body := Rectangle {
+        background: root.fill;
+        border-radius: Theme.radius-bubble;
+        // Flatten the corner the tail grows from.
+        VerticalLayout {
+            padding-left: Theme.space-3;
+            padding-right: Theme.space-3;
+            padding-top: Theme.space-2;
+            padding-bottom: Theme.space-2;
+            @children
+        }
+    }
+
+    Rectangle {
+        x: root.outgoing ? root.width - Theme.radius-bubble : 0px;
+        y: 0;
+        width: Theme.radius-bubble;
+        height: Theme.radius-bubble;
+        background: root.fill;
+    }
+
+    Path {
+        x: root.outgoing ? root.width : -Theme.bubble-tail-width;
+        y: 0;
+        width: Theme.bubble-tail-width;
+        height: Theme.bubble-tail-height;
+        viewbox-width: 8;
+        viewbox-height: 10;
+        commands: root.outgoing ? "M 0 0 L 8 0 L 0 10 Z" : "M 0 0 L 8 0 L 8 10 Z";
+        fill: root.fill;
+    }
+}
+
+export component ChipButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked;
+    border-radius: Theme.radius-chip;
+    background: selected ? Theme.accent : Theme.surface;
+    border-width: selected ? 0px : 1px;
+    border-color: Theme.divider;
+    min-height: 32px;
+    preferred-width: label.preferred-width + 2 * Theme.space-4;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+    label := Text {
+        text: root.text;
+        color: root.selected ? Theme.accent-text : Theme.text-primary;
+        font-family: Theme.font-family;
+        font-size: Theme.font-size-body;
+        font-weight: Theme.font-weight-strong;
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component UnreadBadge inherits Rectangle {
+    in property <string> text;
+    background: Theme.unread-badge;
+    border-radius: self.height / 2;
+    height: 20px;
+    min-width: 20px;
+    preferred-width: label.preferred-width + 2 * Theme.space-2;
+    label := Text {
+        text: root.text;
+        color: Theme.accent-text;
+        font-family: Theme.font-family;
+        font-size: Theme.font-size-caption;
+        font-weight: Theme.font-weight-strong;
+    }
+}
