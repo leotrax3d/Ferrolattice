@@ -361,17 +361,12 @@ mod tests {
         assert_eq!(app.get_popup_menu(), 3);
         assert_eq!(app.get_popup_room().id, "synthetic-room-0");
 
-        surface.dispatch_event(WindowEvent::KeyPressed {
-            text: Key::Escape.into(),
-        });
+        let press = |key: Key| surface.dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+        press(Key::Escape);
         assert_eq!(app.get_popup_menu(), 0);
 
-        surface.dispatch_event(WindowEvent::KeyPressed {
-            text: Key::Control.into(),
-        });
-        surface.dispatch_event(WindowEvent::KeyPressed {
-            text: Key::Tab.into(),
-        });
+        press(Key::Control);
+        press(Key::Tab);
         assert!(cycled.get());
         surface.dispatch_event(WindowEvent::KeyPressed { text: "k".into() });
         assert!(app.get_focus_chat_search());
@@ -388,19 +383,13 @@ mod tests {
         app.set_chat_open(true);
         let people = window.global::<crate::People>();
         people.set_confirm(1);
-        surface.dispatch_event(WindowEvent::KeyPressed {
-            text: Key::Escape.into(),
-        });
+        press(Key::Escape);
         assert_eq!(people.get_confirm(), 0);
         assert_eq!(app.get_search_text(), "s");
         assert!(!backed.get());
-        surface.dispatch_event(WindowEvent::KeyPressed {
-            text: Key::Escape.into(),
-        });
+        press(Key::Escape);
         assert_eq!(app.get_search_text(), "");
-        surface.dispatch_event(WindowEvent::KeyPressed {
-            text: Key::Escape.into(),
-        });
+        press(Key::Escape);
         assert!(backed.get());
 
         surface.dispatch_event(WindowEvent::PointerScrolled {
