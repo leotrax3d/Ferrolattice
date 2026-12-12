@@ -9,7 +9,7 @@ import { LinkCard, MentionTag } from "people_parts.slint";
 import { PictureBlock, VoiceBlock, FileBlock, PollBlock, LocationBlock, ReplyQuote, ReactionRow } from "message_parts.slint";
 import { QuickReactions } from "overlays.slint";
 import { Reveal, Latch } from "motion.slint";
-import { Avatar, Icon, Icons, Spinner } from "controls.slint";
+import { Avatar, Icon, Icons, Spinner, KeyFocus } from "controls.slint";
 import { Ticks } from "chat_list.slint";
 import { AppState } from "state.slint";
 import { TimelineRow } from "models.slint";
@@ -382,6 +382,12 @@ component TimelineRowView inherits Rectangle {
                                         overflow: elide;
                                     }
 
+                                    KeyFocus {
+                                        activated => {
+                                            Security.person-clicked(root.item.id);
+                                        }
+                                    }
+
                                     TouchArea {
                                         mouse-cursor: pointer;
                                         clicked => {
@@ -502,6 +508,12 @@ component TimelineRowView inherits Rectangle {
                                         }
                                     }
 
+                                    KeyFocus {
+                                        activated => {
+                                            AppState.open-thread(root.index);
+                                        }
+                                    }
+
                                     TouchArea {
                                         mouse-cursor: pointer;
                                         clicked => {
@@ -511,6 +523,16 @@ component TimelineRowView inherits Rectangle {
                                 }
                                 if root.item.text-kind == 5: Rectangle {
                                     height: 22px;
+                                    accessible-role: button;
+                                    accessible-label: @tr("Why?");
+                                    accessible-action-default => {
+                                        Security.show-utd(root.item.utd-reason);
+                                    }
+                                    KeyFocus {
+                                        activated => {
+                                            Security.show-utd(root.item.utd-reason);
+                                        }
+                                    }
                                     Text {
                                         text: @tr("Why?");
                                         color: Theme.accent;
@@ -529,6 +551,16 @@ component TimelineRowView inherits Rectangle {
 
                                 if root.item.send-state == 2: Rectangle {
                                     height: 22px;
+                                    accessible-role: button;
+                                    accessible-label: @tr("Not sent. Click to try again.");
+                                    accessible-action-default => {
+                                        root.retry(root.item.transaction-id);
+                                    }
+                                    KeyFocus {
+                                        activated => {
+                                            root.retry(root.item.transaction-id);
+                                        }
+                                    }
                                     Text {
                                         text: @tr("Not sent. Click to try again.");
                                         color: Theme.accent;
@@ -562,6 +594,12 @@ component TimelineRowView inherits Rectangle {
                                 size: 18px;
                                 x: (parent.width - self.width) / 2;
                                 y: (parent.height - self.height) / 2;
+                            }
+
+                            KeyFocus {
+                                activated => {
+                                    root.open-menu(parent.absolute-position.x - 190px, parent.absolute-position.y + 26px);
+                                }
                             }
 
                             TouchArea {
@@ -747,6 +785,12 @@ export component Timeline inherits Rectangle {
                 size: 24px;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
+            }
+
+            KeyFocus {
+                activated => {
+                    AppState.scroll-token += 1;
+                }
             }
 
             btn-touch := TouchArea {

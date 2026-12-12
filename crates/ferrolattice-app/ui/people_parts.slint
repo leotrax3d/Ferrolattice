@@ -4,7 +4,7 @@
 // privacy settings and the layer with all people dialogs.
 
 import { Theme } from "globals.slint";
-import { Avatar, Button, Icon, IconButton, SwitchRow } from "controls.slint";
+import { Avatar, Button, Icon, IconButton, SwitchRow, KeyFocus } from "controls.slint";
 import { TimelineRow } from "models.slint";
 import { People, PeopleIcons, UserRow } from "people_state.slint";
 import { PeopleDialog } from "new_chat.slint";
@@ -151,6 +151,12 @@ export component LinkCard inherits Rectangle {
         }
     }
 
+    KeyFocus {
+        activated => {
+            People.open-link(root.item.link-url);
+        }
+    }
+
     TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -178,10 +184,24 @@ export component NewChatButton inherits IconButton {
 }
 
 // Invisible area under the chat header: a click opens the chat info.
-export component HeaderInfoArea inherits TouchArea {
-    mouse-cursor: pointer;
-    clicked => {
+export component HeaderInfoArea inherits Rectangle {
+    accessible-role: button;
+    accessible-label: @tr("Chat info");
+    accessible-action-default => {
         People.open-info();
+    }
+    KeyFocus {
+        ring-offset: -2px;
+        activated => {
+            People.open-info();
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            People.open-info();
+        }
     }
 }
 

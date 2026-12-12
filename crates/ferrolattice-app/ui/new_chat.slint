@@ -3,7 +3,7 @@
 
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
-import { Avatar, Button, Icon, IconButton, Icons, Spinner, SwitchRow, TextField } from "controls.slint";
+import { Avatar, Button, Icon, IconButton, Icons, Spinner, SwitchRow, TextField, KeyFocus } from "controls.slint";
 import { People, PeopleIcons, UserRow } from "people_state.slint";
 
 export component PeopleScrim inherits Rectangle {
@@ -67,7 +67,7 @@ component PersonItem inherits Rectangle {
             y: (parent.height - self.height) / 2;
             border-radius: 11px;
             border-width: root.user.selected ? 0px : 2px;
-            border-color: Theme.divider;
+            border-color: Theme.control-border;
             background: root.user.selected ? Theme.accent : transparent;
             if root.user.selected: Icon {
                 x: 3px;
@@ -77,6 +77,12 @@ component PersonItem inherits Rectangle {
                 line: 2.2px;
                 tint: Theme.accent-text;
             }
+        }
+    }
+
+    KeyFocus {
+        activated => {
+            root.clicked();
         }
     }
 
@@ -307,6 +313,12 @@ component GroupDetails inherits VerticalLayout {
                 size: 28px;
                 tint: Theme.accent-text;
             }
+            KeyFocus {
+                activated => {
+                    People.pick-group-avatar();
+                }
+            }
+
             TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
@@ -426,6 +438,12 @@ component NewChat inherits VerticalLayout {
                 font-size: Theme.font-size-body;
                 font-weight: Theme.font-weight-strong;
                 vertical-alignment: center;
+            }
+        }
+
+        KeyFocus {
+            activated => {
+                People.open-dialog(2);
             }
         }
 

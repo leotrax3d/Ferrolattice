@@ -4,6 +4,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod autostart;
+mod bench;
 mod bridge;
 mod convert;
 mod emoji;
@@ -31,6 +32,7 @@ slint::include_modules!();
 const APP_ID: &str = "io.github.leotrax3d.Ferrolattice";
 
 fn main() -> anyhow::Result<()> {
+    let process_start = std::time::Instant::now();
     init_logging();
     let theme_demo = std::env::args().any(|a| a == "--theme-demo");
     let minimized = std::env::args().any(|a| a == "--minimized");
@@ -76,6 +78,9 @@ fn main() -> anyhow::Result<()> {
     let _desktop_timer = state::install_desktop(&window, instance, minimized)
         .context("could not show the main window")?;
 
+    // Opt-in probe for measurements (`FERROLATTICE_BENCH`), see bench.rs.
+    let _bench = bench::enabled().then(|| bench::start(&window, process_start));
+    tracing::debug!(elapsed_ms = process_start.elapsed().as_millis(), "window shown, entering the event loop");
     slint::run_event_loop_until_quit().context("the UI event loop failed")?;
     state::shutdown_desktop();
 

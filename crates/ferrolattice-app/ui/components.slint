@@ -1,6 +1,7 @@
 // Small themed building blocks. More come with the main layout.
 
 import { Theme } from "globals.slint";
+import { KeyFocus } from "controls.slint";
 
 // Chat area background, depending on `Theme.chat-wallpaper-kind`: doodles or
 // lattice (one pre-rendered tile, repeated by hand: Slint's own tiling would
@@ -78,14 +79,23 @@ export component ChipButton inherits Rectangle {
         easing: cubic-bezier(0.2, 0, 0, 1);
     }
     border-width: selected ? 0px : 1px;
-    border-color: Theme.divider;
+    border-color: Theme.control-border;
     min-height: 32px;
     preferred-width: label.preferred-width + 2 * Theme.space-4;
     accessible-role: button;
     accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
     accessible-action-default => {
         root.clicked();
     }
+    KeyFocus {
+        ring-radius: Theme.radius-chip;
+        activated => {
+            root.clicked();
+        }
+    }
+
     label := Text {
         text: root.text;
         color: root.selected ? Theme.accent-text : Theme.text-primary;

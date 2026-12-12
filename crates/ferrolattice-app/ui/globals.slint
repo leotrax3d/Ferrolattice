@@ -34,6 +34,10 @@ export global Theme {
     in-out property <color> accent: #b5532a;
     in-out property <color> accent-text: #ffffff;
     in-out property <color> divider: #e6d8cf;
+    // Destructive actions (text and icons; 4.5:1 on every surface in both modes).
+    out property <color> danger: root.dark ? #ff8a80 : #b3261e;
+    // Outline of inputs and secondary buttons (3:1 on every surface, WCAG 1.4.11).
+    in-out property <color> control-border: #8f7a6e;
     in-out property <color> unread-badge: #b5532a;
     // Line color of the lattice wallpaper in the chat area.
     in-out property <color> chat-wallpaper-pattern: #e3d0c4;
@@ -80,6 +84,7 @@ export global Theme {
     // `easing: cubic-bezier(0.2, 0, 0, 1)` (an easing cannot be a property).
     // All durations are 0 when the user prefers reduced motion
     // (`AppState.reduced-motion`). ----
+    out property <bool> reduced-motion: AppState.reduced-motion;
     out property <duration> motion-fast: AppState.reduced-motion ? 0ms : 120ms;
     out property <duration> motion-medium: AppState.reduced-motion ? 0ms : 200ms;
     out property <duration> motion-slow: AppState.reduced-motion ? 0ms : 280ms;

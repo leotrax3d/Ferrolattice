@@ -6,7 +6,7 @@
 import { Theme } from "globals.slint";
 import { Appearance } from "appearance_state.slint";
 import { Bubble, ChatWallpaper, ChipButton } from "components.slint";
-import { Icon, Icons } from "controls.slint";
+import { Icon, Icons, KeyFocus } from "controls.slint";
 
 // Slider with a colored track and a round handle; `value` runs from 0 to 1.
 component HsvSlider inherits Rectangle {
@@ -18,7 +18,7 @@ component HsvSlider inherits Rectangle {
     border-radius: 11px;
     background: root.track;
     border-width: 1px;
-    border-color: Theme.divider;
+    border-color: Theme.control-border;
     accessible-role: slider;
     accessible-label: root.label;
     accessible-value: round(root.value * 100);
@@ -182,6 +182,12 @@ component ColorRow inherits VerticalLayout {
                     y: 6px;
                 }
 
+                KeyFocus {
+                    activated => {
+                        Appearance.custom-reset(root.role);
+                    }
+                }
+
                 reset-touch := TouchArea {
                     mouse-cursor: pointer;
                     clicked => {
@@ -193,6 +199,12 @@ component ColorRow inherits VerticalLayout {
                 y: (parent.height - self.height) / 2;
                 commands: root.open ? "M 6 15 L 12 9 L 18 15" : Icons.chevron-down;
                 size: 18px;
+            }
+        }
+
+        KeyFocus {
+            activated => {
+                Appearance.editing = root.open ? -1 : root.role;
             }
         }
 

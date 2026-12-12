@@ -61,6 +61,37 @@ export component Icon inherits Path {
     stroke-line-join: round;
 }
 
+// Keyboard focus for a custom control: put it inside the control (below its
+// `TouchArea`). Tab reaches it, Enter and Space call `activated`, and a ring
+// in the accent color (3:1 or better on every surface, checked in the theme
+// tests) shows the focus just outside the control. Mouse clicks do not move
+// the focus, so a text field keeps it while its buttons are used.
+export component KeyFocus inherits FocusScope {
+    in property <length> ring-radius: Theme.radius-control;
+    // Distance of the ring from the control; negative draws it inside (for
+    // controls at the edge of a clipped list).
+    in property <length> ring-offset: 3px;
+    in property <color> ring-color: Theme.accent;
+    callback activated();
+    focus-on-click: false;
+    key-pressed(event) => {
+        if event.text == " " || event.text == Key.Return {
+            root.activated();
+            return accept;
+        }
+        return reject;
+    }
+    if root.has-focus: Rectangle {
+        x: -root.ring-offset;
+        y: -root.ring-offset;
+        width: parent.width + 2 * root.ring-offset;
+        height: parent.height + 2 * root.ring-offset;
+        border-width: 2px;
+        border-color: root.ring-color;
+        border-radius: max(0px, root.ring-radius + root.ring-offset);
+    }
+}
+
 export component IconButton inherits Rectangle {
     in property <string> icon;
     in property <bool> filled: false;
@@ -96,6 +127,14 @@ export component IconButton inherits Rectangle {
         }
     }
 
+    KeyFocus {
+        enabled: root.enabled;
+        ring-radius: root.width / 2;
+        activated => {
+            root.clicked();
+        }
+    }
+
     touch := TouchArea {
         mouse-cursor: root.enabled ? pointer : default;
         clicked => {
@@ -125,7 +164,7 @@ export component Button inherits Rectangle {
         easing: cubic-bezier(0.2, 0, 0, 1);
     }
     border-width: root.primary ? 0px : 1px;
-    border-color: Theme.divider;
+    border-color: Theme.control-border;
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => {
@@ -138,6 +177,13 @@ export component Button inherits Rectangle {
         color: !root.enabled ? Theme.text-secondary : root.primary ? Theme.accent-text : Theme.text-primary;
         font-size: Theme.font-size-body;
         font-weight: Theme.font-weight-strong;
+    }
+
+    KeyFocus {
+        enabled: root.enabled;
+        activated => {
+            root.clicked();
+        }
     }
 
     touch := TouchArea {
@@ -190,8 +236,8 @@ export component TextField inherits Rectangle {
     max-height: 40px;
     border-radius: Theme.radius-control;
     background: Theme.surface;
-    border-width: 1px;
-    border-color: input.has-focus ? Theme.accent : Theme.divider;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.control-border;
     forward-focus: input;
     if input.text == "": Text {
         x: Theme.space-3;
@@ -210,6 +256,7 @@ export component TextField inherits Rectangle {
         single-line: true;
         enabled: root.enabled;
         input-type: root.password ? InputType.password : InputType.text;
+        accessible-label: root.placeholder;
         color: Theme.text-primary;
         font-size: Theme.font-size-body;
         selection-background-color: Theme.accent;
@@ -252,9 +299,11 @@ export component Spinner inherits Rectangle {
     Path {
         width: parent.width;
         height: parent.height;
-        viewbox-width: 24;
-        viewbox-height: 24;
-        commands: "M \{12 + 9 * cos(root.start)} \{12 + 9 * sin(root.start)} A 9 9 0 1 1 \{12 + 9 * cos(root.end)} \{12 + 9 * sin(root.end)}";
+        // Whole numbers only: a fraction would be written with the decimal
+        // comma of a German locale and the path would not parse.
+        viewbox-width: 24000;
+        viewbox-height: 24000;
+        commands: "M \{Math.round(12000 + 9000 * cos(root.start))} \{Math.round(12000 + 9000 * sin(root.start))} A 9000 9000 0 1 1 \{Math.round(12000 + 9000 * cos(root.end))} \{Math.round(12000 + 9000 * sin(root.end))}";
         stroke: root.tint;
         stroke-width: 2.5px;
         stroke-line-cap: round;
@@ -275,7 +324,7 @@ export component BusyLine inherits HorizontalLayout {
 // Placeholder row while a list loads: avatar and two text lines, pulsing.
 export component SkeletonRow inherits Rectangle {
     in property <int> phase: 0;
-    property <float> pulse: 0.5 + 0.5 * sin(360deg * (animation-tick() / 1.6s) - root.phase * 40deg);
+    property <float> pulse: Theme.reduced-motion ? 0.5 : 0.5 + 0.5 * sin(360deg * (animation-tick() / 1.6s) - root.phase * 40deg);
     height: 72px;
     Rectangle {
         x: Theme.space-3;
@@ -329,6 +378,8 @@ export component Switch inherits Rectangle {
     height: 24px;
     border-radius: 12px;
     background: root.checked ? Theme.accent : Theme.divider;
+    border-width: root.checked ? 0px : 1px;
+    border-color: Theme.control-border;
     opacity: root.enabled ? 1.0 : 0.5;
     accessible-role: switch;
     accessible-label: root.label;
@@ -347,7 +398,15 @@ export component Switch inherits Rectangle {
         height: 18px;
         border-radius: 9px;
         background: root.checked ? Theme.accent-text : Theme.surface;
-        animate x { duration: 120ms; easing: ease-in-out; }
+        animate x { duration: Theme.motion-fast; easing: ease-in-out; }
+    }
+
+    KeyFocus {
+        enabled: root.enabled;
+        ring-radius: 12px;
+        activated => {
+            root.toggled();
+        }
     }
 
     TouchArea {

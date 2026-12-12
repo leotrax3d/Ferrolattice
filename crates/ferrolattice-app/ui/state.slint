@@ -145,6 +145,8 @@ export global AppState {
     in-out property <string> composer-insert;
     in-out property <int> composer-insert-token: 0;
     in-out property <int> focus-token: 0;
+    // Bumped when a menu closed so that the shortcut handler regains the keyboard focus.
+    in-out property <int> refocus-token: 0;
     // Image viewer.
     in-out property <bool> viewer-open: false;
     in-out property <bool> viewer-loading: false;

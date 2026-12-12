@@ -3749,3 +3749,30 @@ msgid ""
 msgstr ""
 "Das neue Gerät wurde angemeldet, aber die Verschlüsselungsschlüssel konnten "
 "nicht übertragen werden. Bitte melde dich noch einmal an."
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "{n} unread message"
+msgid_plural "{n} unread messages"
+msgstr[0] "{n} ungelesene Nachricht"
+msgstr[1] "{n} ungelesene Nachrichten"
+
+#: ui/people_parts.slint
+msgctxt "HeaderInfoArea"
+msgid "Chat info"
+msgstr "Chat-Infos"
+
+#: ui/main.slint
+msgctxt "Banner"
+msgid "Dismiss"
+msgstr "Ausblenden"
+
+#: ui/message_parts.slint
+msgctxt "ReplyQuote"
+msgid "Go to the original message"
+msgstr "Zur ursprünglichen Nachricht springen"
+
+#: ui/chat_view.slint
+msgctxt "ChatHeader"
+msgid "Verification status"
+msgstr "Verifizierungsstatus"

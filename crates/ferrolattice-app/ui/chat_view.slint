@@ -3,7 +3,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
 import { ChatWallpaper } from "components.slint";
-import { Avatar, Button, Icon, IconButton, Icons, Spinner } from "controls.slint";
+import { Avatar, Button, Icon, IconButton, Icons, Spinner, KeyFocus } from "controls.slint";
 import { AppState } from "state.slint";
 import { Timeline } from "timeline.slint";
 import { Composer } from "composer.slint";
@@ -92,6 +92,11 @@ component ChatHeader inherits Rectangle {
                     }
                 }
                 TouchArea {
+                    accessible-role: button;
+                    accessible-label: @tr("Verification status");
+                    accessible-action-default => {
+                        Security.person-clicked("");
+                    }
                     mouse-cursor: pointer;
                     clicked => {
                         Security.person-clicked("");
@@ -286,6 +291,12 @@ component SearchResultItem inherits Rectangle {
         background: Theme.divider;
     }
 
+    KeyFocus {
+        activated => {
+            root.clicked();
+        }
+    }
+
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -318,7 +329,7 @@ component MessageSearchPanel inherits Rectangle {
                     border-radius: 20px;
                     background: Theme.surface;
                     border-width: 1px;
-                    border-color: field.has-focus ? Theme.accent : Theme.divider;
+                    border-color: field.has-focus ? Theme.accent : Theme.control-border;
                     Icon {
                         commands: Icons.search;
                         size: 20px;
