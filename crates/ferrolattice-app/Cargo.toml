@@ -1,0 +1,26 @@
+[package]
+name = "ferrolattice-app"
+description = "Ferrolattice desktop app: binary and Slint UI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "ferrolattice"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+ferrolattice-core.workspace = true
+slint.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+
+[lints]
+workspace = true

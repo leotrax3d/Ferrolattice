@@ -1,0 +1,17 @@
+# German translation of Ferrolattice.
+# Copyright (C) The Ferrolattice contributors
+# This file is distributed under the same license as Ferrolattice (MIT OR Apache-2.0).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: ferrolattice-app 0.1.0\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: ui/main.slint
+msgctxt "MainWindow"
+msgid "Ferrolattice"
+msgstr "Ferrolattice"

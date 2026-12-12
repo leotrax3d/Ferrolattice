@@ -1,0 +1,12 @@
+// Main window of Ferrolattice. Empty for now; the layout comes in a later step.
+
+export component MainWindow inherits Window {
+    title: @tr("Ferrolattice");
+    preferred-width: 1100px;
+    preferred-height: 720px;
+    min-width: 640px;
+    min-height: 480px;
+
+    // Set by the app once the backend has reported `Event::Ready`.
+    in property <bool> backend-ready: false;
+}

@@ -1,0 +1,42 @@
+//! Ferrolattice desktop app: starts the backend and shows the Slint UI.
+
+// Release builds on Windows are GUI programs without a console window.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod bridge;
+
+use anyhow::Context as _;
+use ferrolattice_core::Command;
+use slint::ComponentHandle as _;
+
+slint::include_modules!();
+
+fn main() -> anyhow::Result<()> {
+    init_logging();
+
+    // Create the window first: this initializes the Slint backend, which
+    // `invoke_from_event_loop` in the event bridge relies on.
+    let window = MainWindow::new().context("could not create the main window")?;
+
+    let (backend, events) = ferrolattice_core::spawn().context("could not start the backend")?;
+    let bridge = bridge::spawn(window.as_weak(), events)?;
+
+    backend
+        .send(Command::Ping(0))
+        .context("backend stopped right after starting")?;
+
+    window.run().context("the UI event loop failed")?;
+
+    backend.shutdown().context("backend did not stop cleanly")?;
+    bridge
+        .join()
+        .map_err(|_| anyhow::anyhow!("event bridge thread panicked"))?;
+    Ok(())
+}
+
+/// Logs to stderr. The level is set with `RUST_LOG` (default: `info`).
+fn init_logging() {
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
+    tracing_subscriber::fmt().with_env_filter(filter).init();
+}

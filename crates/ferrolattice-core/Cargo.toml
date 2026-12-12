@@ -1,0 +1,27 @@
+[package]
+name = "ferrolattice-core"
+description = "Ferrolattice Matrix backend (no UI code)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+# Supplies fake data instead of a real Matrix connection (filled in a later step).
+mock = []
+
+[dependencies]
+matrix-sdk.workspace = true
+matrix-sdk-ui.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "macros"] }
+tracing.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "sync", "macros", "time"] }
+
+[lints]
+workspace = true
