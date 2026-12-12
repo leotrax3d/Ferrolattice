@@ -50,3 +50,9 @@ python -I flatpak-cargo-generator.py Cargo.lock -o packaging/flatpak/cargo-sourc
 4. Validate the metadata and lint the submission manifest and exported repo
    with `flatpak-builder-lint`. Check the submission instructions for the
    target branch and GitHub verification.
+
+## Update the third-party license list
+
+`THIRD-PARTY-LICENSES.html` is installed into `/app/share/licenses/` by the
+manifest. After changing `Cargo.lock`, regenerate it with
+`tools/third-party-licenses.sh` (needs `cargo install cargo-about --locked --features cli`).

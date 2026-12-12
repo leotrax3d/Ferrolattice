@@ -1,0 +1,19 @@
+# cargo-about configuration, see tools/third-party-licenses.sh.
+accepted = [
+    "Apache-2.0",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MPL-2.0",
+    "NCSA",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+    "LicenseRef-Slint-Royalty-free-2.0",
+]
+workarounds = []
+ignore-dev-dependencies = true
+ignore-build-dependencies = false
