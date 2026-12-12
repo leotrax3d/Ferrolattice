@@ -7,6 +7,7 @@ mod autostart;
 mod bridge;
 mod convert;
 mod emoji;
+mod emoji_images;
 mod errors;
 mod format;
 mod instance;
@@ -14,6 +15,7 @@ mod lists;
 mod media;
 mod notifications;
 mod platform;
+mod search;
 mod settings;
 mod state;
 mod theme;
@@ -48,6 +50,10 @@ fn main() -> anyhow::Result<()> {
 
     // `--theme-demo` shows the page with all design tokens (see CLAUDE.md).
     window.set_show_theme_demo(theme_demo);
+    window
+        .global::<AppState>()
+        .set_reduced_motion(platform::prefers_reduced_motion());
+    emoji_images::install(&window);
     let preferences = settings::install(&window);
     let _theme_timer = theme::init(&window, preferences);
     if window.get_show_theme_demo() {

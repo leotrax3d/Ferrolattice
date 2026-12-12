@@ -1967,3 +1967,128 @@ msgstr "Chat stummschalten"
 msgctxt "ChatHeader"
 msgid "Unmute chat"
 msgstr "Stummschaltung aufheben"
+
+#: ui/*.slint
+msgctxt "ChatList"
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: ui/*.slint
+msgctxt "ChatList"
+msgid "Clear search"
+msgstr "Suche löschen"
+
+#: ui/*.slint
+msgctxt "ChatList"
+msgid "No chats found"
+msgstr "Keine Chats gefunden"
+
+#: ui/*.slint
+msgctxt "PopupMenu"
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: ui/*.slint
+msgctxt "PopupMenu"
+msgid "Security & devices"
+msgstr "Sicherheit & Geräte"
+
+#: ui/*.slint
+msgctxt "PopupMenu"
+msgid "Log out"
+msgstr "Abmelden"
+
+#: ui/*.slint
+msgctxt "PopupMenu"
+msgid "Unmute chat"
+msgstr "Stummschaltung aufheben"
+
+#: ui/*.slint
+msgctxt "PopupMenu"
+msgid "Mute chat"
+msgstr "Chat stummschalten"
+
+#: ui/*.slint
+msgctxt "PopupMenu"
+msgid "Mark as read"
+msgstr "Als gelesen markieren"
+
+#: ui/*.slint
+msgctxt "PopupMenu"
+msgid "Leave chat"
+msgstr "Chat verlassen"
+
+#: ui/*.slint
+msgctxt "LeaveDialog"
+msgid "Leave this chat?"
+msgstr "Diesen Chat verlassen?"
+
+#: ui/*.slint
+msgctxt "LeaveDialog"
+msgid "You will no longer receive new messages from \"{}\". You can only come back if someone invites you again."
+msgstr "Du erhältst keine neuen Nachrichten mehr aus „{}“. Du kannst nur zurückkehren, wenn dich jemand erneut einlädt."
+
+#: ui/*.slint
+msgctxt "LeaveDialog"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ui/*.slint
+msgctxt "LeaveDialog"
+msgid "Leave chat"
+msgstr "Chat verlassen"
+
+#: ui/*.slint
+msgctxt "Errors"
+msgid "You could not leave this chat. Please try again."
+msgstr "Du konntest den Chat nicht verlassen. Bitte versuche es noch einmal."
+
+#: ui/*.slint
+msgctxt "Errors"
+msgid "This video format cannot be played in Ferrolattice. It opens in your video player instead."
+msgstr "Dieses Videoformat kann in Ferrolattice nicht abgespielt werden. Es wird stattdessen in deinem Videoprogramm geöffnet."
+
+#: ui/*.slint
+msgctxt "VideoViewer"
+msgid "Loading…"
+msgstr "Wird geladen…"
+
+#: ui/*.slint
+msgctxt "VideoViewer"
+msgid "Save as…"
+msgstr "Speichern unter…"
+
+#: ui/*.slint
+msgctxt "VideoViewer"
+msgid "Full screen"
+msgstr "Vollbild"
+
+#: ui/*.slint
+msgctxt "VideoViewer"
+msgid "Leave full screen"
+msgstr "Vollbild beenden"
+
+#: ui/*.slint
+msgctxt "VideoViewer"
+msgid "Close"
+msgstr "Schließen"
+
+#: ui/*.slint
+msgctxt "VideoViewer"
+msgid "Pause"
+msgstr "Pause"
+
+#: ui/*.slint
+msgctxt "VideoViewer"
+msgid "Play"
+msgstr "Abspielen"
+
+#: ui/*.slint
+msgctxt "VideoViewer"
+msgid "Mute"
+msgstr "Stummschalten"
+
+#: ui/*.slint
+msgctxt "VideoViewer"
+msgid "Unmute"
+msgstr "Ton einschalten"

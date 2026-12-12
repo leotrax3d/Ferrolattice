@@ -1,0 +1,36 @@
+// Color emoji as small pictures (Twemoji, CC-BY 4.0; see data/LICENSE-TWEMOJI).
+// The software renderer cannot draw color fonts, so every emoji is looked up
+// in a pack embedded in the binary and decoded on demand (src/emoji_images.rs).
+
+import { Theme } from "globals.slint";
+
+export global EmojiImages {
+    // The picture of one emoji; empty if there is none.
+    pure callback image(string) -> image;
+    // Number of emojis if `text` consists of nothing but 1 to 5 emojis, else 0.
+    pure callback count(string) -> int;
+    // The `n`-th emoji (0-based) of such a text.
+    pure callback part(string, int) -> image;
+}
+
+// One emoji, shown as a picture; falls back to the plain character.
+export component EmojiGlyph inherits Rectangle {
+    in property <string> emoji;
+    in property <length> size: 20px;
+    width: root.size;
+    height: root.size;
+    property <image> picture: EmojiImages.image(root.emoji);
+    if root.picture.width > 0: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.picture;
+        image-fit: contain;
+    }
+    if root.picture.width == 0: Text {
+        text: root.emoji;
+        font-size: root.size * 0.8;
+        color: Theme.text-primary;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}

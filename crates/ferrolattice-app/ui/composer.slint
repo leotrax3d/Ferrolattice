@@ -167,7 +167,7 @@ export component Composer inherits Rectangle {
                 spacing: Theme.space-1;
                 BottomSlot {
                     IconButton {
-                        y: parent.height - self.height;
+                        y: parent.height - 44px + (44px - self.height) / 2;
                         icon: Icons.emoji;
                         label: @tr("Emoji");
                         clicked => {
@@ -178,7 +178,7 @@ export component Composer inherits Rectangle {
 
                 BottomSlot {
                     IconButton {
-                        y: parent.height - self.height;
+                        y: parent.height - 44px + (44px - self.height) / 2;
                         icon: Icons.attach;
                         label: @tr("Attach");
                         enabled: AppState.compose-mode != 2;
@@ -241,7 +241,7 @@ export component Composer inherits Rectangle {
 
                 if input.text != "": BottomSlot {
                     IconButton {
-                        y: parent.height - self.height;
+                        y: parent.height - 44px + (44px - self.height) / 2;
                         icon: Icons.send;
                         filled: true;
                         tint: Theme.accent;
@@ -251,13 +251,15 @@ export component Composer inherits Rectangle {
                         }
                     }
                 }
-                if input.text == "": IconButton {
-                    y: parent.height - self.height;
-                    icon: Icons.mic;
-                    label: @tr("Voice message");
-                    enabled: AppState.compose-mode != 2;
-                    clicked => {
-                        AppState.start-recording();
+                if input.text == "": BottomSlot {
+                    IconButton {
+                        y: parent.height - 44px + (44px - self.height) / 2;
+                        icon: Icons.mic;
+                        label: @tr("Voice message");
+                        enabled: AppState.compose-mode != 2;
+                        clicked => {
+                            AppState.start-recording();
+                        }
                     }
                 }
             }

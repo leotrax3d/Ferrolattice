@@ -11,6 +11,7 @@ import { Avatar, Icon, Icons } from "controls.slint";
 import { Ticks } from "chat_list.slint";
 import { AppState } from "state.slint";
 import { TimelineRow } from "models.slint";
+import { EmojiGlyph, EmojiImages } from "emoji_image.slint";
 
 global Texts {
     // Trailing non-breaking spaces reserve room for the time and ticks that are
@@ -109,6 +110,70 @@ component TimelineRowView inherits Rectangle {
     // Room beside the bubble for the quick reaction bar.
     property <length> free-side: root.width - root.bubble-width - 2 * (Theme.space-4 + Theme.bubble-tail-width) - (root.group && !root.item.outgoing ? 40px : 0px);
     height: col.preferred-height;
+    // New message at the bottom: fades and slides in. Other rows (created
+    // while scrolling) appear at once.
+    // 1 to 5 for a message that is nothing but emojis (shown big as pictures).
+    property <int> emoji-count: root.item.kind == 0 && root.item.text-kind == 0 && root.item.media-kind == 0 ? EmojiImages.count(root.item.text) : 0;
+    property <bool> fresh: false;
+    property <bool> entered: true;
+    opacity: root.entered ? 1.0 : 0.0;
+    animate opacity {
+        duration: Theme.motion-medium;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
+    init => {
+        if root.index == AppState.timeline.length - 1 && AppState.at-bottom && root.item.kind == 0 {
+            root.fresh = true;
+            root.entered = false;
+        }
+    }
+    Timer {
+        interval: 16ms;
+        running: root.fresh && !root.entered;
+        triggered => {
+            root.entered = true;
+        }
+    }
+
+    // Quick reactions: shown when the mouse rests ~0.4 s on the bubble (or on
+    // the bar itself), hidden 0.15 s after it left both, so moving from the
+    // bubble to the bar does not flicker.
+    property <length> bar-width: 6 * 34px + 40px + 2 * Theme.space-2;
+    property <length> bubble-height: 0px;
+    property <length> pad-left: Theme.space-4 + Theme.bubble-tail-width;
+    property <length> bubble-x: root.item.outgoing ? root.width - root.pad-left - root.bubble-width : root.pad-left + (root.group ? 40px : 0px);
+    property <length> bubble-y: root.item.first-in-group ? 8px : 2px;
+    property <length> zone-x0: root.bubble-x - (root.item.outgoing && root.bar-shown ? root.bar-width + 4px : 0px);
+    property <length> zone-x1: root.bubble-x + root.bubble-width + (!root.item.outgoing && root.bar-shown ? root.bar-width + 4px : 0px);
+    property <bool> hot: hover.has-hover && root.item.kind == 0 && hover.mouse-x >= root.zone-x0 && hover.mouse-x <= root.zone-x1 && hover.mouse-y >= root.bubble-y && hover.mouse-y <= root.bubble-y + root.bubble-height;
+    property <bool> bar-allowed: root.has-event && root.free-side > 300px;
+    property <bool> bar-shown: false;
+    Timer {
+        interval: 400ms;
+        running: root.hot && root.bar-allowed && !root.bar-shown && !AppState.menu-open;
+        triggered => {
+            root.bar-shown = true;
+        }
+    }
+
+    Timer {
+        interval: 150ms;
+        running: (!root.hot || AppState.menu-open) && root.bar-shown;
+        triggered => {
+            root.bar-shown = false;
+        }
+    }
+
+    // Long press (touch) opens the menu, like the right mouse button.
+    property <bool> pressing: false;
+    Timer {
+        interval: 500ms;
+        running: root.pressing;
+        triggered => {
+            root.pressing = false;
+            root.open-menu(hover.absolute-position.x + hover.pressed-x, hover.absolute-position.y + hover.pressed-y);
+        }
+    }
 
     function open-menu(x: length, y: length) {
         AppState.menu-index = root.index;
@@ -123,6 +188,12 @@ component TimelineRowView inherits Rectangle {
     }
     hover := TouchArea {
         pointer-event(e) => {
+            if root.item.kind == 0 && root.has-event && e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                root.pressing = true;
+            }
+            if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                root.pressing = false;
+            }
             if root.item.kind == 0 && e.kind == PointerEventKind.up {
                 if e.button == PointerEventButton.right ||
                     (e.button == PointerEventButton.left &&
@@ -132,11 +203,22 @@ component TimelineRowView inherits Rectangle {
                 }
             }
         }
+        moved => {
+            if abs(self.mouse-x - self.pressed-x) > 10px || abs(self.mouse-y - self.pressed-y) > 10px {
+                root.pressing = false;
+            }
+        }
         col := VerticalLayout {
+            y: root.entered ? 0px : Theme.motion-distance;
+            animate y {
+                duration: Theme.motion-medium;
+                easing: cubic-bezier(0.2, 0, 0, 1);
+            }
             padding-left: Theme.space-4 + Theme.bubble-tail-width;
             padding-right: Theme.space-4 + Theme.bubble-tail-width;
             padding-top: root.item.kind == 0 ? (root.item.first-in-group ? 8px : 2px) : 10px;
-            padding-bottom: root.item.kind == 0 ? 0px : 6px;
+            // The newest message keeps some room above the composer.
+            padding-bottom: (root.item.kind == 0 ? 0px : 6px) + (root.index == AppState.timeline.length - 1 ? Theme.space-4 : 0px);
 
             if root.item.kind == 1: HorizontalLayout {
                 alignment: center;
@@ -167,26 +249,24 @@ component TimelineRowView inherits Rectangle {
                 }
             }
             if root.item.kind == 0: HorizontalLayout {
-                spacing: Theme.space-2;
+                spacing: 0px;
                 if root.item.outgoing: Rectangle {
                     horizontal-stretch: 1;
-                    // Hover controls beside the bubble.
-                    if hover.has-hover && root.has-event: HorizontalLayout {
-                        alignment: end;
-                        spacing: Theme.space-1;
-                        if root.free-side > 300px: QuickReactions {
-                            y: (parent.height - self.height) / 2;
-                            picked(e) => {
-                                AppState.react(root.index, e);
-                            }
-                            more => {
-                                AppState.open-picker(1, root.index);
-                            }
+                    // Quick reactions beside the bubble, level with its top edge.
+                    if root.bar-shown: QuickReactions {
+                        x: parent.width - self.width;
+                        y: 2px;
+                        z: 10;
+                        picked(e) => {
+                            AppState.react(root.index, e);
+                        }
+                        more => {
+                            AppState.open-picker(1, root.index);
                         }
                     }
                 }
                 if !root.item.outgoing && root.group: Rectangle {
-                    width: 32px;
+                    width: 40px;
                     horizontal-stretch: 0;
                     if root.item.first-in-group: Avatar {
                         y: 0;
@@ -214,6 +294,9 @@ component TimelineRowView inherits Rectangle {
                     spacing: 2px;
                     changed width => {
                         root.bubble-width = self.width;
+                    }
+                    changed height => {
+                        root.bubble-height = self.height;
                     }
                     Rectangle {
                         preferred-width: bubble.preferred-width;
@@ -255,7 +338,16 @@ component TimelineRowView inherits Rectangle {
                                         root.open-menu(x, y);
                                     }
                                 }
-                                if root.item.media-kind == 0 || root.item.text != "": Rectangle {
+                                if root.emoji-count > 0: HorizontalLayout {
+                                    spacing: Theme.space-1;
+                                    alignment: start;
+                                    for n in root.emoji-count: Image {
+                                        source: EmojiImages.part(root.item.text, n);
+                                        width: 36px;
+                                        height: 36px;
+                                    }
+                                }
+                                if root.emoji-count == 0 && (root.item.media-kind == 0 || root.item.text != ""): Rectangle {
                                     preferred-width: msg.width;
                                     height: msg.height;
                                     msg := Text {
@@ -276,7 +368,7 @@ component TimelineRowView inherits Rectangle {
                                         y: parent.height - self.height;
                                     }
                                 }
-                                if root.item.media-kind != 0 && root.item.text == "": HorizontalLayout {
+                                if (root.item.media-kind != 0 && root.item.text == "") || root.emoji-count > 0: HorizontalLayout {
                                     alignment: end;
                                     MetaRow {
                                         item: root.item;
@@ -321,7 +413,7 @@ component TimelineRowView inherits Rectangle {
                         }
 
                         // Arrow in the corner of the bubble: opens the menu.
-                        if hover.has-hover && root.item.text-kind != 4: Rectangle {
+                        if root.hot && root.item.text-kind != 4: Rectangle {
                             x: parent.width - self.width - 4px;
                             y: 3px;
                             width: 24px;
@@ -355,17 +447,15 @@ component TimelineRowView inherits Rectangle {
 
                 if !root.item.outgoing: Rectangle {
                     horizontal-stretch: 1;
-                    if hover.has-hover && root.has-event: HorizontalLayout {
-                        alignment: start;
-                        spacing: Theme.space-1;
-                        if root.free-side > 300px: QuickReactions {
-                            y: (parent.height - self.height) / 2;
-                            picked(e) => {
-                                AppState.react(root.index, e);
-                            }
-                            more => {
-                                AppState.open-picker(1, root.index);
-                            }
+                    if root.bar-shown: QuickReactions {
+                        x: 0px;
+                        y: 2px;
+                        z: 10;
+                        picked(e) => {
+                            AppState.react(root.index, e);
+                        }
+                        more => {
+                            AppState.open-picker(1, root.index);
                         }
                     }
                 }

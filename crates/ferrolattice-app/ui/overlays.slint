@@ -6,6 +6,17 @@ import { Theme } from "globals.slint";
 import { Avatar, Button, Icon, IconButton, Icons, TextField } from "controls.slint";
 import { AppState } from "state.slint";
 import { TimelineRow } from "models.slint";
+import { EmojiGlyph } from "emoji_image.slint";
+import { Reveal } from "motion.slint";
+import { Security } from "security_state.slint";
+import { VideoViewer } from "video.slint";
+
+// Icons of the drop-down menus.
+global MenuIcons {
+    out property <string> settings: "M 4 7 L 20 7 M 4 17 L 20 17 M 9 4 L 9 10 M 15 14 L 15 20";
+    out property <string> shield: "M 12 2.5 L 20 5.5 L 20 11 C 20 16 16.5 19.8 12 21.5 C 7.5 19.8 4 16 4 11 L 4 5.5 Z";
+    out property <string> logout: "M 10 4 L 5 4 L 5 20 L 10 20 M 9 12 L 20 12 M 16 8 L 20 12 L 16 16";
+}
 
 // The emojis shown in the quick bar.
 global Quick {
@@ -20,13 +31,21 @@ export component EmojiButton inherits Rectangle {
     height: root.size;
     border-radius: root.size / 2;
     background: touch.has-hover && root.emoji != "" ? Theme.divider : transparent;
+    animate background {
+        duration: Theme.motion-fast;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
     accessible-role: button;
     accessible-label: root.emoji;
-    Text {
-        text: root.emoji;
-        font-size: root.size * 0.55;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    if root.emoji != "": EmojiGlyph {
+        emoji: root.emoji;
+        size: root.size * (touch.pressed ? 0.52 : 0.6);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        animate width, height {
+            duration: Theme.motion-fast;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
     }
 
     touch := TouchArea {
@@ -92,11 +111,15 @@ component CategoryTab inherits Rectangle {
     height: 34px;
     border-radius: 8px;
     background: root.selected ? Theme.accent.with-alpha(0.25) : touch.has-hover ? Theme.divider : transparent;
-    Text {
-        text: root.emoji;
-        font-size: 18px;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    animate background {
+        duration: Theme.motion-fast;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
+    EmojiGlyph {
+        emoji: root.emoji;
+        size: 22px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
     }
 
     touch := TouchArea {
@@ -160,6 +183,10 @@ component MenuEntry inherits Rectangle {
     callback clicked;
     height: 38px;
     background: touch.has-hover ? Theme.divider : transparent;
+    animate background {
+        duration: Theme.motion-fast;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
     accessible-role: button;
     accessible-label: root.text;
     HorizontalLayout {
@@ -202,11 +229,14 @@ component ContextMenu inherits Rectangle {
         }
     }
 
-    VerticalLayout {
+    Reveal {
         x: clamp(AppState.menu-x, 8px, root.width - 238px);
         y: clamp(AppState.menu-y, 8px, root.height - root.panel-height - 8px);
         width: root.panel-width;
         height: root.panel-height;
+        slide: Theme.motion-distance;
+        duration: Theme.motion-fast;
+    VerticalLayout {
         spacing: 8px;
         if root.msg.event-id != "": QuickReactions {
             x: 0px;
@@ -280,6 +310,7 @@ component ContextMenu inherits Rectangle {
                 }
             }
         }
+    }
     }
 }
 
@@ -479,16 +510,22 @@ component ForwardDialog inherits Rectangle {
     }
 }
 
-component ImageViewer inherits Rectangle {
+component ImageViewer inherits Reveal {
     // 1.0 shows the whole picture; the picture can be zoomed up to 8x.
     property <float> zoom: 1.0;
     property <length> pan-x: 0px;
     property <length> pan-y: 0px;
+    // Room above and below the picture at the default zoom: the toolbar
+    // (56 px) overlays the top edge and never covers the picture.
+    property <length> reserve: 64px;
     property <length> avail-w: root.width - 2 * Theme.space-4;
-    property <length> avail-h: root.height - 140px;
+    property <length> avail-h: root.height - 2 * root.reserve;
     property <float> fit: min(root.avail-w / max(AppState.viewer-image.width * 1px, 1px), root.avail-h / max(AppState.viewer-image.height * 1px, 1px));
     property <length> shown-w: AppState.viewer-image.width * 1px * root.fit * root.zoom;
     property <length> shown-h: AppState.viewer-image.height * 1px * root.fit * root.zoom;
+    // The toolbar hides after 2.5 s without mouse movement.
+    property <bool> bar-visible: true;
+    property <int> idle: 0;
     function zoom-by(factor: float) {
         root.zoom = clamp(root.zoom * factor, 1.0, 8.0);
         if root.zoom <= 1.0 {
@@ -496,10 +533,16 @@ component ImageViewer inherits Rectangle {
             root.pan-y = 0px;
         }
     }
+    function wake() {
+        root.idle = 0;
+        root.bar-visible = true;
+    }
     background: #000000e6;
+    duration: Theme.motion-medium;
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(event) => {
+            root.wake();
             if event.text == Key.Escape {
                 AppState.viewer-close();
                 return accept;
@@ -522,7 +565,7 @@ component ImageViewer inherits Rectangle {
         width: root.shown-w;
         height: root.shown-h;
         x: (root.width - self.width) / 2 + root.pan-x;
-        y: 56px + (root.avail-h + 24px - self.height) / 2 + root.pan-y;
+        y: (root.height - self.height) / 2 + root.pan-y;
     }
     if AppState.viewer-loading: Text {
         text: @tr("Loading…");
@@ -537,6 +580,7 @@ component ImageViewer inherits Rectangle {
         property <length> start-x;
         property <length> start-y;
         pointer-event(e) => {
+            root.wake();
             if e.kind == PointerEventKind.down {
                 self.start-x = root.pan-x;
                 self.start-y = root.pan-y;
@@ -549,6 +593,7 @@ component ImageViewer inherits Rectangle {
             }
         }
         scroll-event(e) => {
+            root.wake();
             root.zoom-by(e.delta-y > 0 ? 1.15 : 0.87);
             return accept;
         }
@@ -563,71 +608,98 @@ component ImageViewer inherits Rectangle {
         }
     }
 
-    Rectangle {
-        height: 56px;
-        background: #00000090;
-        HorizontalLayout {
-            padding-left: Theme.space-4;
-            padding-right: Theme.space-2;
-            spacing: Theme.space-1;
-            Text {
-                text: AppState.viewer-title;
-                color: #ffffff;
-                font-size: Theme.font-size-body;
-                vertical-alignment: center;
-                overflow: elide;
-                horizontal-stretch: 1;
-            }
-
-            IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.zoom-out;
-                tint: #ffffff;
-                label: @tr("Zoom out");
-                clicked => {
-                    root.zoom-by(0.8);
+    Timer {
+        interval: 500ms;
+        running: root.bar-visible;
+        triggered => {
+            if !bar-area.has-hover {
+                root.idle += 1;
+                if root.idle >= 5 {
+                    root.bar-visible = false;
                 }
             }
+        }
+    }
 
-            IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.fit;
-                tint: #ffffff;
-                label: @tr("Fit to window");
-                clicked => {
-                    root.zoom = 1.0;
-                    root.pan-x = 0px;
-                    root.pan-y = 0px;
-                }
+    // Toolbar: an overlay at the top edge with a fade-out gradient.
+    bar := Rectangle {
+        y: 0px;
+        height: 72px;
+        background: @linear-gradient(180deg, #000000c0 0%, #00000000 100%);
+        opacity: root.bar-visible ? 1.0 : 0.0;
+        visible: self.opacity > 0.01;
+        animate opacity {
+            duration: Theme.motion-medium;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
+        bar-area := TouchArea {
+            pointer-event(e) => {
+                root.wake();
             }
-
-            IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.zoom-in;
-                tint: #ffffff;
-                label: @tr("Zoom in");
-                clicked => {
-                    root.zoom-by(1.25);
+            HorizontalLayout {
+                height: 56px;
+                padding-left: Theme.space-4;
+                padding-right: Theme.space-2;
+                spacing: Theme.space-1;
+                Text {
+                    text: AppState.viewer-title;
+                    color: #ffffff;
+                    font-size: Theme.font-size-body;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
                 }
-            }
 
-            IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.download;
-                tint: #ffffff;
-                label: @tr("Save as…");
-                clicked => {
-                    AppState.save-viewer();
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.zoom-out;
+                    tint: #ffffff;
+                    label: @tr("Zoom out");
+                    clicked => {
+                        root.zoom-by(0.8);
+                    }
                 }
-            }
 
-            IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.close;
-                tint: #ffffff;
-                label: @tr("Close");
-                clicked => {
-                    AppState.viewer-close();
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.fit;
+                    tint: #ffffff;
+                    label: @tr("Fit to window");
+                    clicked => {
+                        root.zoom = 1.0;
+                        root.pan-x = 0px;
+                        root.pan-y = 0px;
+                    }
+                }
+
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.zoom-in;
+                    tint: #ffffff;
+                    label: @tr("Zoom in");
+                    clicked => {
+                        root.zoom-by(1.25);
+                    }
+                }
+
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.download;
+                    tint: #ffffff;
+                    label: @tr("Save as…");
+                    clicked => {
+                        AppState.save-viewer();
+                    }
+                }
+
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.close;
+                    tint: #ffffff;
+                    label: @tr("Close");
+                    clicked => {
+                        AppState.viewer-close();
+                    }
                 }
             }
         }
@@ -653,6 +725,146 @@ component PickerLayer inherits Rectangle {
     }
 }
 
+// Drop-down menu of the chat list header (1) or the chat header (2).
+component PopupMenu inherits Rectangle {
+    property <length> panel-width: 220px;
+    // Dismiss on a click anywhere else.
+    TouchArea {
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                AppState.popup-menu = 0;
+            }
+        }
+    }
+
+    Reveal {
+        x: clamp(AppState.popup-x - root.panel-width, Theme.space-2, root.width - root.panel-width - Theme.space-2);
+        y: AppState.popup-y;
+        width: root.panel-width;
+        height: panel.preferred-height;
+        slide: Theme.motion-distance;
+        duration: Theme.motion-fast;
+        panel := Rectangle {
+            background: Theme.surface;
+            border-radius: Theme.radius-control;
+            border-width: 1px;
+            border-color: Theme.divider;
+            preferred-height: entries.preferred-height + 2 * Theme.space-1;
+            entries := VerticalLayout {
+                padding: Theme.space-1;
+                if AppState.popup-menu == 1: MenuEntry {
+                    icon: MenuIcons.settings;
+                    text: @tr("Settings");
+                    clicked => {
+                        AppState.popup-menu = 0;
+                        AppState.open-settings();
+                    }
+                }
+                if AppState.popup-menu == 1: MenuEntry {
+                    icon: MenuIcons.shield;
+                    text: @tr("Security & devices");
+                    clicked => {
+                        AppState.popup-menu = 0;
+                        Security.open-settings();
+                    }
+                }
+                if AppState.popup-menu == 1: MenuEntry {
+                    icon: MenuIcons.logout;
+                    text: @tr("Log out");
+                    clicked => {
+                        AppState.popup-menu = 0;
+                        AppState.logout();
+                    }
+                }
+                if AppState.popup-menu == 2: MenuEntry {
+                    icon: AppState.room-muted ? Icons.bell : Icons.mute;
+                    text: AppState.room-muted ? @tr("Unmute chat") : @tr("Mute chat");
+                    clicked => {
+                        AppState.popup-menu = 0;
+                        AppState.toggle-mute();
+                    }
+                }
+                if AppState.popup-menu == 2: MenuEntry {
+                    icon: Icons.tick;
+                    text: @tr("Mark as read");
+                    clicked => {
+                        AppState.popup-menu = 0;
+                        AppState.mark-room-read();
+                    }
+                }
+                if AppState.popup-menu == 2: MenuEntry {
+                    icon: MenuIcons.logout;
+                    text: @tr("Leave chat");
+                    danger: true;
+                    clicked => {
+                        AppState.popup-menu = 0;
+                        AppState.leave-confirm-open = true;
+                    }
+                }
+            }
+        }
+    }
+}
+
+component LeaveDialog inherits Rectangle {
+    Scrim {
+        dismissed => {
+            AppState.leave-confirm-open = false;
+        }
+    }
+
+    Reveal {
+        width: min(400px, parent.width - 2 * Theme.space-4);
+        height: col.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        slide: Theme.motion-distance;
+        Rectangle {
+            background: Theme.surface;
+            border-radius: Theme.radius-control;
+            TouchArea { }
+
+            col := VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-3;
+                Text {
+                    text: @tr("Leave this chat?");
+                    color: Theme.text-primary;
+                    font-size: Theme.font-size-title;
+                    font-weight: Theme.font-weight-strong;
+                }
+
+                Text {
+                    text: @tr("You will no longer receive new messages from \"{}\". You can only come back if someone invites you again.", AppState.room-title);
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-size-body;
+                    wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: Theme.space-3;
+                    Button {
+                        text: @tr("Cancel");
+                        primary: false;
+                        clicked => {
+                            AppState.leave-confirm-open = false;
+                        }
+                    }
+
+                    Button {
+                        text: @tr("Leave chat");
+                        clicked => {
+                            AppState.leave-confirm-open = false;
+                            AppState.leave-room();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 export component Overlays inherits Rectangle {
     if AppState.menu-open: ContextMenu {
         width: parent.width;
@@ -670,7 +882,19 @@ export component Overlays inherits Rectangle {
         width: parent.width;
         height: parent.height;
     }
+    if AppState.popup-menu != 0: PopupMenu {
+        width: parent.width;
+        height: parent.height;
+    }
+    if AppState.leave-confirm-open: LeaveDialog {
+        width: parent.width;
+        height: parent.height;
+    }
     if AppState.viewer-open: ImageViewer {
+        width: parent.width;
+        height: parent.height;
+    }
+    if AppState.video-open: VideoViewer {
         width: parent.width;
         height: parent.height;
     }

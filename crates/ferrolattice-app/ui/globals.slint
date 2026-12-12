@@ -5,6 +5,7 @@
 
 import "./fonts/Inter-Regular.ttf";
 import "./fonts/Inter-SemiBold.ttf";
+import { AppState } from "state.slint";
 
 export struct Swatch {
     name: string,
@@ -64,6 +65,16 @@ export global Theme {
     out property <length> radius-chip: 16px;
     out property <length> bubble-tail-width: 8px;
     out property <length> bubble-tail-height: 10px;
+
+    // ---- Motion: subtle, short, ease-out. Animations use these durations with
+    // `easing: cubic-bezier(0.2, 0, 0, 1)` (an easing cannot be a property).
+    // All durations are 0 when the user prefers reduced motion
+    // (`AppState.reduced-motion`). ----
+    out property <duration> motion-fast: AppState.reduced-motion ? 0ms : 120ms;
+    out property <duration> motion-medium: AppState.reduced-motion ? 0ms : 200ms;
+    out property <duration> motion-slow: AppState.reduced-motion ? 0ms : 280ms;
+    // Distance of slide-in motions (menus, new messages).
+    out property <length> motion-distance: AppState.reduced-motion ? 0px : 8px;
 
     // ---- State shown/controlled by the theme demo and settings ----
     in-out property <bool> dark;

@@ -65,7 +65,11 @@ export component ChipButton inherits Rectangle {
     in property <bool> selected;
     callback clicked;
     border-radius: Theme.radius-chip;
-    background: selected ? Theme.accent : Theme.surface;
+    background: selected ? Theme.accent : touch.has-hover ? Theme.divider : Theme.surface;
+    animate background {
+        duration: Theme.motion-fast;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
     border-width: selected ? 0px : 1px;
     border-color: Theme.divider;
     min-height: 32px;
@@ -81,9 +85,13 @@ export component ChipButton inherits Rectangle {
         font-family: Theme.font-family;
         font-size: Theme.font-size-body;
         font-weight: Theme.font-weight-strong;
+        animate color {
+            duration: Theme.motion-fast;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
     }
 
-    TouchArea {
+    touch := TouchArea {
         mouse-cursor: pointer;
         clicked => {
             root.clicked();
