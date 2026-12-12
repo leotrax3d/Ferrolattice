@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Ferrolattice is a lightweight open-source Matrix client in pure Rust for Windows and Linux, with a classic two-column messenger layout and its own identity. Check the current branch and worktrees for implementation progress. The roadmap is `Ferrolattice-Prompts.md` (German, local only, gitignored; ask the maintainer if missing): numbered prompts 0–11 that are executed in order, each step compiled and tested before the next begins. Read it before starting any step; it is the source of truth for scope.
 
-`WA/` holds WhatsApp Desktop screenshots (gitignored) that serve as the **design reference** for layout, spacing, proportions and interaction patterns: look at them when building UI. They contain real contact names and messages, so never commit them or copy their text into code, mock data or docs. Ferrolattice keeps its own identity: own colors, logo, icons and chat wallpaper; no WhatsApp branding or assets.
+`WA/` holds private screenshots of another desktop messenger (gitignored, local only) that serve as the **design reference** for layout, spacing, proportions and interaction patterns: look at them when building UI. They contain real contact names and messages, so never commit them or copy their text into code, mock data or docs. Ferrolattice keeps its own identity: own colors, logo, icons and chat wallpaper; no third-party branding or assets.
 
 ## Fixed tech stack (do not change without asking)
 
