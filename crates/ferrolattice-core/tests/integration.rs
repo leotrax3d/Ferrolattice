@@ -19,8 +19,8 @@ use std::{
 
 use ferrolattice_core::{
     BackendConfig, BackendHandle, Command, CoreError, Event, EventReceiver, ListDiff,
-    MessageContent, RoomSummary, Secret, SendState, SessionState, SyncState, Text, TimelineItem,
-    TimelineItemKind, spawn_with,
+    MessageContent, PaginationState, RoomSummary, Secret, SendState, SessionState, SyncMode,
+    SyncState, Text, TimelineItem, TimelineItemKind, spawn_with,
 };
 use matrix_sdk::{
     Client,
@@ -34,6 +34,7 @@ use matrix_sdk::{
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const PASSWORD: &str = "correct horse battery staple";
+const REGISTRATION_TOKEN: &str = "ferrolattice-test";
 const WAIT: Duration = Duration::from_secs(30);
 
 fn homeserver() -> String {
@@ -78,15 +79,15 @@ async fn register(username: &str) -> Result<Client, Box<dyn std::error::Error>> 
     match client.matrix_auth().register(request.clone()).await {
         Ok(_) => {}
         Err(error) => {
-            // Open registration still runs one user-interactive auth stage.
+            // Registration needs the static token from `docker/compose.yml`.
             let session = error
                 .as_uiaa_response()
                 .ok_or_else(|| format!("registration failed: {error}"))?
                 .session
                 .clone();
-            let mut dummy = uiaa::Dummy::new();
-            dummy.session = session;
-            request.auth = Some(uiaa::AuthData::Dummy(dummy));
+            let mut token = uiaa::RegistrationToken::new(REGISTRATION_TOKEN.to_owned());
+            token.session = session;
+            request.auth = Some(uiaa::AuthData::RegistrationToken(token));
             client.matrix_auth().register(request).await?;
         }
     }
@@ -197,7 +198,7 @@ impl App {
         })
         .await?;
         self.until("sync", |_, e| {
-            matches!(e, Event::Sync(SyncState::Running(_)))
+            matches!(e, Event::Sync(SyncState::Running(SyncMode::SlidingSync)))
         })
         .await?;
         Ok(())
@@ -457,6 +458,200 @@ async fn decline_invite_removes_room() -> TestResult {
     app.until("room gone", |app, _| app.room(&room_id).is_none())
         .await?;
 
+    app.send(Command::RemoveSession)?;
+    app.until("logged out", |_, e| {
+        *e == Event::Session(SessionState::LoggedOut)
+    })
+    .await?;
+    app.stop()?;
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
+#[allow(clippy::too_many_lines)]
+async fn room_order_echo_identity_pagination_and_restore() -> TestResult {
+    wait_for_server().await?;
+    let alice = register(&unique("alice")).await?;
+    let bob_name = unique("bob");
+    let bob = register(&bob_name).await?;
+    let bob_id = bob.user_id().ok_or("no bob id")?.to_owned();
+    drop(bob);
+
+    // Three rooms, Bob invited to each; Bob's app joins them.
+    let mut rooms = Vec::new();
+    for name in ["one", "two", "three"] {
+        let mut request = create_room::v3::Request::new();
+        request.name = Some(name.to_owned());
+        let room = alice.create_room(request).await?;
+        room.invite_user_by_id(&bob_id).await?;
+        rooms.push(room);
+    }
+    let dir = tempfile::tempdir()?;
+    let config = config(dir.path());
+    let mut app = App::start(config.clone())?;
+    app.login(&bob_name).await?;
+    for room in &rooms {
+        let id = room.room_id().to_owned();
+        app.until("invite", |app, _| {
+            app.room(&id).is_some_and(|r| r.is_invite)
+        })
+        .await?;
+        app.send(Command::AcceptInvite {
+            room_id: id.to_string(),
+        })?;
+        app.until("joined", |app, _| {
+            app.room(&id).is_some_and(|r| !r.is_invite)
+        })
+        .await?;
+    }
+
+    // Activity order: the room that got the newest message comes first.
+    for (index, text) in [(0, "a"), (2, "b"), (1, "c")] {
+        rooms[index]
+            .send(RoomMessageEventContent::text_plain(text))
+            .await?;
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let ids: Vec<String> = rooms.iter().map(|r| r.room_id().to_string()).collect();
+    app.until("rooms ordered by activity", |app, _| {
+        let pos = |i: usize| app.rooms.iter().position(|r| r.room_id == ids[i]);
+        matches!((pos(0), pos(1), pos(2)), (Some(a), Some(b), Some(c)) if b < c && c < a)
+            && app
+                .rooms
+                .iter()
+                .all(|r| !ids.contains(&r.room_id) || r.last_message.is_some())
+    })
+    .await?;
+    rooms[0]
+        .send(RoomMessageEventContent::text_plain("d"))
+        .await?;
+    app.until("room one moved to the top", |app, _| {
+        let pos = |i: usize| app.rooms.iter().position(|r| r.room_id == ids[i]);
+        matches!((pos(0), pos(1), pos(2)), (Some(a), Some(b), Some(c)) if a < b && b < c)
+    })
+    .await?;
+
+    // A long history in room "three" for pagination.
+    for n in 0..80 {
+        rooms[2]
+            .send(RoomMessageEventContent::text_plain(format!("history {n}")))
+            .await?;
+    }
+    let history = rooms[2].room_id().to_string();
+    app.send(Command::OpenRoom {
+        room_id: history.clone(),
+    })?;
+    app.until("newest history message", |app, _| {
+        app.texts().iter().any(|(t, _)| t == "history 79")
+    })
+    .await?;
+    let initial = app.texts().len();
+    app.send(Command::PaginateBackwards {
+        room_id: history.clone(),
+        count: 20,
+    })?;
+    app.until("older messages loaded", |app, _| {
+        app.texts().len() > initial
+    })
+    .await?;
+    let mut reached_start = false;
+    for _ in 0..5 {
+        app.send(Command::PaginateBackwards {
+            room_id: history.clone(),
+            count: 50,
+        })?;
+        let event = app
+            .until("pagination", |_, e| {
+                matches!(
+                    e,
+                    Event::Pagination {
+                        state: PaginationState::ReachedStart,
+                        ..
+                    }
+                )
+            })
+            .await;
+        if event.is_ok() {
+            reached_start = true;
+            break;
+        }
+    }
+    assert!(reached_start, "pagination never reached the room start");
+    let texts = app.texts();
+    for n in 0..80 {
+        let wanted = format!("history {n}");
+        assert!(texts.iter().any(|(t, _)| *t == wanted), "{wanted} missing");
+    }
+    // Items are in chronological order.
+    let positions: Vec<usize> = (0..80)
+        .filter_map(|n| {
+            let wanted = format!("history {n}");
+            texts.iter().position(|(t, _)| *t == wanted)
+        })
+        .collect();
+    assert!(positions.windows(2).all(|w| w[0] < w[1]));
+
+    // Local echo keeps its ID when the remote echo arrives.
+    app.send(Command::SendText {
+        room_id: history.clone(),
+        body: Text::new("echo check"),
+    })?;
+    app.until("local echo", |app, _| {
+        app.texts()
+            .iter()
+            .any(|(t, s)| t == "echo check" && *s == SendState::Sending)
+    })
+    .await?;
+    let echo_id = app
+        .timeline
+        .iter()
+        .find(|item| matches!(&item.kind, TimelineItemKind::Message(m)
+            if matches!(&m.content, MessageContent::Text { body, .. } if body.as_str() == "echo check")))
+        .map(|item| item.id.clone())
+        .ok_or("echo item missing")?;
+    app.until("remote echo", |app, _| {
+        app.texts()
+            .iter()
+            .any(|(t, s)| t == "echo check" && *s == SendState::Sent)
+    })
+    .await?;
+    let sent_id = app
+        .timeline
+        .iter()
+        .find(|item| matches!(&item.kind, TimelineItemKind::Message(m)
+            if matches!(&m.content, MessageContent::Text { body, .. } if body.as_str() == "echo check")))
+        .map(|item| item.id.clone())
+        .ok_or("sent item missing")?;
+    assert_eq!(echo_id, sent_id, "item ID must survive the remote echo");
+    assert_eq!(
+        app.texts()
+            .iter()
+            .filter(|(t, _)| t == "echo check")
+            .count(),
+        1,
+        "no duplicate after the remote echo"
+    );
+
+    // Restart: the session and the room list come back from disk.
+    app.send(Command::CloseRoom)?;
+    app.stop()?;
+    let mut app = App::start(config)?;
+    app.until("restoring", |_, e| {
+        *e == Event::Session(SessionState::Restoring)
+    })
+    .await?;
+    app.logged_in().await?;
+    app.until("room list after restart", |app, _| {
+        ids.iter()
+            .all(|id| app.rooms.iter().any(|r| &r.room_id == id))
+    })
+    .await?;
+    app.send(Command::OpenRoom { room_id: history })?;
+    app.until("history after restart", |app, _| {
+        app.texts().iter().any(|(t, _)| t == "echo check")
+    })
+    .await?;
     app.send(Command::RemoveSession)?;
     app.until("logged out", |_, e| {
         *e == Event::Session(SessionState::LoggedOut)
