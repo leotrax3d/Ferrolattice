@@ -1,4 +1,11 @@
-// Main window of Ferrolattice. Empty for now; the layout comes in a later step.
+// Main window of Ferrolattice. The chat layout comes in a later step; for now
+// it shows a themed placeholder, or the theme demo (`--theme-demo`).
+
+import { Theme } from "globals.slint";
+import { ThemeDemo } from "theme-demo.slint";
+import { ChatWallpaper } from "components.slint";
+
+export { Theme, Swatch } from "globals.slint";
 
 export component MainWindow inherits Window {
     title: @tr("Ferrolattice");
@@ -6,7 +13,26 @@ export component MainWindow inherits Window {
     preferred-height: 720px;
     min-width: 640px;
     min-height: 480px;
+    background: Theme.background;
+    default-font-family: Theme.font-family;
 
     // Set by the app once the backend has reported `Event::Ready`.
     in property <bool> backend-ready: false;
+    // Show the theme demo page instead of the (still empty) main layout.
+    in property <bool> show-theme-demo: false;
+
+    // The user picked a scheme (index into Theme.scheme-names) / appearance
+    // (0 system, 1 light, 2 dark).
+    callback scheme-selected(int);
+    callback mode-selected(int);
+
+    if root.show-theme-demo: ThemeDemo {
+        scheme-selected(i) => {
+            root.scheme-selected(i);
+        }
+        mode-selected(i) => {
+            root.mode-selected(i);
+        }
+    }
+    if !root.show-theme-demo: ChatWallpaper { }
 }

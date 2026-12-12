@@ -31,7 +31,11 @@ Cargo workspace (edition 2024, MSRV 1.96 because `matrix-sdk` needs it, license 
   - `src/error.rs` — `CoreError` (`thiserror`).
   - `matrix-sdk` / `matrix-sdk-ui` 0.20 are already dependencies (default features + `bundled-sqlite`, so Windows needs no system SQLite) but not used yet (`use … as _;` in `lib.rs` until Prompt 3).
   - Feature `mock` exists but is empty; it will supply fake data (layout work before real Matrix, scroll tests with 10,000 messages).
-- `crates/ferrolattice-theme` — color schemes; empty skeleton. Planned: schemes as TOML files (light + dark variant each) so the community can contribute; exposed to Slint as a `Theme` global with semantic tokens (background, surface, sidebar, bubble-outgoing/incoming, text-primary/secondary, accent, accent-text, divider, unread-badge, chat-wallpaper-pattern). Light/dark follows the system by default, overridable, switchable at runtime.
+- `crates/ferrolattice-theme` — color schemes, no UI dependency (deps: `serde`, `toml`, `dark-light`). Six schemes (`rust`, `petrol`, `violet`, `blue`, `forest`, `graphite`) as TOML in `schemes/`, each with `[light]` and `[dark]` palettes of 12 `#RRGGBB` tokens (format documented in the `lib.rs` module docs), embedded via `include_str!`. API: `builtin()`, `Scheme::parse` (strict: unknown/missing keys rejected), `Mode {System, Light, Dark}`, `system_is_dark()`, `lattice_path()` (SVG path of the chat wallpaper). Unit tests check that every scheme parses and that text-primary/-secondary on background/surface/sidebar/bubbles and accent-text on accent/badge reach WCAG AA (4.5:1); keep them green when changing colors.
+  - **Add a scheme:** copy a file in `schemes/`, new unique `id`, change colors, add it to `BUILTIN_SOURCES` in `lib.rs` (and bump the count in the test). The contrast test tells you which colors to fix.
+  - App side: `crates/ferrolattice-app/src/theme.rs` copies the resolved palette into the Slint global `Theme` (`ui/globals.slint`, also holds typography, 4 px spacing `space-N`, radii, bubble tail size), so scheme and System/Light/Dark switch at runtime. System dark mode is polled every 5 s while mode is System. Scheme/mode are not persisted yet (settings come later). Components in `ui/components.slint` (`ChatWallpaper`, `Bubble` with tail, `ChipButton`, `UnreadBadge`). Always use `Theme.*` tokens in UI, never literal colors.
+  - **Theme demo:** `cargo run -p ferrolattice-app -- --theme-demo` shows all tokens, chat preview and typography; scheme and appearance can be switched there.
+  - Font: Inter (OFL, `ui/fonts/OFL.txt`), static Regular + SemiBold instanced from the variable font and subset to Latin (~110 KB total), embedded via `EmbedFiles` in `build.rs`. Regenerate with `fonttools varLib.instancer` + `pyftsubset` and fix the name table family to "Inter"; unicode ranges: U+0020-007E, U+00A0-017F, U+2010-2027, U+2030-203A, U+20AC, U+2122, U+2190-2193, U+2212.
 
 UI and backend communicate **only** through typed Commands/Events over mpsc channels; UI updates go through `slint::invoke_from_event_loop`. Calls (MatrixRTC/LiveKit) go behind a Cargo feature `calls` so a build without them exists.
 
@@ -61,6 +65,7 @@ CI (`.github/workflows/ci.yml`) runs fmt on ubuntu, and clippy + tests on `ubunt
 ```sh
 cargo run -p ferrolattice-app                 # start the app (binary: target/debug/ferrolattice)
 RUST_LOG=debug cargo run -p ferrolattice-app  # with debug logs (stderr, tracing EnvFilter syntax)
+cargo run -p ferrolattice-app -- --theme-demo  # design-token demo page
 cargo run -p ferrolattice-app --features ferrolattice-core/mock   # with mock data (feature still empty)
 cargo build --release -p ferrolattice-app     # optimized binary: target/release/ferrolattice(.exe)
 cargo fmt --all --check

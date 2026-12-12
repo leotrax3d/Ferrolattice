@@ -15,3 +15,98 @@ msgstr ""
 msgctxt "MainWindow"
 msgid "Ferrolattice"
 msgstr "Ferrolattice"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Theme demo"
+msgstr "Design-Demo"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Color scheme"
+msgstr "Farbschema"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Appearance"
+msgstr "Darstellung"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Follow system"
+msgstr "System folgen"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Light"
+msgstr "Hell"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Dark"
+msgstr "Dunkel"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Colors"
+msgstr "Farben"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Chat preview"
+msgstr "Chat-Vorschau"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Hi! Have you seen the new lattice wallpaper?"
+msgstr "Hallo! Hast du schon das neue Gitter-Hintergrundbild gesehen?"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "09:41"
+msgstr "09:41"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Yes, it looks great in every color scheme."
+msgstr "Ja, es sieht in jedem Farbschema gut aus."
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "09:42"
+msgstr "09:42"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Controls"
+msgstr "Bedienelemente"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Accent button"
+msgstr "Akzent-Schaltfläche"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Typography and spacing"
+msgstr "Schrift und Abstände"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Headline 20 px semibold"
+msgstr "Überschrift 20 px halbfett"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Title 16 px semibold"
+msgstr "Titel 16 px halbfett"
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Body 14 px regular. Umlauts: äöü ß, accents: é è ñ."
+msgstr "Fließtext 14 px normal. Umlaute: äöü ß, Akzente: é è ñ."
+
+#: ui/theme-demo.slint
+msgctxt "ThemeDemo"
+msgid "Caption 12 px, secondary color"
+msgstr "Beschriftung 12 px, Zweitfarbe"

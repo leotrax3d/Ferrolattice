@@ -15,6 +15,7 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 ferrolattice-core.workspace = true
+ferrolattice-theme.workspace = true
 slint.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

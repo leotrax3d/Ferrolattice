@@ -1,0 +1,64 @@
+// Design tokens of Ferrolattice. The colors are filled in at runtime by the
+// app (src/theme.rs) from the chosen scheme (crates/ferrolattice-theme), so the
+// scheme and light/dark mode can change without a restart. The defaults below
+// are only what shows for one frame before the app has applied a scheme.
+
+import "./fonts/Inter-Regular.ttf";
+import "./fonts/Inter-SemiBold.ttf";
+
+export struct Swatch {
+    name: string,
+    color: color,
+    hex: string,
+}
+
+export global Theme {
+    // ---- Colors (semantic tokens) ----
+    in-out property <color> background: #f6efea;
+    in-out property <color> surface: #ffffff;
+    in-out property <color> sidebar: #fbf7f4;
+    in-out property <color> bubble-outgoing: #f3d5c3;
+    in-out property <color> bubble-incoming: #ffffff;
+    in-out property <color> text-primary: #2a1d17;
+    in-out property <color> text-secondary: #6b5448;
+    in-out property <color> accent: #b5532a;
+    in-out property <color> accent-text: #ffffff;
+    in-out property <color> divider: #e6d8cf;
+    in-out property <color> unread-badge: #b5532a;
+    // Line color of the lattice wallpaper in the chat area.
+    in-out property <color> chat-wallpaper-pattern: #e3d0c4;
+    // SVG path of the lattice wallpaper (generated in Rust, see ChatWallpaper).
+    in-out property <string> chat-wallpaper-path;
+
+    // ---- Typography ----
+    out property <string> font-family: "Inter";
+    out property <length> font-size-caption: 12px;
+    out property <length> font-size-body: 14px;
+    out property <length> font-size-title: 16px;
+    out property <length> font-size-headline: 20px;
+    out property <int> font-weight-regular: 400;
+    out property <int> font-weight-strong: 600;
+
+    // ---- Spacing: 4 px grid ----
+    out property <length> space-1: 4px;
+    out property <length> space-2: 8px;
+    out property <length> space-3: 12px;
+    out property <length> space-4: 16px;
+    out property <length> space-5: 20px;
+    out property <length> space-6: 24px;
+    out property <length> space-8: 32px;
+
+    // ---- Shape ----
+    out property <length> radius-bubble: 10px;
+    out property <length> radius-control: 8px;
+    out property <length> radius-chip: 16px;
+    out property <length> bubble-tail-width: 8px;
+    out property <length> bubble-tail-height: 10px;
+
+    // ---- State shown/controlled by the theme demo and settings ----
+    in-out property <bool> dark;
+    in-out property <[string]> scheme-names;
+    in-out property <int> scheme-index;
+    in-out property <int> mode-index;
+    in-out property <[Swatch]> swatches;
+}
