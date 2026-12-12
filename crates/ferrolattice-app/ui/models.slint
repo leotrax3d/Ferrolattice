@@ -11,7 +11,8 @@ export struct RoomRow {
     // Text of the last message; see `preview-kind`.
     preview: string,
     // 0 text, 1 media, 2 deleted, 3 undecryptable, 4 other, 5 none, 10 invite
-    // (then `preview` holds the inviter's name).
+    // (then `preview` holds the inviter's name), 11 poll (`preview` is the
+    // question), 12 location, 13 live location.
     preview-kind: int,
     is-own: bool,
     // 0 sent, 1 sending, 2 failed, 3 read
@@ -27,6 +28,20 @@ export struct RoomRow {
     direct: bool,
     // `preview` holds the unsent draft of this chat.
     draft: bool,
+}
+
+// One answer of a poll bubble.
+export struct PollAnswerRow {
+    id: string,
+    text: string,
+    // Votes for it, and its share of all votes (0 to 1); both 0 while the
+    // results are hidden.
+    votes: int,
+    share: float,
+    // The user chose it.
+    own: bool,
+    // Has the most votes (and at least one) once results are shown.
+    leader: bool,
 }
 
 // One reaction chip under a message.
@@ -70,8 +85,10 @@ export struct TimelineRow {
     // The message text; see `text-kind`.
     text: string,
     // 0 text, 1 action ("* name waves"), 2 notice, 3 media, 4 deleted,
-    // 5 undecryptable, 6 unsupported
+    // 5 undecryptable, 6 unsupported, 7 poll or location (see `block-kind`)
     text-kind: int,
+    // 0 none, 1 poll, 2 location, 3 live location.
+    block-kind: int,
     time: string,
     outgoing: bool,
     // 0 sent, 1 sending, 2 failed, 3 read
@@ -131,6 +148,21 @@ export struct TimelineRow {
     // (at most 3), and how many more there are.
     readers: [ReaderChip],
     readers-more: int,
+
+    // ---- Polls and locations ----
+    // `text` holds the question (poll) or the description (location).
+    poll-answers: [PollAnswerRow],
+    // Results are shown while the poll runs (otherwise only after it ended).
+    poll-disclosed: bool,
+    poll-ended: bool,
+    // The user created the poll and it is still open.
+    poll-can-end: bool,
+    // Number of people who voted; answers the user may choose.
+    poll-voters: int,
+    poll-max: int,
+    // "51.507351, -0.127758" and the map link that "Open in map" opens.
+    loc-coords: string,
+    loc-url: string,
 
     // ---- Threads ----
     // Replies of the thread this message starts; 0 if it starts none.

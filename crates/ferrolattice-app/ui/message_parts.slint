@@ -2,9 +2,10 @@
 // the quote of a reply and the reaction chips.
 
 import { Theme } from "globals.slint";
-import { Icon, Icons } from "controls.slint";
+import { Icon, Icons, Button } from "controls.slint";
+import { People } from "people_state.slint";
 import { AppState } from "state.slint";
-import { TimelineRow } from "models.slint";
+import { TimelineRow, PollAnswerRow } from "models.slint";
 import { EmojiGlyph } from "emoji_image.slint";
 
 export global MediaText {
@@ -422,6 +423,239 @@ export component ReactionRow inherits HorizontalLayout {
             mouse-cursor: pointer;
             clicked => {
                 AppState.react(root.index, reaction.key);
+            }
+        }
+    }
+}
+
+export global PollTexts {
+    public pure function header(row: TimelineRow) -> string {
+        if row.poll-ended {
+            return @tr("Poll · ended");
+        }
+        if !row.poll-disclosed {
+            return @tr("Poll · results are shown when it ends");
+        }
+        if row.poll-max > 1 {
+            return @tr("Poll · choose up to {}", row.poll-max);
+        }
+        return @tr("Poll");
+    }
+
+    public pure function footer(row: TimelineRow) -> string {
+        if row.poll-ended {
+            return @tr("Final result: {n} vote" | "Final result: {n} votes" % row.poll-voters);
+        }
+        return @tr("{n} vote" | "{n} votes" % row.poll-voters);
+    }
+}
+
+// Poll: question, answers with result bars, vote count. Click an answer to
+// vote (or change the vote); the creator can end the poll.
+export component PollBlock inherits Rectangle {
+    in property <TimelineRow> item;
+    in property <int> index;
+    property <bool> results: root.item.poll-disclosed || root.item.poll-ended;
+    width: 290px;
+    height: col.preferred-height;
+    col := VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: Theme.space-1;
+            Icon {
+                commands: Icons.poll;
+                size: 16px;
+                tint: Theme.text-secondary;
+                y: (parent.height - self.height) / 2;
+            }
+
+            Text {
+                text: PollTexts.header(root.item);
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        Text {
+            text: root.item.text;
+            color: Theme.text-primary;
+            font-size: Theme.font-size-body;
+            font-weight: Theme.font-weight-strong;
+            wrap: word-wrap;
+        }
+
+        for answer in root.item.poll-answers: Rectangle {
+            height: 38px;
+            border-radius: 8px;
+            clip: true;
+            background: touch.has-hover && !root.item.poll-ended ? Theme.divider : Theme.divider.with-alpha(0.55);
+            animate background {
+                duration: Theme.motion-fast;
+                easing: cubic-bezier(0.2, 0, 0, 1);
+            }
+            accessible-role: button;
+            accessible-label: root.results ? @tr("{}, {n} vote" | "{}, {n} votes" % answer.votes, answer.text) : answer.text;
+            accessible-checkable: true;
+            accessible-checked: answer.own;
+            accessible-enabled: !root.item.poll-ended;
+            accessible-action-default => {
+                AppState.vote-poll(root.index, answer.id);
+            }
+            if root.results: Rectangle {
+                x: 0;
+                width: parent.width * answer.share;
+                background: answer.own || answer.leader ? Theme.accent.with-alpha(0.32) : Theme.text-secondary.with-alpha(0.16);
+                animate width {
+                    duration: Theme.motion-medium;
+                    easing: cubic-bezier(0.2, 0, 0, 1);
+                }
+            }
+
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 8px;
+                Rectangle {
+                    width: 18px;
+                    height: 18px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 9px;
+                    border-width: 1.5px;
+                    border-color: answer.own ? Theme.accent : Theme.text-secondary;
+                    background: answer.own ? Theme.accent : transparent;
+                    animate background {
+                        duration: Theme.motion-fast;
+                        easing: cubic-bezier(0.2, 0, 0, 1);
+                    }
+                    if answer.own: Icon {
+                        commands: Icons.tick;
+                        size: 14px;
+                        line: 2px;
+                        tint: Theme.accent-text;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                }
+
+                Text {
+                    text: answer.text;
+                    color: Theme.text-primary;
+                    font-size: Theme.font-size-body;
+                    font-weight: answer.leader ? Theme.font-weight-strong : Theme.font-weight-regular;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+
+                if root.results: Text {
+                    text: answer.votes;
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-size-caption;
+                    vertical-alignment: center;
+                }
+            }
+
+            touch := TouchArea {
+                enabled: !root.item.poll-ended;
+                mouse-cursor: pointer;
+                clicked => {
+                    AppState.vote-poll(root.index, answer.id);
+                }
+            }
+        }
+
+        HorizontalLayout {
+            height: 22px;
+            Text {
+                text: PollTexts.footer(root.item);
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+
+            if root.item.poll-can-end: Rectangle {
+                width: end-text.preferred-width;
+                accessible-role: button;
+                accessible-label: @tr("End poll");
+                accessible-action-default => {
+                    AppState.end-poll(root.index);
+                }
+                end-text := Text {
+                    text: @tr("End poll");
+                    color: Theme.accent;
+                    font-size: Theme.font-size-caption;
+                    font-weight: Theme.font-weight-strong;
+                    vertical-alignment: center;
+                }
+
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        AppState.end-poll(root.index);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A shared position: no map tiles are loaded, "Open in map" opens the
+// browser (OpenStreetMap) only on request.
+export component LocationBlock inherits Rectangle {
+    in property <TimelineRow> item;
+    width: 270px;
+    height: col.preferred-height + 2 * Theme.space-2;
+    border-radius: 8px;
+    background: Theme.divider.with-alpha(0.55);
+    col := VerticalLayout {
+        padding: Theme.space-2;
+        spacing: Theme.space-2;
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: 20px;
+                background: Theme.accent;
+                Icon {
+                    commands: Icons.map-pin;
+                    tint: Theme.accent-text;
+                    size: 22px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: root.item.block-kind == 3 ? @tr("Live location") : root.item.text != "" ? root.item.text : @tr("Shared location");
+                    color: Theme.text-primary;
+                    font-size: Theme.font-size-body;
+                    font-weight: Theme.font-weight-strong;
+                    overflow: elide;
+                }
+
+                Text {
+                    text: root.item.block-kind == 3 ? @tr("Live locations cannot be shown yet") : root.item.loc-coords;
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-size-caption;
+                    overflow: elide;
+                }
+            }
+        }
+
+        if root.item.block-kind == 2: Button {
+            text: @tr("Open in map");
+            primary: false;
+            min-height: 34px;
+            clicked => {
+                People.open-link(root.item.loc-url);
             }
         }
     }

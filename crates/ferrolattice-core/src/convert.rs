@@ -11,12 +11,15 @@ use matrix_sdk_ui::{
     eyeball_im::VectorDiff,
     timeline::{
         self, AnyOtherStateEventContentChange, EventSendState, EventTimelineItem, LatestEventValue,
-        MsgLikeKind, Profile, TimelineDetails, TimelineItemContent, VirtualTimelineItem,
+        MsgLikeKind, PollState, Profile, TimelineDetails, TimelineItemContent, VirtualTimelineItem,
     },
 };
 
+use std::collections::HashSet;
+
 use crate::{
-    LastMessage, ListDiff, MembershipChange, MessageContent, MessageItem, Reaction, ReplyPreview,
+    LastMessage, ListDiff, LocationInfo, MembershipChange, MessageContent, MessageItem,
+    PollAnswer, PollInfo, Reaction, ReplyPreview,
     RoomSummary, SendState, StateChange, StateChangeItem, Text, TimelineItem, TimelineItemKind,
     UserRef, media,
 };
@@ -77,7 +80,10 @@ fn send_state(state: Option<&EventSendState>) -> SendState {
 }
 
 /// Converts message-like content; `None` for state events.
-pub(crate) fn message_content(content: &TimelineItemContent) -> Option<(MessageContent, bool)> {
+pub(crate) fn message_content(
+    content: &TimelineItemContent,
+    own: Option<&UserId>,
+) -> Option<(MessageContent, bool)> {
     let TimelineItemContent::MsgLike(msg_like) = content else {
         return match content {
             TimelineItemContent::FailedToParseMessageLike { event_type, .. } => Some((
@@ -129,6 +135,7 @@ pub(crate) fn message_content(content: &TimelineItemContent) -> Option<(MessageC
                         info: request.info,
                     },
                 ),
+                MessageType::Location(location) => location_content(location),
                 other => MessageContent::Unsupported {
                     event_type: other.msgtype().to_owned(),
                 },
@@ -154,25 +161,94 @@ pub(crate) fn message_content(content: &TimelineItemContent) -> Option<(MessageC
             },
             false,
         ),
-        MsgLikeKind::Poll(_) => (
-            MessageContent::Unsupported {
-                event_type: "m.poll.start".to_owned(),
-            },
-            false,
-        ),
+        MsgLikeKind::Poll(state) => (poll_content(state, own), state.is_edit()),
         MsgLikeKind::Other(other) => (
             MessageContent::Unsupported {
                 event_type: other.event_type().to_string(),
             },
             false,
         ),
-        MsgLikeKind::LiveLocation(_) => (
-            MessageContent::Unsupported {
-                event_type: "m.beacon_info".to_owned(),
-            },
-            false,
-        ),
+        MsgLikeKind::LiveLocation(_) => (MessageContent::LiveLocation, false),
     })
+}
+
+/// Converts the aggregated state of a poll. Per-answer votes are left out
+/// (0) while an undisclosed poll runs, so the UI cannot leak them.
+fn poll_content(state: &PollState, own: Option<&UserId>) -> MessageContent {
+    use matrix_sdk::ruma::events::poll::start::PollKind;
+    let result = state.results();
+    let ended = result.end_time.is_some();
+    let disclosed = matches!(result.kind, PollKind::Disclosed);
+    let visible = disclosed || ended;
+    let mut voters = HashSet::new();
+    let answers = result
+        .answers
+        .iter()
+        .map(|answer| {
+            let votes = result.votes.get(&answer.id).map_or(&[][..], Vec::as_slice);
+            voters.extend(votes.iter());
+            PollAnswer {
+                id: answer.id.clone(),
+                text: Text::new(answer.text.clone()),
+                votes: if visible {
+                    u32::try_from(votes.len()).unwrap_or(u32::MAX)
+                } else {
+                    0
+                },
+                own: own.is_some_and(|own| votes.iter().any(|voter| voter == own)),
+            }
+        })
+        .collect();
+    MessageContent::Poll(PollInfo {
+        question: Text::new(result.question.clone()),
+        answers,
+        disclosed,
+        ended,
+        max_selections: u32::try_from(result.max_selections).unwrap_or(1).max(1),
+        voters: u32::try_from(voters.len()).unwrap_or(u32::MAX),
+        can_end: false,
+    })
+}
+
+/// Converts an `m.location` message; unparsable positions stay unsupported.
+fn location_content(
+    location: &matrix_sdk::ruma::events::room::message::LocationMessageEventContent,
+) -> MessageContent {
+    match parse_geo_uri(&location.geo_uri) {
+        Some((latitude_e6, longitude_e6)) => MessageContent::Location(LocationInfo {
+            latitude_e6,
+            longitude_e6,
+            // The body is a fallback text; senders often put the plain
+            // coordinates or "Location" in it.
+            description: Text::new(if location.body.contains("geo:") {
+                String::new()
+            } else {
+                location.body.clone()
+            }),
+        }),
+        None => MessageContent::Unsupported {
+            event_type: "m.location".to_owned(),
+        },
+    }
+}
+
+/// Parses `geo:LAT,LON[,ALT][;params]` (RFC 5870) into millionths of degrees.
+pub(crate) fn parse_geo_uri(uri: &str) -> Option<(i32, i32)> {
+    let rest = uri.get(..4).filter(|p| p.eq_ignore_ascii_case("geo:"))?;
+    let rest = &uri[rest.len()..];
+    let coordinates = rest.split([';', '?']).next()?;
+    let mut parts = coordinates.split(',');
+    let latitude: f64 = parts.next()?.trim().parse().ok()?;
+    let longitude: f64 = parts.next()?.trim().parse().ok()?;
+    if !(-90.0..=90.0).contains(&latitude) || !(-180.0..=180.0).contains(&longitude) {
+        return None;
+    }
+    // Both are in range, so the casts cannot overflow.
+    #[allow(clippy::cast_possible_truncation)]
+    Some((
+        (latitude * 1e6).round() as i32,
+        (longitude * 1e6).round() as i32,
+    ))
 }
 
 fn membership_change(change: Option<timeline::MembershipChange>) -> MembershipChange {
@@ -264,7 +340,7 @@ fn reply_preview(content: &TimelineItemContent) -> Option<ReplyPreview> {
         });
     };
     let sender = user_ref(&embedded.sender, &embedded.sender_profile);
-    let (body, media) = match message_content(&embedded.content) {
+    let (body, media) = match message_content(&embedded.content, None) {
         Some((
             MessageContent::Text { body, .. }
             | MessageContent::Emote { body }
@@ -274,6 +350,7 @@ fn reply_preview(content: &TimelineItemContent) -> Option<ReplyPreview> {
         Some((MessageContent::Media { info, .. }, _)) => {
             (Text::new(info.file_name), Some(info.kind))
         }
+        Some((MessageContent::Poll(poll), _)) => (poll.question, None),
         _ => (Text::new(String::new()), None),
     };
     Some(ReplyPreview {
@@ -298,7 +375,7 @@ fn thread_replies(content: &TimelineItemContent) -> u32 {
 fn event_item(event: &EventTimelineItem, own: &UserId) -> TimelineItemKind {
     let sender = user_ref(event.sender(), event.sender_profile());
     let timestamp_ms = millis(event.timestamp());
-    match message_content(event.content()) {
+    match message_content(event.content(), Some(own)) {
         Some((mut content, edited)) => {
             if let MessageContent::Media { info, .. } = &mut content
                 && let Some(EventSendState::NotSentYet {
@@ -308,6 +385,9 @@ fn event_item(event: &EventTimelineItem, own: &UserId) -> TimelineItemKind {
                 let total = progress.progress.total.max(1);
                 info.upload_progress =
                     u8::try_from(progress.progress.current.min(total) * 100 / total).ok();
+            }
+            if let MessageContent::Poll(poll) = &mut content {
+                poll.can_end = event.is_own() && !poll.ended && event.event_id().is_some();
             }
             let sender_id = event.sender();
             let read_by = event
@@ -392,7 +472,7 @@ pub(crate) async fn room_summary(room: &Room, is_muted: bool) -> RoomSummary {
             content,
             ..
         } => {
-            if let Some((content, _)) = message_content(&content) {
+            if let Some((content, _)) = message_content(&content, None) {
                 last_message = Some(LastMessage {
                     sender: user_ref(&sender, &profile),
                     is_own,
@@ -408,7 +488,7 @@ pub(crate) async fn room_summary(room: &Room, is_muted: bool) -> RoomSummary {
             state,
             ..
         } => {
-            if let Some((content, _)) = message_content(&content) {
+            if let Some((content, _)) = message_content(&content, None) {
                 last_message = Some(LastMessage {
                     sender: user_ref(&sender, &profile),
                     is_own: true,

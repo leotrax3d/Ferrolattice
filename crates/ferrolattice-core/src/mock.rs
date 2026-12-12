@@ -16,12 +16,14 @@ use tokio::sync::mpsc::{self, error::TryRecvError};
 mod chat;
 #[path = "mock_media.rs"]
 mod media;
+#[path = "mock_polls.rs"]
+mod polls;
 #[path = "mock_threads.rs"]
 mod threads;
 
 use crate::{
-    Command, Event, HomeserverInfo, LastMessage, ListDiff, MessageContent, MessageItem,
-    PaginationState, RoomSummary, SendState, SessionInfo, SessionState, SpaceChild, SpaceSummary,
+    Command, Event, HomeserverInfo, LastMessage, ListDiff, LocationInfo, MessageContent,
+    MessageItem, PaginationState, PollAnswer, PollInfo, RoomSummary, SendState, SessionInfo, SessionState, SpaceChild, SpaceSummary,
     StateChange, StateChangeItem, SyncMode, SyncState, Text, ThreadEntry, TimelineItem,
     TimelineItemKind, UserRef,
 };
@@ -192,6 +194,11 @@ enum Later {
         room_id: String,
         root_id: String,
         user: UserRef,
+    },
+    /// Other people vote in the open polls.
+    PollVotes {
+        room_id: String,
+        rounds: u32,
     },
     /// A person's read receipt moves to a message of the open chat.
     Receipt {
@@ -411,10 +418,15 @@ fn build_items(room: &MockRoom, room_index: usize) -> Vec<TimelineItem> {
         let quoted = (i >= 3 && i % 13 == 5)
             .then(|| quote_source(&items, i - 3))
             .flatten();
-        let content = media::sample_content(i).unwrap_or_else(|| MessageContent::Text {
-            body: Text::new(body),
-            html: None,
-        });
+        let mut content = media::sample_content(i)
+            .or_else(|| polls::sample_content(i))
+            .unwrap_or_else(|| MessageContent::Text {
+                body: Text::new(body),
+                html: None,
+            });
+        if own && let MessageContent::Poll(poll) = &mut content {
+            poll.can_end = !poll.ended;
+        }
         let text_message = matches!(content, MessageContent::Text { .. });
         items.push(TimelineItem {
             id: format!("m{i}"),
@@ -674,6 +686,9 @@ impl Mock<'_> {
             | Command::EditMessage { .. }
             | Command::Redact { .. }
             | Command::Forward { .. }) => self.handle_media(other),
+            other @ (Command::CreatePoll { .. }
+            | Command::VotePoll { .. }
+            | Command::EndPoll { .. }) => self.handle_poll(other),
             Command::Chat(command) => self.handle_chat(command),
             // Typing of the user and anything new needs no reaction.
             _ => {}
@@ -714,6 +729,7 @@ impl Mock<'_> {
                 PaginationState::Idle
             },
         });
+        self.schedule_poll_votes(room_id);
     }
 
     fn paginate(&mut self, room_id: &str, count: usize) {
@@ -978,6 +994,7 @@ impl Mock<'_> {
                     users: vec![user],
                 }),
                 Later::Reply { room_id, user } => self.reply(&room_id, user),
+                Later::PollVotes { room_id, rounds } => self.poll_votes(&room_id, rounds),
                 Later::ThreadSent {
                     room_id,
                     root_id,
