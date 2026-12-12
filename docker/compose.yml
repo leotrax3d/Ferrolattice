@@ -7,8 +7,12 @@
 #
 # Continuwuity (Conduit/conduwuit successor): one Rust binary with an embedded
 # RocksDB, starts in about a second and supports simplified sliding sync
-# (MSC4186). Open registration and no federation: test use only, never expose
-# this port. The database lives in tmpfs, so `down` + `up` starts empty.
+# (MSC4186). Registration with a static token, no federation: test use only,
+# never expose this port. The database lives in tmpfs, so `down` + `up` starts empty.
+# Open registration needs a compile-time feature the image lacks, so the tests
+# register with the static token below (UIAA `m.login.registration_token`).
+# Until the first account exists, the server only accepts a one-time token it
+# prints to the log; `admin_execute` creates that first account at startup.
 # No healthcheck (the image may lack curl/wget): the tests poll
 # `/_matrix/client/versions` until the server answers.
 services:
@@ -22,7 +26,8 @@ services:
       CONTINUWUITY_PORT: "6167"
       CONTINUWUITY_DATABASE_PATH: /var/lib/continuwuity
       CONTINUWUITY_ALLOW_REGISTRATION: "true"
-      CONTINUWUITY_YES_I_AM_VERY_VERY_SURE_I_WANT_AN_OPEN_REGISTRATION_SERVER_PRONE_TO_ABUSE: "true"
+      CONTINUWUITY_REGISTRATION_TOKEN: ferrolattice-test
+      CONTINUWUITY_ADMIN_EXECUTE: '["users create-user bootstrap correct-horse-battery-staple"]'
       CONTINUWUITY_ALLOW_FEDERATION: "false"
       CONTINUWUITY_LOG: warn
     tmpfs:

@@ -578,8 +578,9 @@ impl Backend {
             {
                 Ok(service) => {
                     let service = Arc::new(service);
-                    service.start().await;
+                    // Subscribe before starting, or the first state is missed.
                     tasks.push(watch_sliding_sync(service.clone(), self.events.clone()));
+                    service.start().await;
                     let room_list = service.room_list_service();
                     let events = self.events.clone();
                     let avatars = avatars.clone();
@@ -730,7 +731,11 @@ fn spawn_reporting(
 fn watch_sliding_sync(service: Arc<SyncService>, events: EventSink) -> Task {
     Task::spawn(async move {
         let mut states = service.state();
-        while let Some(state) = states.next().await {
+        let mut current = Some(states.get());
+        while let Some(state) = match current.take() {
+            Some(state) => Some(state),
+            None => states.next().await,
+        } {
             let mapped = match state {
                 sync_service::State::Running => SyncState::Running(SyncMode::SlidingSync),
                 sync_service::State::Offline => SyncState::Offline,
