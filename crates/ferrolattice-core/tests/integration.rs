@@ -18,16 +18,19 @@ use std::{
 };
 
 use ferrolattice_core::{
-    BackendConfig, BackendHandle, Command, CoreError, Event, EventReceiver, ListDiff,
-    MessageContent, PaginationState, RoomSummary, Secret, SendState, SessionState, SyncMode,
-    SyncState, Text, TimelineItem, TimelineItemKind, spawn_with,
+    BackendConfig, BackendHandle, Command, CoreError, Event, EventReceiver, ListDiff, MediaKind,
+    MediaPurpose, MessageContent, MessageItem, PaginationState, RoomSummary, Secret, SendState,
+    SessionState, SyncMode, SyncState, Text, TimelineItem, TimelineItemKind, spawn_with,
 };
 use matrix_sdk::{
     Client,
+    media::{MediaFormat, MediaRequestParameters},
     ruma::{
-        OwnedRoomId,
+        EventEncryptionAlgorithm, OwnedRoomId,
         api::client::{account::register, room::create_room, uiaa},
-        events::room::message::RoomMessageEventContent,
+        events::room::{
+            MediaSource, encryption::RoomEncryptionEventContent, message::RoomMessageEventContent,
+        },
     },
 };
 
@@ -427,6 +430,275 @@ async fn invite_timeline_send_receipts_and_typing() -> TestResult {
         *e == Event::Session(SessionState::LoggedOut)
     })
     .await?;
+    app.stop()?;
+    Ok(())
+}
+
+impl App {
+    fn message(&self, pred: impl Fn(&MessageItem) -> bool) -> Option<(&str, &MessageItem)> {
+        self.timeline.iter().find_map(|item| match &item.kind {
+            TimelineItemKind::Message(m) if pred(m) => Some((item.id.as_str(), m)),
+            _ => None,
+        })
+    }
+
+    fn text_item(&self, text: &str) -> Option<(&str, &MessageItem)> {
+        self.message(
+            |m| matches!(&m.content, MessageContent::Text { body, .. } if body.as_str() == text),
+        )
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
+#[allow(clippy::too_many_lines)]
+async fn media_reactions_replies_edits_and_redaction() -> TestResult {
+    wait_for_server().await?;
+    let alice = register(&unique("alice")).await?;
+    let bob_name = unique("bob");
+    let bob = register(&bob_name).await?;
+    let bob_id = bob.user_id().ok_or("no bob id")?.to_owned();
+    drop(bob);
+
+    let dir = tempfile::tempdir()?;
+    let mut app = App::start(config(dir.path()))?;
+    app.login(&bob_name).await?;
+    let room = alice.create_room(create_room::v3::Request::new()).await?;
+    let room_id = room.room_id().to_owned();
+    room.invite_user_by_id(&bob_id).await?;
+    app.until("invite", |app, _| {
+        app.room(&room_id).is_some_and(|r| r.is_invite)
+    })
+    .await?;
+    app.send(Command::AcceptInvite {
+        room_id: room_id.to_string(),
+    })?;
+    app.until("joined", |app, _| {
+        app.room(&room_id).is_some_and(|r| !r.is_invite)
+    })
+    .await?;
+    app.send(Command::OpenRoom {
+        room_id: room_id.to_string(),
+    })?;
+    alice
+        .sync_once(matrix_sdk::config::SyncSettings::default())
+        .await?;
+    let room = alice.get_room(&room_id).ok_or("alice lost the room")?;
+    let rid = room_id.to_string();
+
+    // Bob sends a picture with a caption.
+    let picture = dir.path().join("picture.png");
+    image::RgbaImage::from_pixel(64, 48, image::Rgba([200, 30, 30, 255])).save(&picture)?;
+    app.send(Command::SendMedia {
+        room_id: rid.clone(),
+        path: picture,
+        caption: Some(Text::new("a red picture")),
+        reply_to: None,
+    })?;
+    app.until("image sent", |app, _| {
+        app.message(|m| {
+            m.send_state == SendState::Sent
+                && matches!(&m.content, MessageContent::Media { info, .. }
+                    if info.kind == MediaKind::Image
+                        && info.width == Some(64)
+                        && info.height == Some(48)
+                        && info.caption.as_ref().is_some_and(|c| c.as_str() == "a red picture"))
+        })
+        .is_some()
+    })
+    .await?;
+
+    // Alice sends a picture; it arrives (encrypted rooms are not used here).
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([0, 0, 255, 255]))
+        .write_to(&mut png, image::ImageFormat::Png)?;
+    room.send_attachment(
+        "blue.png",
+        &mime::IMAGE_PNG,
+        png.into_inner(),
+        matrix_sdk::attachment::AttachmentConfig::new(),
+    )
+    .await?;
+    app.until("image received", |app, _| {
+        app.message(|m| {
+            !m.is_own
+                && matches!(&m.content, MessageContent::Media { info, .. }
+                    if info.kind == MediaKind::Image && info.file_name == "blue.png")
+        })
+        .is_some()
+    })
+    .await?;
+
+    // Text, reaction on and off.
+    app.send(Command::SendText {
+        room_id: rid.clone(),
+        body: Text::new("base"),
+    })?;
+    app.until("base sent", |app, _| {
+        app.text_item("base")
+            .is_some_and(|(_, m)| m.send_state == SendState::Sent)
+    })
+    .await?;
+    let base = app
+        .text_item("base")
+        .map(|(id, _)| id.to_owned())
+        .ok_or("no base")?;
+    app.send(Command::ToggleReaction {
+        room_id: rid.clone(),
+        item_id: base.clone(),
+        key: "\u{1F44D}".to_owned(),
+    })?;
+    app.until("reaction", |app, _| {
+        app.text_item("base").is_some_and(|(_, m)| {
+            m.reactions
+                .iter()
+                .any(|r| r.key == "\u{1F44D}" && r.count == 1 && r.own)
+        })
+    })
+    .await?;
+    app.send(Command::ToggleReaction {
+        room_id: rid.clone(),
+        item_id: base.clone(),
+        key: "\u{1F44D}".to_owned(),
+    })?;
+    app.until("reaction removed", |app, _| {
+        app.text_item("base")
+            .is_some_and(|(_, m)| m.reactions.is_empty())
+    })
+    .await?;
+
+    // Reply, edit and redaction.
+    app.send(Command::SendReply {
+        room_id: rid.clone(),
+        item_id: base.clone(),
+        body: Text::new("answer"),
+    })?;
+    app.until("reply", |app, _| {
+        app.text_item("answer")
+            .is_some_and(|(_, m)| m.reply_to.is_some() && m.send_state == SendState::Sent)
+    })
+    .await?;
+    app.send(Command::EditMessage {
+        room_id: rid.clone(),
+        item_id: base.clone(),
+        body: Text::new("base, edited"),
+    })?;
+    app.until("edit", |app, _| {
+        app.text_item("base, edited").is_some_and(|(_, m)| m.edited)
+    })
+    .await?;
+    let answer = app
+        .text_item("answer")
+        .map(|(id, _)| id.to_owned())
+        .ok_or("no answer")?;
+    app.send(Command::Redact {
+        room_id: rid.clone(),
+        item_id: answer,
+    })?;
+    app.until("redaction", |app, _| {
+        app.text_item("answer").is_none()
+            && app
+                .message(|m| m.content == MessageContent::Redacted)
+                .is_some()
+    })
+    .await?;
+
+    app.send(Command::CloseRoom)?;
+    app.send(Command::Logout)?;
+    app.until("logged out", |_, e| {
+        *e == Event::Session(SessionState::LoggedOut)
+    })
+    .await?;
+    app.stop()?;
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
+async fn encrypted_attachment_round_trip() -> TestResult {
+    wait_for_server().await?;
+    let name = unique("media");
+    let client = register(&name).await?;
+    let room = client.create_room(create_room::v3::Request::new()).await?;
+    room.send_state_event(RoomEncryptionEventContent::new(
+        EventEncryptionAlgorithm::MegolmV1AesSha2,
+    ))
+    .await?;
+    let room_id = room.room_id().to_string();
+
+    let dir = tempfile::tempdir()?;
+    let mut app = App::start(config(dir.path()))?;
+    app.login(&name).await?;
+    app.until("encrypted room", |app, _| {
+        app.rooms.iter().any(|room| room.room_id == room_id)
+    })
+    .await?;
+    app.send(Command::OpenRoom {
+        room_id: room_id.clone(),
+    })?;
+    app.until(
+        "open encrypted timeline",
+        |_, event| matches!(event, Event::Timeline { room_id: id, .. } if *id == room_id),
+    )
+    .await?;
+
+    let body = b"encrypted attachment test";
+    let path = dir.path().join("attachment.txt");
+    std::fs::write(&path, body)?;
+    app.send(Command::SendMedia {
+        room_id: room_id.clone(),
+        path,
+        caption: None,
+        reply_to: None,
+    })?;
+    let sent_file = |item: &TimelineItem| match &item.kind {
+        TimelineItemKind::Message(message) if message.send_state == SendState::Sent => {
+            matches!(&message.content, MessageContent::Media { info, .. }
+                if info.kind == MediaKind::File && info.file_name == "attachment.txt"
+                    && info.source.starts_with("mxc://") && !info.source.contains("send-queue.local"))
+        }
+        _ => false,
+    };
+    app.until("encrypted attachment sent", |app, _| {
+        app.timeline.iter().any(sent_file)
+    })
+    .await?;
+    let item = app
+        .timeline
+        .iter()
+        .find(|item| sent_file(item))
+        .ok_or("missing attachment")?;
+    let TimelineItemKind::Message(message) = &item.kind else {
+        return Err("missing message contents".into());
+    };
+    let MessageContent::Media { info, .. } = &message.content else {
+        return Err("missing media contents".into());
+    };
+    let wire = client
+        .media()
+        .get_media_content(
+            &MediaRequestParameters {
+                source: MediaSource::Plain(info.source.as_str().into()),
+                format: MediaFormat::File,
+            },
+            false,
+        )
+        .await?;
+    assert_eq!(wire.len(), body.len());
+    assert_ne!(wire, body, "the server should store ciphertext");
+
+    let saved = dir.path().join("saved.txt");
+    app.send(Command::FetchMedia {
+        room_id,
+        item_id: item.id.clone(),
+        purpose: MediaPurpose::SaveTo(saved.clone()),
+    })?;
+    app.until(
+        "decrypted file saved",
+        |_, event| matches!(event, Event::MediaFetched { path: Some(path), .. } if *path == saved),
+    )
+    .await?;
+    assert_eq!(std::fs::read(saved)?, body);
     app.stop()?;
     Ok(())
 }

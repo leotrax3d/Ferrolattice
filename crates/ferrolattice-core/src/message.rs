@@ -117,6 +117,121 @@ pub enum Command {
         /// it again every few seconds while typing continues.
         typing: bool,
     },
+
+    // ---- Media, reactions, replies (Prompt 5) ----
+    /// Upload a file (image, video, audio or any other file) to the open
+    /// room. Encrypted rooms get an encrypted upload. The message shows up
+    /// as a local echo with [`MediaInfo::upload_progress`].
+    SendMedia {
+        /// The room ID; must be the open room.
+        room_id: String,
+        /// The file to send.
+        path: PathBuf,
+        /// Optional caption.
+        caption: Option<Text>,
+        /// [`TimelineItem::id`] of the message to reply to.
+        reply_to: Option<String>,
+    },
+    /// Start recording a voice message from the default microphone. Answered
+    /// with [`Event::VoiceRecording`] about every 100 ms until
+    /// [`Command::StopVoiceRecording`].
+    StartVoiceRecording,
+    /// Stop recording. With `send` the recording goes to the open room as a
+    /// voice message (Opus in Ogg, with waveform), otherwise it is discarded.
+    StopVoiceRecording {
+        /// Send (`true`) or discard (`false`) the recording.
+        send: bool,
+        /// The room ID; must be the open room when sending.
+        room_id: String,
+        /// [`TimelineItem::id`] of the message to reply to.
+        reply_to: Option<String>,
+    },
+    /// Make a media message available as a local file. Answered with
+    /// [`Event::MediaFetched`].
+    FetchMedia {
+        /// The room ID; must be the open room.
+        room_id: String,
+        /// [`TimelineItem::id`] of the message.
+        item_id: String,
+        /// What the file is needed for.
+        purpose: MediaPurpose,
+    },
+    /// Play a voice message (replaces any current playback). Answered with
+    /// [`Event::VoicePlayback`].
+    PlayVoice {
+        /// The room ID; must be the open room.
+        room_id: String,
+        /// [`TimelineItem::id`] of the voice message.
+        item_id: String,
+        /// Playback speed.
+        speed: VoiceSpeed,
+    },
+    /// Pause the current voice playback.
+    PauseVoice,
+    /// Change the speed of the current voice playback.
+    SetVoiceSpeed {
+        /// Playback speed.
+        speed: VoiceSpeed,
+    },
+    /// Add the user's reaction `key` (an emoji) to a message, or remove it if
+    /// the user already reacted with it.
+    ToggleReaction {
+        /// The room ID; must be the open room.
+        room_id: String,
+        /// [`TimelineItem::id`] of the message.
+        item_id: String,
+        /// The emoji.
+        key: String,
+    },
+    /// Send a text message (Markdown) as a reply to another message.
+    SendReply {
+        /// The room ID; must be the open room.
+        room_id: String,
+        /// [`TimelineItem::id`] of the message to reply to.
+        item_id: String,
+        /// The reply text.
+        body: Text,
+    },
+    /// Replace the text (or caption) of one of the user's own messages.
+    EditMessage {
+        /// The room ID; must be the open room.
+        room_id: String,
+        /// [`TimelineItem::id`] of the message.
+        item_id: String,
+        /// The new text, Markdown formatted.
+        body: Text,
+    },
+    /// Delete a message (redaction). Local echoes are cancelled instead.
+    Redact {
+        /// The room ID; must be the open room.
+        room_id: String,
+        /// [`TimelineItem::id`] of the message.
+        item_id: String,
+    },
+    /// Send a copy of a message to another room.
+    Forward {
+        /// The room ID; must be the open room.
+        room_id: String,
+        /// [`TimelineItem::id`] of the message.
+        item_id: String,
+        /// The room that receives the copy.
+        target_room_id: String,
+    },
+}
+
+/// What a fetched media file is needed for ([`Command::FetchMedia`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum MediaPurpose {
+    /// Show an image in the viewer: the result is downscaled to at most
+    /// 2560 px so large photos stay cheap in memory.
+    View,
+    /// Open with the system's default program (videos, files).
+    Open,
+    /// Copy to the given path (a file dialog result).
+    SaveTo(PathBuf),
+    /// Download (if needed) and show in the file manager.
+    ShowInFolder,
 }
 
 /// A notification from the backend to the UI.
@@ -177,6 +292,78 @@ pub enum Event {
     },
     /// Something failed; show a message for the given error.
     Error(UserError),
+
+    // ---- Media (Prompt 5) ----
+    /// A thumbnail of an image or video was written to the disk cache. Applies
+    /// to every message whose [`MediaInfo::source`] equals `source`.
+    MediaThumbnail {
+        /// [`MediaInfo::source`].
+        source: String,
+        /// Small image file (at most 360 px) in the cache directory.
+        path: PathBuf,
+    },
+    /// Answer to [`Command::FetchMedia`]. `path` is `None` if it failed (an
+    /// [`Event::Error`] follows).
+    MediaFetched {
+        /// [`TimelineItem::id`] of the message.
+        item_id: String,
+        /// What was asked for.
+        purpose: MediaPurpose,
+        /// The local file; for [`MediaPurpose::View`] the downscaled copy.
+        path: Option<PathBuf>,
+    },
+    /// Progress of the voice recording.
+    VoiceRecording {
+        /// Time recorded so far.
+        elapsed_ms: u64,
+        /// Current input level, 0 to 100.
+        level: u8,
+    },
+    /// State of the voice playback.
+    VoicePlayback {
+        /// [`TimelineItem::id`] of the playing message.
+        item_id: String,
+        /// New state.
+        state: VoiceState,
+        /// Position in the message.
+        position_ms: u64,
+    },
+}
+
+/// Playback speed of voice messages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum VoiceSpeed {
+    /// 1×.
+    #[default]
+    Normal,
+    /// 1.5×.
+    Fast,
+    /// 2×.
+    Faster,
+}
+
+impl VoiceSpeed {
+    /// The speed factor.
+    #[must_use]
+    pub fn factor(self) -> f32 {
+        match self {
+            Self::Normal => 1.0,
+            Self::Fast => 1.5,
+            Self::Faster => 2.0,
+        }
+    }
+}
+
+/// State of the voice message player.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum VoiceState {
+    /// Playing.
+    Playing,
+    /// Paused (by [`Command::PauseVoice`]).
+    Paused,
+    /// Reached the end, or could not be played.
+    Finished,
 }
 
 /// Login state of the backend.
@@ -452,6 +639,7 @@ pub struct TimelineItem {
 /// The kinds of timeline items.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
+#[allow(clippy::large_enum_variant)]
 pub enum TimelineItemKind {
     /// A message (or message-like event).
     Message(MessageItem),
@@ -492,6 +680,37 @@ pub struct MessageItem {
     /// Users (other than the sender and the user) whose read receipt points
     /// at this message.
     pub read_by: Vec<String>,
+    /// Reactions, one entry per emoji, in the order they first appeared.
+    pub reactions: Vec<Reaction>,
+    /// The message this one replies to.
+    pub reply_to: Option<ReplyPreview>,
+    /// The user may edit this message (own text messages and captions).
+    pub editable: bool,
+}
+
+/// All reactions with the same emoji on a message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reaction {
+    /// The emoji.
+    pub key: String,
+    /// How many people reacted with it.
+    pub count: u32,
+    /// The user is one of them.
+    pub own: bool,
+}
+
+/// The quoted original of a reply.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReplyPreview {
+    /// Event ID of the original; matches [`MessageItem::event_id`] of the
+    /// message to jump to.
+    pub event_id: String,
+    /// Who wrote the original; `None` while it has not been loaded.
+    pub sender: Option<UserRef>,
+    /// Start of the original text (or file name); empty if not loaded.
+    pub body: Text,
+    /// The original is a media message of this kind.
+    pub media: Option<MediaKind>,
 }
 
 /// Content of a message.
@@ -515,11 +734,12 @@ pub enum MessageContent {
         /// Plain text body.
         body: Text,
     },
-    /// Image, video, audio or file; shown as a placeholder until media
-    /// support (Prompt 5).
+    /// Image, video, audio, voice message, file or sticker.
     Media {
-        /// Fallback body, usually the file name.
+        /// Fallback body: the caption, or else the file name.
         body: Text,
+        /// Details for showing and fetching it.
+        info: MediaInfo,
     },
     /// The message was deleted.
     Redacted,
@@ -543,7 +763,11 @@ impl fmt::Debug for MessageContent {
                 .finish(),
             Self::Emote { body } => f.debug_struct("Emote").field("body", body).finish(),
             Self::Notice { body } => f.debug_struct("Notice").field("body", body).finish(),
-            Self::Media { body } => f.debug_struct("Media").field("body", body).finish(),
+            Self::Media { body, info } => f
+                .debug_struct("Media")
+                .field("body", body)
+                .field("kind", &info.kind)
+                .finish(),
             Self::Redacted => f.write_str("Redacted"),
             Self::UnableToDecrypt => f.write_str("UnableToDecrypt"),
             Self::Unsupported { event_type } => f
@@ -552,6 +776,51 @@ impl fmt::Debug for MessageContent {
                 .finish(),
         }
     }
+}
+
+/// What kind of file a media message carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum MediaKind {
+    /// A picture.
+    Image,
+    /// A video; shown as thumbnail, played by the system player.
+    Video,
+    /// An audio file (not a voice message).
+    Audio,
+    /// A voice message (MSC3245).
+    Voice,
+    /// Any other file.
+    File,
+    /// A sticker.
+    Sticker,
+}
+
+/// Details of a media message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MediaInfo {
+    /// What it is.
+    pub kind: MediaKind,
+    /// File name.
+    pub file_name: String,
+    /// Caption, if the sender wrote one.
+    pub caption: Option<Text>,
+    /// MIME type, if known.
+    pub mime: Option<String>,
+    /// Size in bytes, if known.
+    pub size: Option<u64>,
+    /// Pixel width of images and videos.
+    pub width: Option<u32>,
+    /// Pixel height of images and videos.
+    pub height: Option<u32>,
+    /// Length of videos, audio and voice messages.
+    pub duration_ms: Option<u64>,
+    /// Voice messages: loudness over time, 0 to 255 per bar.
+    pub waveform: Vec<u8>,
+    /// `mxc://` URI of the file; key of [`Event::MediaThumbnail`].
+    pub source: String,
+    /// Upload progress in percent of a message that is being sent.
+    pub upload_progress: Option<u8>,
 }
 
 /// Sending state of the user's own message.

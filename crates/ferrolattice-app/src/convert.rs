@@ -1,22 +1,34 @@
 //! Core structs -> Slint rows. Only plain data conversion, no UI logic.
 
-use std::{collections::HashMap, path::Path};
+use std::{
+    collections::{HashMap, HashSet, VecDeque},
+    path::Path,
+};
 
 use ferrolattice_core::{
-    MembershipChange, MessageContent, MessageItem, RoomSummary, SendState, StateChange,
-    TimelineItem, TimelineItemKind, UserRef,
+    MediaInfo, MediaKind, MembershipChange, MessageContent, MessageItem, ReplyPreview, RoomSummary,
+    SendState, StateChange, TimelineItem, TimelineItemKind, UserRef,
 };
-use slint::{Image, SharedString};
+use slint::{Image, ModelRc, SharedString, VecModel};
 
 use crate::{
-    RoomRow, TimelineRow,
+    ReactionChip, RoomRow, TimelineRow,
     format::{self, Day},
+    media,
 };
 
-/// Decoded avatar images by `mxc://` URI.
+/// Most message thumbnails kept in the lookup table (rows keep their own).
+const MAX_THUMBS: usize = 256;
+
+/// Decoded avatar images by `mxc://` URI, and the thumbnails of media
+/// messages by their file's `mxc://` URI.
 #[derive(Default)]
 pub struct Avatars {
     images: HashMap<String, Image>,
+    thumbs: HashMap<String, Image>,
+    thumb_order: VecDeque<String>,
+    /// Files that were downloaded (their cards show "show in folder").
+    pub downloaded: HashSet<String>,
 }
 
 impl Avatars {
@@ -32,6 +44,31 @@ impl Avatars {
 
     pub fn clear(&mut self) {
         self.images.clear();
+        self.thumbs.clear();
+        self.thumb_order.clear();
+        self.downloaded.clear();
+    }
+
+    /// Loads a message thumbnail (at most 360 px, so decoding is cheap).
+    pub fn insert_thumb(&mut self, source: &str, path: &Path) -> Option<Image> {
+        let image = Image::load_from_path(path).ok()?;
+        if self
+            .thumbs
+            .insert(source.to_owned(), image.clone())
+            .is_none()
+        {
+            self.thumb_order.push_back(source.to_owned());
+            if self.thumb_order.len() > MAX_THUMBS
+                && let Some(oldest) = self.thumb_order.pop_front()
+            {
+                self.thumbs.remove(&oldest);
+            }
+        }
+        Some(image)
+    }
+
+    pub fn thumb(&self, source: &str) -> Option<Image> {
+        self.thumbs.get(source).cloned()
     }
 
     fn resolve(&mut self, mxc: Option<&str>, path: Option<&Path>) -> Option<Image> {
@@ -56,6 +93,8 @@ pub struct TimelineMeta {
     /// `Some(sender, outgoing)` for messages; they group with equal neighbors.
     pub message: Option<(String, bool)>,
     pub avatar_url: Option<String>,
+    /// `mxc://` URI of the file of a media message (thumbnail key).
+    pub media_source: Option<String>,
 }
 
 /// One or two capital letters from a name.
@@ -119,7 +158,15 @@ fn preview(content: &MessageContent) -> (String, i32) {
         MessageContent::Text { body, .. }
         | MessageContent::Emote { body }
         | MessageContent::Notice { body } => (clamp_chars(&body.replace('\n', " "), 120), 0),
-        MessageContent::Media { .. } => (String::new(), 1),
+        MessageContent::Media { info, .. } => (
+            String::new(),
+            match info.kind {
+                MediaKind::Image | MediaKind::Sticker => 1,
+                MediaKind::Video => 6,
+                MediaKind::Audio | MediaKind::Voice => 7,
+                _ => 8,
+            },
+        ),
         MessageContent::Redacted => (String::new(), 2),
         MessageContent::UnableToDecrypt => (String::new(), 3),
         _ => (String::new(), 4),
@@ -203,6 +250,78 @@ fn blank_row(item: &TimelineItem) -> TimelineRow {
         transaction_id: SharedString::new(),
         date_kind: 0,
         system_kind: 0,
+        event_id: SharedString::new(),
+        media_kind: 0,
+        thumb: Image::default(),
+        has_thumb: false,
+        media_width: 0,
+        media_height: 0,
+        file_name: SharedString::new(),
+        file_size: SharedString::new(),
+        duration: SharedString::new(),
+        duration_ms: 0,
+        wave_path: SharedString::new(),
+        upload_progress: -1,
+        file_state: 0,
+        edited: false,
+        can_edit: false,
+        can_delete: false,
+        can_reply: false,
+        can_copy: false,
+        reply_kind: 0,
+        reply_sender: SharedString::new(),
+        reply_text: SharedString::new(),
+        reply_media: 0,
+        reply_event_id: SharedString::new(),
+        reactions: ModelRc::default(),
+    }
+}
+
+/// The code the UI uses for a kind of media (`TimelineRow.media-kind`).
+pub fn media_code(kind: MediaKind) -> i32 {
+    match kind {
+        MediaKind::Image => 1,
+        MediaKind::Video => 2,
+        MediaKind::Audio => 3,
+        MediaKind::Voice => 4,
+        MediaKind::Sticker => 6,
+        _ => 5,
+    }
+}
+
+/// Fills the media fields of a row from the message's details.
+fn media_fields(row: &mut TimelineRow, info: &MediaInfo, avatars: &Avatars) {
+    row.media_kind = media_code(info.kind);
+    let thumb = avatars.thumb(&info.source);
+    row.has_thumb = thumb.is_some();
+    row.thumb = thumb.unwrap_or_default();
+    row.media_width = i32::try_from(info.width.unwrap_or(0)).unwrap_or(0);
+    row.media_height = i32::try_from(info.height.unwrap_or(0)).unwrap_or(0);
+    row.file_name = info.file_name.as_str().into();
+    row.file_size = info.size.map(format::size).unwrap_or_default().into();
+    row.duration_ms = i32::try_from(info.duration_ms.unwrap_or(0)).unwrap_or(0);
+    row.duration = info
+        .duration_ms
+        .map(format::duration)
+        .unwrap_or_default()
+        .into();
+    if info.kind == MediaKind::Voice {
+        row.wave_path = media::wave_path(&info.waveform).into();
+    }
+    row.upload_progress = info.upload_progress.map_or(-1, i32::from);
+    row.file_state = i32::from(avatars.downloaded.contains(&info.source)) * 2;
+}
+
+fn reply_fields(row: &mut TimelineRow, reply: &ReplyPreview) {
+    row.reply_event_id = reply.event_id.as_str().into();
+    match &reply.sender {
+        Some(sender) => {
+            row.reply_kind = 1;
+            row.reply_sender = user_name(sender).into();
+            row.reply_text = clamp_chars(&reply.body.replace('\n', " "), 140).into();
+            row.reply_media = reply.media.map_or(0, media_code);
+        }
+        None => row.reply_kind = 2,
     }
 }
 
@@ -212,13 +331,37 @@ fn message_row(base: TimelineRow, m: &MessageItem, group: bool, avatars: &Avatar
         MessageContent::Text { body, .. } => (body.as_str().to_owned(), 0),
         MessageContent::Emote { body } => (body.as_str().to_owned(), 1),
         MessageContent::Notice { body } => (body.as_str().to_owned(), 2),
-        MessageContent::Media { body } => (body.as_str().to_owned(), 3),
+        // Media shows only its caption as text.
+        MessageContent::Media { info, .. } => (
+            info.caption
+                .as_ref()
+                .map(|c| c.as_str().to_owned())
+                .unwrap_or_default(),
+            0,
+        ),
         MessageContent::Redacted => (String::new(), 4),
         MessageContent::UnableToDecrypt => (String::new(), 5),
         _ => (String::new(), 6),
     };
     let image = avatars.get(m.sender.avatar_url.as_deref());
-    TimelineRow {
+    let live = !matches!(m.content, MessageContent::Redacted);
+    let mut row = TimelineRow {
+        can_edit: m.editable,
+        can_delete: m.is_own && live,
+        can_reply: m.event_id.is_some() && live,
+        can_copy: !text.is_empty(),
+        event_id: m.event_id.clone().unwrap_or_default().into(),
+        edited: m.edited,
+        reactions: ModelRc::new(VecModel::from(
+            m.reactions
+                .iter()
+                .map(|r| ReactionChip {
+                    key: r.key.as_str().into(),
+                    count: i32::try_from(r.count).unwrap_or(i32::MAX),
+                    own: r.own,
+                })
+                .collect::<Vec<_>>(),
+        )),
         kind: 0,
         initials: initials(&name).into(),
         color_index: color_index(&m.sender.user_id),
@@ -233,7 +376,14 @@ fn message_row(base: TimelineRow, m: &MessageItem, group: bool, avatars: &Avatar
         show_sender: group && !m.is_own,
         transaction_id: m.transaction_id.clone().unwrap_or_default().into(),
         ..base
+    };
+    if let MessageContent::Media { info, .. } = &m.content {
+        media_fields(&mut row, info, avatars);
     }
+    if let Some(reply) = &m.reply_to {
+        reply_fields(&mut row, reply);
+    }
+    row
 }
 
 fn system_kind(change: &StateChange) -> (i32, Option<&UserRef>) {
@@ -273,6 +423,10 @@ pub fn timeline_row(
             TimelineMeta {
                 message: Some((m.sender.user_id.clone(), m.is_own)),
                 avatar_url: m.sender.avatar_url.clone(),
+                media_source: match &m.content {
+                    MessageContent::Media { info, .. } => Some(info.source.clone()),
+                    _ => None,
+                },
             },
         ),
         TimelineItemKind::DateDivider { timestamp_ms } => {
@@ -291,6 +445,7 @@ pub fn timeline_row(
                 TimelineMeta {
                     message: None,
                     avatar_url: None,
+                    media_source: None,
                 },
             )
         }
@@ -307,6 +462,7 @@ pub fn timeline_row(
                 TimelineMeta {
                     message: None,
                     avatar_url: None,
+                    media_source: None,
                 },
             )
         }
@@ -315,6 +471,7 @@ pub fn timeline_row(
             TimelineMeta {
                 message: None,
                 avatar_url: None,
+                media_source: None,
             },
         ),
         // The read marker and future kinds show as a small line.
@@ -327,6 +484,7 @@ pub fn timeline_row(
             TimelineMeta {
                 message: None,
                 avatar_url: None,
+                media_source: None,
             },
         ),
     }

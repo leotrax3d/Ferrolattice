@@ -11,10 +11,11 @@ import { ChatList } from "chat_list.slint";
 import { ChatView } from "chat_view.slint";
 import { LoginPage } from "login.slint";
 import { Errors } from "errors.slint";
+import { Overlays } from "overlays.slint";
 
 export { Theme, Swatch } from "globals.slint";
 export { AppState } from "state.slint";
-export { RoomRow, TimelineRow } from "models.slint";
+export { RoomRow, TimelineRow, ReactionChip, EmojiRow } from "models.slint";
 
 component Banner inherits Rectangle {
     in property <string> text;
@@ -147,4 +148,8 @@ export component MainWindow inherits Window {
         }
     }
     if !root.show-theme-demo && AppState.screen == 2: Chats { }
+    if !root.show-theme-demo && AppState.screen == 2: Overlays {
+        width: parent.width;
+        height: parent.height;
+    }
 }

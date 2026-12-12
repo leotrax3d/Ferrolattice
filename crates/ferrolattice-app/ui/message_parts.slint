@@ -1,0 +1,416 @@
+// Parts of a message bubble: pictures and videos, voice messages, file cards,
+// the quote of a reply and the reaction chips.
+
+import { Theme } from "globals.slint";
+import { Icon, Icons } from "controls.slint";
+import { AppState } from "state.slint";
+import { TimelineRow } from "models.slint";
+
+export global MediaText {
+    // 62500 ms -> "1:02"
+    public pure function clock(ms: int) -> string {
+        return "\{Math.floor(ms / 60000)}:\{Math.mod(Math.floor(ms / 1000), 60) < 10 ? "0" : ""}\{Math.mod(Math.floor(ms / 1000), 60)}";
+    }
+
+    // The kinds of media a reply can quote.
+    public pure function media-label(kind: int, name: string) -> string {
+        if kind == 1 {
+            return @tr("Photo");
+        }
+        if kind == 2 {
+            return @tr("Video");
+        }
+        if kind == 3 || kind == 4 {
+            return @tr("Voice message");
+        }
+        if kind == 5 {
+            return name;
+        }
+        return name;
+    }
+
+    public pure function reply-label(row: TimelineRow) -> string {
+        if row.reply-kind == 2 {
+            return @tr("Original message");
+        }
+        if row.reply-media > 0 {
+            return MediaText.media-label(row.reply-media, row.reply-text);
+        }
+        return row.reply-text;
+    }
+}
+
+// Thin bar that sweeps back and forth while something is loading.
+component BusyBar inherits Rectangle {
+    height: 3px;
+    clip: true;
+    background: Theme.divider;
+    Rectangle {
+        width: parent.width * 0.35;
+        height: parent.height;
+        x: (parent.width - self.width) * (0.5 - 0.5 * Math.cos(animation-tick() / 450ms * 1rad));
+        background: Theme.accent;
+    }
+}
+
+// Picture, sticker or video thumbnail. Click: viewer (pictures) or system player.
+export component PictureBlock inherits Rectangle {
+    in property <TimelineRow> item;
+    in property <int> index;
+    callback context-menu(length, length);
+    property <length> edge: root.item.media-kind == 6 ? 160px : 300px;
+    property <float> scale: min(1.0, root.edge / max(1px * max(root.item.media-width, root.item.media-height), 1px));
+    width: root.item.media-width > 0 ? max(root.item.media-width * 1px * root.scale, 120px) : 240px;
+    height: root.item.media-height > 0 ? max(root.item.media-height * 1px * root.scale, 80px) : 160px;
+    border-radius: 6px;
+    clip: true;
+    background: Theme.divider;
+    accessible-role: button;
+    accessible-label: root.item.file-name;
+
+    if root.item.has-thumb: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.item.thumb;
+        image-fit: cover;
+    }
+    if !root.item.has-thumb: Icon {
+        commands: Icons.photo;
+        size: 32px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+    if root.item.media-kind == 2: Rectangle {
+        width: 48px;
+        height: 48px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 24px;
+        background: #000000a0;
+        Icon {
+            commands: Icons.play;
+            filled: true;
+            tint: #ffffff;
+            size: 26px;
+            x: (parent.width - self.width) / 2 + 2px;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+    if root.item.media-kind == 2 && root.item.duration != "": Rectangle {
+        x: Theme.space-2;
+        y: parent.height - self.height - Theme.space-2;
+        width: dur.preferred-width + 12px;
+        height: 20px;
+        border-radius: 10px;
+        background: #000000a0;
+        dur := Text {
+            text: root.item.duration;
+            color: #ffffff;
+            font-size: 11px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    if root.item.upload-progress >= 0: Rectangle {
+        background: #00000070;
+        Text {
+            text: "\{root.item.upload-progress} %";
+            color: #ffffff;
+            font-size: Theme.font-size-title;
+            font-weight: Theme.font-weight-strong;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.up {
+                root.context-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+        clicked => {
+            AppState.media-clicked(root.index);
+        }
+    }
+}
+
+// Voice message: play button, waveform with progress, time, speed.
+export component VoiceBlock inherits Rectangle {
+    in property <TimelineRow> item;
+    in property <int> index;
+    property <bool> active: AppState.voice-item-id == root.item.id && AppState.voice-state != 0;
+    property <bool> playing: root.active && AppState.voice-state == 1;
+    property <float> progress: root.active && root.item.duration-ms > 0 ? min(1.0, AppState.voice-position-ms / root.item.duration-ms) : 0.0;
+    width: 270px;
+    height: 44px;
+    HorizontalLayout {
+        spacing: Theme.space-2;
+        Rectangle {
+            width: 38px;
+            height: 38px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 19px;
+            background: Theme.accent;
+            accessible-role: button;
+            accessible-label: root.playing ? @tr("Pause") : @tr("Play");
+            Icon {
+                commands: root.playing ? Icons.pause : Icons.play;
+                filled: !root.playing;
+                tint: Theme.accent-text;
+                size: 22px;
+                x: (parent.width - self.width) / 2 + (root.playing ? 0px : 1px);
+                y: (parent.height - self.height) / 2;
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    AppState.voice-toggle(root.index);
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            wave-box := Rectangle {
+                height: 24px;
+                Path {
+                    width: parent.width;
+                    height: parent.height;
+                    viewbox-width: 64;
+                    viewbox-height: 24;
+                    commands: root.item.wave-path;
+                    stroke: Theme.text-secondary.with-alpha(0.55);
+                    stroke-width: 1.8px;
+                    stroke-line-cap: round;
+                }
+
+                Rectangle {
+                    width: parent.width * root.progress;
+                    height: parent.height;
+                    clip: true;
+                    Path {
+                        width: wave-box.width;
+                        height: parent.height;
+                        viewbox-width: 64;
+                        viewbox-height: 24;
+                        commands: root.item.wave-path;
+                        stroke: Theme.accent;
+                        stroke-width: 1.8px;
+                        stroke-line-cap: round;
+                    }
+                }
+            }
+
+            Text {
+                text: root.active ? MediaText.clock(AppState.voice-position-ms) : MediaText.clock(root.item.duration-ms);
+                color: Theme.text-secondary;
+                font-size: 11px;
+            }
+        }
+
+        if root.active: Rectangle {
+            width: 36px;
+            height: 24px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 12px;
+            background: Theme.divider;
+            accessible-role: button;
+            accessible-label: @tr("Playback speed");
+            Text {
+                text: AppState.voice-speed-index == 0 ? "1×" : AppState.voice-speed-index == 1 ? "1.5×" : "2×";
+                color: Theme.text-primary;
+                font-size: 11px;
+                font-weight: Theme.font-weight-strong;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    AppState.voice-speed-clicked();
+                }
+            }
+        }
+    }
+
+    if root.item.upload-progress >= 0: BusyBar {
+        y: parent.height - self.height;
+    }
+}
+
+// File card: icon, name, size; click downloads and opens it.
+export component FileBlock inherits Rectangle {
+    in property <TimelineRow> item;
+    in property <int> index;
+    callback context-menu(length, length);
+    width: 270px;
+    height: 56px;
+    border-radius: 8px;
+    background: Theme.divider.with-alpha(0.55);
+    clip: true;
+    accessible-role: button;
+    accessible-label: root.item.file-name;
+
+    TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.up {
+                root.context-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+        clicked => {
+            AppState.media-clicked(root.index);
+        }
+    }
+
+    HorizontalLayout {
+        padding: Theme.space-2;
+        spacing: Theme.space-3;
+        Rectangle {
+            width: 40px;
+            height: 40px;
+            border-radius: 20px;
+            background: Theme.accent;
+            Icon {
+                commands: root.item.media-kind == 3 ? Icons.play : Icons.file;
+                filled: root.item.media-kind == 3;
+                tint: Theme.accent-text;
+                size: 22px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: root.item.file-name;
+                color: Theme.text-primary;
+                font-size: Theme.font-size-body;
+                font-weight: Theme.font-weight-strong;
+                overflow: elide;
+            }
+
+            Text {
+                text: root.item.upload-progress >= 0 ? "\{root.item.upload-progress} %" : root.item.file-state == 1 ? @tr("Downloading…") : root.item.file-size;
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+                overflow: elide;
+            }
+        }
+
+        if root.item.file-state != 1 && root.item.upload-progress < 0: Rectangle {
+            width: 32px;
+            height: 32px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 16px;
+            background: folder-touch.has-hover && root.item.file-state == 2 ? Theme.divider : transparent;
+            accessible-role: button;
+            accessible-label: root.item.file-state == 2 ? @tr("Show in folder") : @tr("Download");
+            Icon {
+                commands: root.item.file-state == 2 ? Icons.folder : Icons.download;
+                size: 20px;
+                tint: Theme.text-secondary;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+            }
+
+            folder-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    if root.item.file-state == 2 {
+                        AppState.show-in-folder(root.index);
+                    } else {
+                        AppState.save-media(root.index);
+                    }
+                }
+            }
+        }
+    }
+
+    if root.item.file-state == 1 || root.item.upload-progress >= 0: BusyBar {
+        y: parent.height - self.height;
+    }
+}
+
+// The quoted original above a reply. Click jumps to it.
+export component ReplyQuote inherits Rectangle {
+    in property <TimelineRow> item;
+    in property <length> limit: 300px;
+    height: 44px;
+    preferred-width: min(root.limit, max(who.preferred-width, what.preferred-width) + 20px);
+    border-radius: 6px;
+    background: Theme.text-primary.with-alpha(0.07);
+    clip: true;
+    Rectangle {
+        x: 0;
+        width: 4px;
+        background: Theme.accent;
+    }
+
+    VerticalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        alignment: center;
+        who := Text {
+            text: root.item.reply-sender;
+            color: Theme.accent;
+            font-size: Theme.font-size-caption;
+            font-weight: Theme.font-weight-strong;
+            overflow: elide;
+        }
+
+        what := Text {
+            text: MediaText.reply-label(root.item);
+            color: Theme.text-secondary;
+            font-size: Theme.font-size-caption;
+            overflow: elide;
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: root.item.reply-event-id != "" ? pointer : default;
+        clicked => {
+            AppState.jump-to(root.item.reply-event-id);
+        }
+    }
+}
+
+// Reaction chips under a bubble.
+export component ReactionRow inherits HorizontalLayout {
+    in property <TimelineRow> item;
+    in property <int> index;
+    in property <bool> outgoing;
+    alignment: root.outgoing ? end : start;
+    spacing: 4px;
+    for reaction in root.item.reactions: Rectangle {
+        height: 24px;
+        preferred-width: chip-text.preferred-width + 14px;
+        border-radius: 12px;
+        background: reaction.own ? Theme.accent.with-alpha(0.25) : Theme.surface;
+        border-width: 1px;
+        border-color: reaction.own ? Theme.accent : Theme.divider;
+        accessible-role: button;
+        accessible-label: "\{reaction.key} \{reaction.count}";
+        chip-text := Text {
+            text: reaction.count > 1 ? "\{reaction.key} \{reaction.count}" : reaction.key;
+            color: Theme.text-primary;
+            font-size: Theme.font-size-caption;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                AppState.react(root.index, reaction.key);
+            }
+        }
+    }
+}

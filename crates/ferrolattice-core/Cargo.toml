@@ -16,14 +16,19 @@ default = []
 mock = []
 
 [dependencies]
+cpal.workspace = true
 directories.workspace = true
 futures-util.workspace = true
 getrandom.workspace = true
+image.workspace = true
 keyring.workspace = true
 matrix-sdk.workspace = true
 matrix-sdk-ui.workspace = true
+mime.workspace = true
+opus-pure.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "macros", "time", "fs"] }
 tracing.workspace = true
@@ -31,7 +36,6 @@ url.workspace = true
 webbrowser.workspace = true
 
 [dev-dependencies]
-tempfile.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "macros", "time", "fs"] }
 
 [lints]

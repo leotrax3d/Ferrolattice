@@ -3,6 +3,8 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
 import { Bubble, ChatWallpaper } from "components.slint";
+import { PictureBlock, VoiceBlock, FileBlock, ReplyQuote, ReactionRow } from "message_parts.slint";
+import { QuickReactions } from "overlays.slint";
 import { Avatar, Icon, Icons } from "controls.slint";
 import { Ticks } from "chat_list.slint";
 import { AppState } from "state.slint";
@@ -11,8 +13,8 @@ import { TimelineRow } from "models.slint";
 global Texts {
     // Trailing non-breaking spaces reserve room for the time and ticks that are
     // drawn over the end of the last line of a bubble.
-    public pure function with-room(text: string, outgoing: bool) -> string {
-        return text + (outgoing ? "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}" : "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}");
+    public pure function with-room(text: string, outgoing: bool, edited: bool) -> string {
+        return text + (edited ? "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}" : "") + (outgoing ? "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}" : "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}");
     }
 
     public pure function system-text(kind: int, who: string) -> string {
@@ -59,9 +61,6 @@ global Texts {
         if row.text-kind == 1 {
             return "* " + row.sender + " " + row.text;
         }
-        if row.text-kind == 3 {
-            return @tr("Photo, video or file: {}", row.text);
-        }
         if row.text-kind == 4 {
             return @tr("This message was deleted");
         }
@@ -75,134 +74,269 @@ global Texts {
     }
 }
 
+// Edited marker, time and delivery ticks at the end of a bubble.
+component MetaRow inherits HorizontalLayout {
+    in property <TimelineRow> item;
+    spacing: 3px;
+    if root.item.edited: Text {
+        text: @tr("edited");
+        color: Theme.text-secondary;
+        font-size: 11px;
+        vertical-alignment: bottom;
+    }
+    Text {
+        text: root.item.time;
+        color: Theme.text-secondary;
+        font-size: 11px;
+        vertical-alignment: bottom;
+    }
+
+    if root.item.outgoing: Ticks {
+        state: root.item.send-state;
+    }
+}
+
 component TimelineRowView inherits Rectangle {
     in property <TimelineRow> item;
+    in property <int> index;
     in property <bool> group;
     callback retry(string);
     property <length> max-text-width: min(520px, root.width * 0.7 - 2 * Theme.space-3);
+    property <bool> has-event: root.item.event-id != "";
+    property <length> bubble-width: 0px;
+    // Room beside the bubble for the quick reaction bar.
+    property <length> free-side: root.width - root.bubble-width - 2 * (Theme.space-4 + Theme.bubble-tail-width) - (root.group && !root.item.outgoing ? 40px : 0px);
     height: col.preferred-height;
 
-    col := VerticalLayout {
-        padding-left: Theme.space-4 + Theme.bubble-tail-width;
-        padding-right: Theme.space-4 + Theme.bubble-tail-width;
-        padding-top: root.item.kind == 0 ? (root.item.first-in-group ? 8px : 2px) : 10px;
-        padding-bottom: root.item.kind == 0 ? 0px : 6px;
+    function open-menu(x: length, y: length) {
+        AppState.menu-index = root.index;
+        AppState.menu-x = x;
+        AppState.menu-y = y;
+        AppState.menu-open = true;
+    }
 
-        if root.item.kind == 1: HorizontalLayout {
-            alignment: center;
-            Rectangle {
-                background: Theme.surface;
-                border-radius: Theme.radius-control;
-                preferred-width: day.preferred-width + 2 * Theme.space-3;
-                height: 26px;
-                day := Text {
-                    text: root.item.date-kind == 1 ? @tr("Today") : root.item.date-kind == 2 ? @tr("Yesterday") : root.item.text;
-                    color: Theme.text-secondary;
-                    font-size: Theme.font-size-caption;
+    // Tint of a message that was jumped to.
+    if AppState.highlight-id == root.item.id && root.item.kind == 0: Rectangle {
+        background: Theme.accent.with-alpha(0.18);
+    }
+    hover := TouchArea {
+        pointer-event(e) => {
+            if root.item.kind == 0 && e.kind == PointerEventKind.up {
+                if e.button == PointerEventButton.right ||
+                    (e.button == PointerEventButton.left &&
+                     abs(self.mouse-x - self.pressed-x) >= 64px &&
+                     abs(self.mouse-y - self.pressed-y) < 24px) {
+                    root.open-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
                 }
             }
         }
-        if root.item.kind == 2 || root.item.kind == 3: HorizontalLayout {
-            alignment: center;
-            Rectangle {
-                background: Theme.surface;
-                border-radius: Theme.radius-control;
-                preferred-width: sys.preferred-width + 2 * Theme.space-3;
-                height: 26px;
-                sys := Text {
-                    text: root.item.kind == 3 ? @tr("This is the beginning of the chat") : Texts.system-text(root.item.system-kind, root.item.sender);
-                    color: Theme.text-secondary;
-                    font-size: Theme.font-size-caption;
+        col := VerticalLayout {
+            padding-left: Theme.space-4 + Theme.bubble-tail-width;
+            padding-right: Theme.space-4 + Theme.bubble-tail-width;
+            padding-top: root.item.kind == 0 ? (root.item.first-in-group ? 8px : 2px) : 10px;
+            padding-bottom: root.item.kind == 0 ? 0px : 6px;
+
+            if root.item.kind == 1: HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    background: Theme.surface;
+                    border-radius: Theme.radius-control;
+                    preferred-width: day.preferred-width + 2 * Theme.space-3;
+                    height: 26px;
+                    day := Text {
+                        text: root.item.date-kind == 1 ? @tr("Today") : root.item.date-kind == 2 ? @tr("Yesterday") : root.item.text;
+                        color: Theme.text-secondary;
+                        font-size: Theme.font-size-caption;
+                    }
                 }
             }
-        }
-        if root.item.kind == 0: HorizontalLayout {
-            spacing: Theme.space-2;
-            if root.item.outgoing: Rectangle {
-                horizontal-stretch: 1;
-            }
-            if !root.item.outgoing && root.group: Rectangle {
-                width: 32px;
-                horizontal-stretch: 0;
-                if root.item.first-in-group: Avatar {
-                    y: 0;
-                    size: 32px;
-                    source: root.item.avatar;
-                    has-image: root.item.has-avatar;
-                    initials: root.item.initials;
-                    color-index: root.item.color-index;
+            if root.item.kind == 2 || root.item.kind == 3: HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    background: Theme.surface;
+                    border-radius: Theme.radius-control;
+                    preferred-width: sys.preferred-width + 2 * Theme.space-3;
+                    height: 26px;
+                    sys := Text {
+                        text: root.item.kind == 3 ? @tr("This is the beginning of the chat") : Texts.system-text(root.item.system-kind, root.item.sender);
+                        color: Theme.text-secondary;
+                        font-size: Theme.font-size-caption;
+                    }
                 }
             }
-            VerticalLayout {
-                horizontal-stretch: 0;
-                Bubble {
-                    outgoing: root.item.outgoing;
-                    tail: root.item.first-in-group;
-                    VerticalLayout {
-                        spacing: 2px;
-                        if root.item.show-sender && root.item.first-in-group: Text {
-                            text: root.item.sender;
-                            color: Theme.accent.mix(Theme.text-primary, root.item.color-index * 0.06);
-                            font-size: Theme.font-size-caption;
-                            font-weight: Theme.font-weight-strong;
-                            overflow: elide;
-                            max-width: root.max-text-width;
-                        }
-                        Rectangle {
-                            preferred-width: msg.width;
-                            height: msg.height;
-                            msg := Text {
-                                text: Texts.with-room(Texts.body-text(root.item), root.item.outgoing);
-                                wrap: word-wrap;
-                                width: min(self.preferred-width, root.max-text-width);
-                                height: self.preferred-height;
-                                color: root.item.text-kind == 4 || root.item.text-kind == 5 || root.item.text-kind == 6 ? Theme.text-secondary : Theme.text-primary;
-                                font-size: Theme.font-size-body;
-                                font-italic: root.item.text-kind == 1 || root.item.text-kind == 4 || root.item.text-kind == 5 || root.item.text-kind == 6;
+            if root.item.kind == 0: HorizontalLayout {
+                spacing: Theme.space-2;
+                if root.item.outgoing: Rectangle {
+                    horizontal-stretch: 1;
+                    // Hover controls beside the bubble.
+                    if hover.has-hover && root.has-event: HorizontalLayout {
+                        alignment: end;
+                        spacing: Theme.space-1;
+                        if root.free-side > 300px: QuickReactions {
+                            y: (parent.height - self.height) / 2;
+                            picked(e) => {
+                                AppState.react(root.index, e);
                             }
-
-                            HorizontalLayout {
-                                width: self.preferred-width;
-                                height: self.preferred-height;
-                                x: parent.width - self.width;
-                                y: parent.height - self.height;
-                                spacing: 3px;
-                                Text {
-                                    text: root.item.time;
-                                    color: Theme.text-secondary;
-                                    font-size: 11px;
-                                    vertical-alignment: bottom;
-                                }
-
-                                if root.item.outgoing: Ticks {
-                                    state: root.item.send-state;
-                                }
+                            more => {
+                                AppState.open-picker(1, root.index);
                             }
                         }
+                    }
+                }
+                if !root.item.outgoing && root.group: Rectangle {
+                    width: 32px;
+                    horizontal-stretch: 0;
+                    if root.item.first-in-group: Avatar {
+                        y: 0;
+                        size: 32px;
+                        source: root.item.avatar;
+                        has-image: root.item.has-avatar;
+                        initials: root.item.initials;
+                        color-index: root.item.color-index;
+                    }
+                }
+                bubble-col := VerticalLayout {
+                    horizontal-stretch: 0;
+                    spacing: 2px;
+                    changed width => {
+                        root.bubble-width = self.width;
+                    }
+                    Rectangle {
+                        preferred-width: bubble.preferred-width;
+                        preferred-height: bubble.preferred-height;
+                        bubble := Bubble {
+                            width: parent.width;
+                            height: parent.height;
+                            outgoing: root.item.outgoing;
+                            tail: root.item.first-in-group;
+                            VerticalLayout {
+                                spacing: 2px;
+                                if root.item.show-sender && root.item.first-in-group: Text {
+                                    text: root.item.sender;
+                                    color: Theme.accent.mix(Theme.text-primary, root.item.color-index * 0.06);
+                                    font-size: Theme.font-size-caption;
+                                    font-weight: Theme.font-weight-strong;
+                                    overflow: elide;
+                                    max-width: root.max-text-width;
+                                }
+                                if root.item.reply-kind > 0: ReplyQuote {
+                                    item: root.item;
+                                    limit: root.max-text-width;
+                                }
+                                if root.item.media-kind == 1 || root.item.media-kind == 2 || root.item.media-kind == 6: PictureBlock {
+                                    item: root.item;
+                                    index: root.index;
+                                    context-menu(x, y) => {
+                                        root.open-menu(x, y);
+                                    }
+                                }
+                                if root.item.media-kind == 4: VoiceBlock {
+                                    item: root.item;
+                                    index: root.index;
+                                }
+                                if root.item.media-kind == 3 || root.item.media-kind == 5: FileBlock {
+                                    item: root.item;
+                                    index: root.index;
+                                    context-menu(x, y) => {
+                                        root.open-menu(x, y);
+                                    }
+                                }
+                                if root.item.media-kind == 0 || root.item.text != "": Rectangle {
+                                    preferred-width: msg.width;
+                                    height: msg.height;
+                                    msg := Text {
+                                        text: Texts.with-room(Texts.body-text(root.item), root.item.outgoing, root.item.edited);
+                                        wrap: word-wrap;
+                                        width: min(self.preferred-width, root.max-text-width);
+                                        height: self.preferred-height;
+                                        color: root.item.text-kind == 4 || root.item.text-kind == 5 || root.item.text-kind == 6 ? Theme.text-secondary : Theme.text-primary;
+                                        font-size: Theme.font-size-body;
+                                        font-italic: root.item.text-kind == 1 || root.item.text-kind == 4 || root.item.text-kind == 5 || root.item.text-kind == 6;
+                                    }
 
-                        if root.item.send-state == 2: Rectangle {
-                            height: 22px;
-                            Text {
-                                text: @tr("Not sent. Click to try again.");
-                                color: Theme.accent;
-                                font-size: Theme.font-size-caption;
-                                font-weight: Theme.font-weight-strong;
-                                vertical-alignment: center;
+                                    MetaRow {
+                                        item: root.item;
+                                        width: self.preferred-width;
+                                        height: self.preferred-height;
+                                        x: parent.width - self.width;
+                                        y: parent.height - self.height;
+                                    }
+                                }
+                                if root.item.media-kind != 0 && root.item.text == "": HorizontalLayout {
+                                    alignment: end;
+                                    MetaRow {
+                                        item: root.item;
+                                    }
+                                }
+                                if root.item.send-state == 2: Rectangle {
+                                    height: 22px;
+                                    Text {
+                                        text: @tr("Not sent. Click to try again.");
+                                        color: Theme.accent;
+                                        font-size: Theme.font-size-caption;
+                                        font-weight: Theme.font-weight-strong;
+                                        vertical-alignment: center;
+                                    }
+
+                                    TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.retry(root.item.transaction-id);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Arrow in the corner of the bubble: opens the menu.
+                        if hover.has-hover && root.item.text-kind != 4: Rectangle {
+                            x: parent.width - self.width - 4px;
+                            y: 3px;
+                            width: 24px;
+                            height: 24px;
+                            border-radius: 12px;
+                            background: (root.item.outgoing ? Theme.bubble-outgoing : Theme.bubble-incoming).with-alpha(0.92);
+                            accessible-role: button;
+                            accessible-label: @tr("Message menu");
+                            Icon {
+                                commands: Icons.chevron-down;
+                                size: 18px;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
                             }
 
                             TouchArea {
                                 mouse-cursor: pointer;
                                 clicked => {
-                                    root.retry(root.item.transaction-id);
+                                    root.open-menu(parent.absolute-position.x - 190px, parent.absolute-position.y + 26px);
                                 }
                             }
                         }
                     }
-                }
-            }
 
-            if !root.item.outgoing: Rectangle {
-                horizontal-stretch: 1;
+                    if root.item.reactions.length > 0: ReactionRow {
+                        item: root.item;
+                        index: root.index;
+                        outgoing: root.item.outgoing;
+                    }
+                }
+
+                if !root.item.outgoing: Rectangle {
+                    horizontal-stretch: 1;
+                    if hover.has-hover && root.has-event: HorizontalLayout {
+                        alignment: start;
+                        spacing: Theme.space-1;
+                        if root.free-side > 300px: QuickReactions {
+                            y: (parent.height - self.height) / 2;
+                            picked(e) => {
+                                AppState.react(root.index, e);
+                            }
+                            more => {
+                                AppState.open-picker(1, root.index);
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -231,6 +365,7 @@ export component Timeline inherits Rectangle {
     lv := ListView {
         for row[i] in AppState.timeline: TimelineRowView {
             item: row;
+            index: i;
             group: !AppState.room-direct;
             retry(txn) => {
                 AppState.retry(txn);
@@ -242,6 +377,13 @@ export component Timeline inherits Rectangle {
         changed content-height => {
             root.check-position();
         }
+    }
+
+    // Reaction to `jump-token`: scroll to the quoted message.
+    property <int> jump: AppState.jump-token;
+    changed jump => {
+        root.settle = 0;
+        lv.ensure-row-visible(AppState.jump-row, ScrollBehavior.instant);
     }
 
     // Reaction to `scroll-token`.

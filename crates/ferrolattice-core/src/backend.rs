@@ -24,11 +24,13 @@ use tokio::{sync::mpsc, task::JoinHandle as TaskHandle};
 
 use crate::{
     BackendConfig, Command, CoreError, Event, SessionInfo, SessionState, SyncMode, SyncState,
-    UserError,
+    UserError, VoiceState,
     avatars::Avatars,
+    media::MediaStore,
     room::{self, OpenRoom},
     room_list,
     session::{self, SessionMeta},
+    voice_session::VoiceSession,
 };
 
 const THREAD_NAME: &str = "ferrolattice-backend";
@@ -223,6 +225,8 @@ struct Session {
     client: Client,
     meta: SessionMeta,
     avatars: Avatars,
+    media: MediaStore,
+    voice: VoiceSession,
     sync: SyncHandle,
     room: Option<OpenRoom>,
     tasks: Vec<Task>,
@@ -239,6 +243,7 @@ impl Session {
     /// Stops syncing and closes the room; the client stays usable.
     async fn stop(&mut self) {
         self.room = None;
+        self.voice.stop_all();
         if let SyncHandle::Sliding(service) = &self.sync {
             service.stop().await;
         }
@@ -379,6 +384,7 @@ impl Backend {
     }
 
     /// Commands that need a logged-in session.
+    #[allow(clippy::too_many_lines)]
     async fn handle_session_command(&mut self, command: Command) -> Result<(), CoreError> {
         let session = self.session.as_mut().ok_or(UserError::NotLoggedIn)?;
         match command {
@@ -414,6 +420,7 @@ impl Backend {
                         &room_id,
                         session.room_list_service(),
                         session.avatars.clone(),
+                        session.media.clone(),
                         self.events.clone(),
                     )
                     .await?,
@@ -463,6 +470,18 @@ impl Backend {
                     async move { room.set_typing(typing).await },
                 );
             }
+            other @ (Command::SendMedia { .. }
+            | Command::StartVoiceRecording
+            | Command::StopVoiceRecording { .. }
+            | Command::FetchMedia { .. }
+            | Command::PlayVoice { .. }
+            | Command::PauseVoice
+            | Command::SetVoiceSpeed { .. }
+            | Command::ToggleReaction { .. }
+            | Command::SendReply { .. }
+            | Command::EditMessage { .. }
+            | Command::Redact { .. }
+            | Command::Forward { .. }) => self.handle_media_command(other)?,
             // Handled in `handle`.
             Command::Ping(_)
             | Command::Shutdown
@@ -472,6 +491,141 @@ impl Backend {
             | Command::CancelLogin
             | Command::Logout
             | Command::RemoveSession => {}
+        }
+        Ok(())
+    }
+
+    /// Media, reaction, reply and voice commands (Prompt 5).
+    #[allow(clippy::too_many_lines)]
+    fn handle_media_command(&mut self, command: Command) -> Result<(), CoreError> {
+        let session = self.session.as_ref().ok_or(UserError::NotLoggedIn)?;
+        let events = self.events.clone();
+        match command {
+            Command::SendMedia {
+                room_id,
+                path,
+                caption,
+                reply_to,
+            } => {
+                let room = open_room(session, &room_id)?.handle();
+                spawn_reporting(events, async move {
+                    room.send_media(path, caption.as_ref(), reply_to.as_deref())
+                        .await
+                });
+            }
+            Command::StartVoiceRecording => {
+                let voice = session.voice.clone();
+                spawn_reporting(events.clone(), async move {
+                    voice.start_recording(events).await
+                });
+            }
+            Command::StopVoiceRecording {
+                send,
+                room_id,
+                reply_to,
+            } => {
+                let room = if send {
+                    Some((open_room(session, &room_id)?.handle(), reply_to))
+                } else {
+                    None
+                };
+                let voice = session.voice.clone();
+                spawn_reporting(events, async move { voice.stop_recording(room).await });
+            }
+            Command::FetchMedia {
+                room_id,
+                item_id,
+                purpose,
+            } => {
+                let room = open_room(session, &room_id)?.handle();
+                tokio::spawn(async move {
+                    let path = match room.fetch_media(&item_id, &purpose).await {
+                        Ok(path) => Some(path),
+                        Err(error) => {
+                            events.error(&error);
+                            None
+                        }
+                    };
+                    events.emit(Event::MediaFetched {
+                        item_id,
+                        purpose,
+                        path,
+                    });
+                });
+            }
+            Command::PlayVoice {
+                room_id,
+                item_id,
+                speed,
+            } => {
+                let room = open_room(session, &room_id)?.handle();
+                let voice = session.voice.clone();
+                spawn_reporting(events.clone(), async move {
+                    let result = voice
+                        .play(room, item_id.clone(), speed.factor(), events.clone())
+                        .await;
+                    if result.is_err() {
+                        events.emit(Event::VoicePlayback {
+                            item_id,
+                            state: VoiceState::Finished,
+                            position_ms: 0,
+                        });
+                    }
+                    result
+                });
+            }
+            Command::PauseVoice => session.voice.pause(&events),
+            Command::SetVoiceSpeed { speed } => {
+                let voice = session.voice.clone();
+                spawn_reporting(events.clone(), async move {
+                    voice.set_speed(speed.factor(), events).await
+                });
+            }
+            Command::ToggleReaction {
+                room_id,
+                item_id,
+                key,
+            } => {
+                let room = open_room(session, &room_id)?.handle();
+                spawn_reporting(
+                    events,
+                    async move { room.toggle_reaction(&item_id, &key).await },
+                );
+            }
+            Command::SendReply {
+                room_id,
+                item_id,
+                body,
+            } => {
+                let room = open_room(session, &room_id)?.handle();
+                spawn_reporting(
+                    events,
+                    async move { room.send_reply(&item_id, &body).await },
+                );
+            }
+            Command::EditMessage {
+                room_id,
+                item_id,
+                body,
+            } => {
+                let room = open_room(session, &room_id)?.handle();
+                spawn_reporting(events, async move { room.edit(&item_id, &body).await });
+            }
+            Command::Redact { room_id, item_id } => {
+                let room = open_room(session, &room_id)?.handle();
+                spawn_reporting(events, async move { room.redact(&item_id).await });
+            }
+            Command::Forward {
+                room_id,
+                item_id,
+                target_room_id,
+            } => {
+                let room = open_room(session, &room_id)?.handle();
+                spawn_reporting(events, async move {
+                    room.forward(&item_id, &target_room_id).await
+                });
+            }
+            _ => {}
         }
         Ok(())
     }
@@ -591,6 +745,11 @@ impl Backend {
             client.clone(),
             self.events.clone(),
         );
+        let media = MediaStore::new(self.config.media_dir(), client.clone(), self.events.clone());
+        {
+            let media = media.clone();
+            tokio::spawn(async move { media.trim().await });
+        }
         let mut tasks = vec![self.watch_session_changes(&client, &meta)];
 
         let mut sync = SyncHandle::Classic;
@@ -641,6 +800,8 @@ impl Backend {
             client,
             meta,
             avatars,
+            media,
+            voice: VoiceSession::default(),
             sync,
             room: None,
             tasks,

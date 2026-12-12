@@ -25,6 +25,26 @@ export struct RoomRow {
     direct: bool,
 }
 
+// One reaction chip under a message.
+export struct ReactionChip {
+    key: string,
+    count: int,
+    // The user reacted with it.
+    own: bool,
+}
+
+// One row of the emoji picker (eight emojis, empty strings at the end).
+export struct EmojiRow {
+    e0: string,
+    e1: string,
+    e2: string,
+    e3: string,
+    e4: string,
+    e5: string,
+    e6: string,
+    e7: string,
+}
+
 export struct TimelineRow {
     // 0 message, 1 date divider, 2 system line, 3 start of the chat
     kind: int,
@@ -52,4 +72,41 @@ export struct TimelineRow {
     date-kind: int,
     // System line: what happened; `sender` is the person.
     system-kind: int,
+
+    // ---- Media, reactions, replies ----
+    // Server event ID (empty for local echoes); target of reply jumps.
+    event-id: string,
+    // 0 none, 1 image, 2 video, 3 audio file, 4 voice message, 5 file, 6 sticker
+    media-kind: int,
+    // Thumbnail (images, videos, stickers) once it is on disk.
+    thumb: image,
+    has-thumb: bool,
+    // Pixel size of the original; 0 if unknown. Sizes the placeholder.
+    media-width: int,
+    media-height: int,
+    file-name: string,
+    // "2.4 MB"
+    file-size: string,
+    // "0:42"
+    duration: string,
+    duration-ms: int,
+    // SVG path of the voice waveform bars on a 64 x 24 grid.
+    wave-path: string,
+    // Upload progress in percent, -1 if not uploading.
+    upload-progress: int,
+    // File card: 0 not downloaded, 1 downloading, 2 downloaded.
+    file-state: int,
+    edited: bool,
+    can-edit: bool,
+    can-delete: bool,
+    can-reply: bool,
+    can-copy: bool,
+    // 0 no reply, 1 quote with sender, 2 original not loaded.
+    reply-kind: int,
+    reply-sender: string,
+    reply-text: string,
+    // 0 text, 1 image, 2 video, 3 audio, 4 voice, 5 file
+    reply-media: int,
+    reply-event-id: string,
+    reactions: [ReactionChip],
 }

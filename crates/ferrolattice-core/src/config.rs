@@ -67,6 +67,11 @@ impl BackendConfig {
     pub(crate) fn avatar_dir(&self) -> PathBuf {
         self.cache_dir.join("avatars")
     }
+
+    /// Thumbnails, viewer images and downloaded files of media messages.
+    pub(crate) fn media_dir(&self) -> PathBuf {
+        self.cache_dir.join("media")
+    }
 }
 
 /// Storage for the per-session secret (store passphrase + tokens).

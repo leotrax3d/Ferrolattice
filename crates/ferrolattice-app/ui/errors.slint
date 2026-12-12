@@ -63,6 +63,15 @@ export global Errors {
         if code == 20 {
             return @tr("Older messages could not be loaded.");
         }
+        if code == 40 {
+            return @tr("The file could not be loaded. Please try again.");
+        }
+        if code == 41 {
+            return @tr("This file could not be read.");
+        }
+        if code == 42 {
+            return @tr("No microphone found, or access to it was denied.");
+        }
         return @tr("Something went wrong. Please try again.");
     }
 }

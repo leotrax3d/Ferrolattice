@@ -12,6 +12,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tokio::sync::mpsc::{self, error::TryRecvError};
 
+#[path = "mock_media.rs"]
+mod media;
+
 use crate::{
     Command, Event, HomeserverInfo, LastMessage, ListDiff, MessageContent, MessageItem,
     PaginationState, RoomSummary, SendState, SessionInfo, SessionState, StateChange,
@@ -170,6 +173,8 @@ struct Mock<'a> {
     open: Option<Open>,
     later: Vec<(Instant, Later)>,
     logged_in: bool,
+    files: media::Files,
+    voice: media::Voice,
 }
 
 /// Runs the mock backend until [`Command::Shutdown`] or until the command
@@ -184,6 +189,8 @@ pub(crate) fn run(
         open: None,
         later: Vec::new(),
         logged_in: true,
+        files: media::Files::default(),
+        voice: media::Voice::default(),
     };
     mock.emit(Event::Ready);
     mock.login_events();
@@ -193,10 +200,12 @@ pub(crate) fn run(
             Ok(command) => mock.handle(command),
             Err(TryRecvError::Empty) => {
                 mock.run_due();
+                mock.tick_voice();
                 std::thread::sleep(Duration::from_millis(15));
             }
         }
     }
+    mock.files.cleanup();
     mock.emit(Event::Stopped);
 }
 
@@ -338,6 +347,14 @@ fn build_items(room: &MockRoom, room_index: usize) -> Vec<TimelineItem> {
         if i % 97 == 5 {
             body.push_str("\nSecond line of the same message.");
         }
+        let quoted = (i >= 3 && i % 13 == 5)
+            .then(|| quote_source(&items, i - 3))
+            .flatten();
+        let content = media::sample_content(i).unwrap_or_else(|| MessageContent::Text {
+            body: Text::new(body),
+            html: None,
+        });
+        let text_message = matches!(content, MessageContent::Text { .. });
         items.push(TimelineItem {
             id: format!("m{i}"),
             kind: TimelineItemKind::Message(MessageItem {
@@ -346,21 +363,36 @@ fn build_items(room: &MockRoom, room_index: usize) -> Vec<TimelineItem> {
                 sender,
                 is_own: own,
                 timestamp_ms: *ts,
-                content: MessageContent::Text {
-                    body: Text::new(body),
-                    html: None,
-                },
-                edited: false,
+                content,
+                edited: text_message && i % 29 == 2,
                 send_state: SendState::Sent,
                 read_by: if own && i + 3 < n && i % 2 == 0 {
                     vec!["@other:mock.invalid".to_owned()]
                 } else {
                     Vec::new()
                 },
+                reactions: media::sample_reactions(i),
+                reply_to: media::sample_reply(i, quoted),
+                editable: own && text_message,
             }),
         });
     }
     items
+}
+
+/// Sender and text of generated message `index`, for quoting it in a reply.
+fn quote_source(items: &[TimelineItem], index: usize) -> Option<(UserRef, String)> {
+    items.iter().rev().find_map(|item| match &item.kind {
+        TimelineItemKind::Message(m) if m.event_id.as_deref() == Some(&format!("$ev{index}")) => {
+            match &m.content {
+                MessageContent::Text { body, .. } => {
+                    Some((m.sender.clone(), body.as_str().to_owned()))
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    })
 }
 
 impl Mock<'_> {
@@ -444,6 +476,18 @@ impl Mock<'_> {
                     }
                 }
             }
+            other @ (Command::SendMedia { .. }
+            | Command::StartVoiceRecording
+            | Command::StopVoiceRecording { .. }
+            | Command::FetchMedia { .. }
+            | Command::PlayVoice { .. }
+            | Command::PauseVoice
+            | Command::SetVoiceSpeed { .. }
+            | Command::ToggleReaction { .. }
+            | Command::SendReply { .. }
+            | Command::EditMessage { .. }
+            | Command::Redact { .. }
+            | Command::Forward { .. }) => self.handle_media(other),
             // Typing of the user and anything new needs no reaction.
             _ => {}
         }
@@ -462,6 +506,7 @@ impl Mock<'_> {
             return;
         };
         let items = build_items(&self.rooms[i], i);
+        self.emit_thumbnails();
         let from = items.len().saturating_sub(FIRST_PAGE);
         let page = items[from..].to_vec();
         self.open = Some(Open {
@@ -560,6 +605,9 @@ impl Mock<'_> {
                 edited: false,
                 send_state: SendState::Sending,
                 read_by: Vec::new(),
+                reactions: Vec::new(),
+                reply_to: None,
+                editable: true,
             }),
         };
         open.items.push(item.clone());
@@ -747,6 +795,9 @@ impl Mock<'_> {
                     edited: false,
                     send_state: SendState::Sent,
                     read_by: Vec::new(),
+                    reactions: Vec::new(),
+                    reply_to: None,
+                    editable: false,
                 }),
             };
             open.items.push(item.clone());

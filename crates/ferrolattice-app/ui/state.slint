@@ -2,7 +2,7 @@
 // to. Components read from and call into this global instead of passing dozens
 // of properties through every level.
 
-import { RoomRow, TimelineRow } from "models.slint";
+import { RoomRow, TimelineRow, EmojiRow } from "models.slint";
 
 export global AppState {
     // 0 starting / restoring, 1 login, 2 chats
@@ -50,6 +50,91 @@ export global AppState {
     in-out property <bool> supports-password: true;
     in-out property <bool> supports-browser: true;
     in-out property <string> browser-url;
+
+    // ---- Media, reactions, replies (Prompt 5) ----
+    // Voice player: which message plays (empty = none), 1 playing / 2 paused,
+    // position, and the speed chip (0 = 1x, 1 = 1.5x, 2 = 2x).
+    in-out property <string> voice-item-id;
+    in-out property <int> voice-state: 0;
+    in-out property <int> voice-position-ms: 0;
+    in-out property <int> voice-speed-index: 0;
+    // Voice recording.
+    in-out property <bool> recording: false;
+    in-out property <int> recording-ms: 0;
+    in-out property <int> recording-level: 0;
+    // Composer: 0 normal, 1 replying, 2 editing; `compose-name` / `compose-text`
+    // describe the quoted message. The composer copies `composer-prefill` into
+    // its field when `composer-prefill-token` changes, appends
+    // `composer-insert` when `composer-insert-token` changes and takes the
+    // focus when `focus-token` changes.
+    in-out property <int> compose-mode: 0;
+    in-out property <string> compose-name;
+    in-out property <string> compose-text;
+    in-out property <string> composer-prefill;
+    in-out property <int> composer-prefill-token: 0;
+    in-out property <string> composer-insert;
+    in-out property <int> composer-insert-token: 0;
+    in-out property <int> focus-token: 0;
+    // Image viewer.
+    in-out property <bool> viewer-open: false;
+    in-out property <bool> viewer-loading: false;
+    in-out property <image> viewer-image;
+    in-out property <string> viewer-title;
+    // Dialog before sending a file: preview, name, size, files still waiting.
+    in-out property <bool> send-open: false;
+    in-out property <bool> send-has-preview: false;
+    in-out property <image> send-preview;
+    in-out property <string> send-name;
+    in-out property <string> send-size;
+    in-out property <int> send-more: 0;
+    // Forward dialog: the chats to choose from.
+    in-out property <bool> forward-open: false;
+    in-out property <[RoomRow]> forward-rooms;
+    // Context menu of a message (index into `timeline`) at window position.
+    in-out property <bool> menu-open: false;
+    in-out property <int> menu-index: 0;
+    in-out property <length> menu-x: 0px;
+    in-out property <length> menu-y: 0px;
+    // Emoji picker: 0 inserts into the composer, 1 reacts to message `picker-index`.
+    in-out property <bool> picker-open: false;
+    in-out property <int> picker-mode: 0;
+    in-out property <int> picker-index: 0;
+    in-out property <int> picker-category: 0;
+    in-out property <[EmojiRow]> emoji-rows;
+
+    // Jump to a message (reply quote): the Timeline scrolls to `jump-row` when
+    // `jump-token` changes; the message `highlight-id` is tinted for a moment.
+    in-out property <int> jump-row: 0;
+    in-out property <int> jump-token: 0;
+    in-out property <string> highlight-id;
+
+    callback react(int, string);
+    callback emoji-picked(string);
+    callback reply-to(int);
+    callback edit-message(int);
+    callback delete-message(int);
+    callback copy-message(int);
+    callback forward-message(int);
+    callback forward-to(string);
+    callback media-clicked(int);
+    callback save-media(int);
+    callback show-in-folder(int);
+    callback voice-toggle(int);
+    callback voice-speed-clicked();
+    callback jump-to(string);
+    callback attach();
+    // Ctrl+V in the composer: true if a picture or file was taken from the clipboard.
+    callback paste() -> bool;
+    callback send-confirm(string);
+    callback send-cancel();
+    callback start-recording();
+    callback stop-recording(bool);
+    callback cancel-compose();
+    callback viewer-close();
+    callback save-viewer();
+    callback emoji-query(string, int);
+    callback open-picker(int, int);
+    callback forward-query(string);
 
     callback room-clicked(string);
     callback back();

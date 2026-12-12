@@ -16,6 +16,17 @@ ferrolattice-core = { path = "crates/ferrolattice-core" }
 ferrolattice-theme = { path = "crates/ferrolattice-theme" }
 
 anyhow = "1.0.105"
+mime = "0.3.17"
+# Already compiled for Slint (`image-default-formats`); core only decodes thumbnails.
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+# Pure-Rust Opus encoder/decoder and Ogg muxer (no C, no dependencies).
+opus-pure = "0.2.6"
+# Audio capture and playback (ALSA on Linux, WASAPI on Windows).
+cpal = { version = "0.18.2", default-features = false }
+# Native file dialogs (XDG portal on Linux, Win32 on Windows).
+rfd = { version = "0.16.1", default-features = false, features = ["xdg-portal", "async-std"] }
+# Clipboard images (X11/Windows); Wayland through wl-clipboard-rs.
+arboard = { version = "3.7.0", default-features = false, features = ["image-data", "wayland-data-control"] }
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
 dark-light = "3.0.0"
 serde = { version = "1.0.230", features = ["derive"] }
@@ -39,6 +50,8 @@ slint = { version = "1.19.1", default-features = false, features = [
     "accessibility",
     # PNG/JPEG decoding for avatars (and later media).
     "image-default-formats",
+    # Window events of winit 0.30: file drops (drag & drop of images/files).
+    "unstable-winit-030",
 ] }
 serde_json = "1.0.157"
 slint-build = "1.19.1"

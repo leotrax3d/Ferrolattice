@@ -123,6 +123,12 @@ pub enum UserError {
     SendFailed,
     /// Loading older messages failed.
     PaginationFailed,
+    /// Loading, saving or opening a media file failed.
+    MediaFailed,
+    /// The file to send could not be read or is too large.
+    FileUnreadable,
+    /// No microphone is available or access was refused.
+    MicrophoneUnavailable,
     /// Anything else; details are in the log.
     Unknown,
 }
