@@ -869,3 +869,77 @@ impl Ui {
 pub fn ends_recording(error: UserError) -> bool {
     matches!(error, UserError::MicrophoneUnavailable)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::{cell::Cell, rc::Rc, time::Duration};
+
+    use ferrolattice_core::{BackendConfig, Event, PaginationState, SessionState};
+    use slint::{
+        ComponentHandle as _,
+        platform::{Platform, WindowAdapter, software_renderer::MinimalSoftwareWindow},
+    };
+
+    use crate::{AppState, MainWindow, TimelineRow, state};
+
+    struct Headless(Rc<Cell<Duration>>);
+
+    impl Platform for Headless {
+        fn duration_since_start(&self) -> Duration {
+            self.0.get()
+        }
+
+        fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+            Ok(MinimalSoftwareWindow::new(
+                slint::platform::software_renderer::RepaintBufferType::NewBuffer,
+            ))
+        }
+    }
+
+    #[test]
+    fn jump_after_pagination_and_clear_private_media_on_logout() -> anyhow::Result<()> {
+        let clock = Rc::new(Cell::new(Duration::ZERO));
+        slint::platform::set_platform(Box::new(Headless(clock.clone())))?;
+        let window = MainWindow::new()?;
+        let dir = tempfile::tempdir()?;
+        let (backend, _events) = ferrolattice_core::spawn_with(BackendConfig::in_dir(dir.path()))?;
+        state::install(&window, backend);
+        let app = window.global::<AppState>();
+        state::with(|ui| {
+            ui.open_room = Some("test".into());
+            ui.pagination = PaginationState::Loading;
+        });
+        app.invoke_jump_to("original".into());
+        state::with(|ui| {
+            assert!(ui.media.pending_jump.is_some());
+            ui.timeline.model.push(TimelineRow {
+                id: "local-id".into(),
+                event_id: "original".into(),
+                ..TimelineRow::default()
+            });
+            ui.apply(Event::Pagination {
+                room_id: "test".into(),
+                state: PaginationState::ReachedStart,
+            });
+        });
+        clock.set(Duration::from_millis(120));
+        slint::platform::update_timers_and_animations();
+        assert_eq!(app.get_highlight_id(), "local-id");
+        app.set_send_name("private.png".into());
+        app.set_viewer_open(true);
+        let private_dir = tempfile::tempdir()?;
+        let path = private_dir.path().to_owned();
+        state::with(|ui| {
+            ui.media.clipboard_temp = Some(private_dir);
+            ui.apply(Event::Session(SessionState::LoggedOut));
+        });
+        assert!(!path.exists());
+        assert!(!app.get_viewer_open());
+        assert!(app.get_send_name().is_empty());
+        assert!(app.get_highlight_id().is_empty());
+        if let Some(backend) = state::take_backend() {
+            backend.shutdown()?;
+        }
+        Ok(())
+    }
+}
