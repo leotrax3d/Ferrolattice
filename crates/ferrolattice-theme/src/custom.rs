@@ -7,6 +7,8 @@
 //! background (3:1); chosen colors that cannot be used as they are move
 //! towards lighter or darker, never the text.
 
+#![allow(clippy::many_single_char_names)]
+
 use crate::{Palette, Rgb, Scheme};
 
 /// Id of the scheme returned by [`CustomScheme::to_scheme`].

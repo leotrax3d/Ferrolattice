@@ -7,7 +7,7 @@ import { Theme } from "globals.slint";
 import { Bubble, ChatWallpaper } from "components.slint";
 import { PictureBlock, VoiceBlock, FileBlock, ReplyQuote, ReactionRow } from "message_parts.slint";
 import { QuickReactions } from "overlays.slint";
-import { Avatar, Icon, Icons } from "controls.slint";
+import { Avatar, Icon, Icons, Spinner } from "controls.slint";
 import { Ticks } from "chat_list.slint";
 import { AppState } from "state.slint";
 import { TimelineRow } from "models.slint";
@@ -441,11 +441,11 @@ export component Timeline inherits Rectangle {
         height: 36px;
         border-radius: 18px;
         background: Theme.surface;
-        Icon {
-            commands: Icons.clock;
+        Spinner {
             size: 20px;
             x: 8px;
             y: 8px;
+            label: @tr("Loading older messages…");
         }
     }
 }

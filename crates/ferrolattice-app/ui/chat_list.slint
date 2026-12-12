@@ -4,10 +4,11 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
 import { ChipButton, UnreadBadge } from "components.slint";
-import { Avatar, Icon, IconButton, Icons } from "controls.slint";
+import { Avatar, ChatListSkeleton, Icon, IconButton, Icons } from "controls.slint";
 import { AppState } from "state.slint";
 import { RoomRow } from "models.slint";
 import { Security } from "security_state.slint";
+import { Setup } from "setup_state.slint";
 
 // Two ticks (read / delivered) or one tick, sized for the list and bubbles.
 export component Ticks inherits Rectangle {
@@ -284,7 +285,11 @@ export component ChatList inherits Rectangle {
                 }
             }
 
-            if AppState.rooms.length == 0: Text {
+            if AppState.rooms.length == 0 && AppState.rooms-loading: ChatListSkeleton {
+                y: 0;
+                label: @tr("Loading your chats…");
+            }
+            if AppState.rooms.length == 0 && !AppState.rooms-loading: Text {
                 text: @tr("No chats yet");
                 color: Theme.text-secondary;
                 font-size: Theme.font-size-body;
@@ -305,6 +310,26 @@ export component ChatList inherits Rectangle {
             border-color: Theme.divider;
             VerticalLayout {
                 padding: Theme.space-1;
+                Rectangle {
+                    height: 40px;
+                    border-radius: Theme.radius-control;
+                    background: settings-touch.has-hover ? Theme.divider : transparent;
+                    Text {
+                        x: Theme.space-3;
+                        text: @tr("Settings");
+                        color: Theme.text-primary;
+                        font-size: Theme.font-size-body;
+                        vertical-alignment: center;
+                    }
+
+                    settings-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            Setup.settings-open = true;
+                        }
+                    }
+                }
+
                 Rectangle {
                     height: 40px;
                     border-radius: Theme.radius-control;

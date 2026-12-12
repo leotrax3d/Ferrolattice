@@ -1967,3 +1967,328 @@ msgstr "Chat stummschalten"
 msgctxt "ChatHeader"
 msgid "Unmute chat"
 msgstr "Stummschaltung aufheben"
+
+#: ui/appearance.slint
+msgctxt "ColorPicker"
+msgid "{}: hue"
+msgstr "{}: Farbton"
+
+#: ui/appearance.slint
+msgctxt "ColorPicker"
+msgid "{}: saturation"
+msgstr "{}: Sättigung"
+
+#: ui/appearance.slint
+msgctxt "ColorPicker"
+msgid "{}: brightness"
+msgstr "{}: Helligkeit"
+
+#: ui/appearance.slint
+msgctxt "ColorRow"
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: ui/appearance.slint
+msgctxt "ColorRow"
+msgid "Use the automatic color for {}"
+msgstr "Automatische Farbe für {} verwenden"
+
+#: ui/appearance.slint
+msgctxt "ChatPreview"
+msgid "Preview of a chat in the chosen colors"
+msgstr "Vorschau eines Chats in den gewählten Farben"
+
+#: ui/appearance.slint
+msgctxt "ChatPreview"
+msgid "Lunch at noon?"
+msgstr "Mittagessen um zwölf?"
+
+#: ui/appearance.slint
+msgctxt "ChatPreview"
+msgid "Sounds good, see you there!"
+msgstr "Klingt gut, bis gleich!"
+
+#: ui/appearance.slint
+msgctxt "ChatPreview"
+msgid "I’ll bring the map."
+msgstr "Ich bringe die Karte mit."
+
+#: ui/appearance.slint
+msgctxt "ChatPreview"
+msgid "Type a message"
+msgstr "Nachricht schreiben"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Colors"
+msgstr "Farben"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Appearance"
+msgstr "Erscheinungsbild"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "System"
+msgstr "System"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Light"
+msgstr "Hell"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Dark"
+msgstr "Dunkel"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Your own colors"
+msgstr "Eigene Farben"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Accent color"
+msgstr "Akzentfarbe"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Your messages"
+msgstr "Deine Nachrichten"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Messages from others"
+msgstr "Nachrichten der anderen"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Chat background"
+msgstr "Chat-Hintergrund"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Chat wallpaper"
+msgstr "Chat-Hintergrundbild"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Doodles"
+msgstr "Kritzeleien"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Gradient"
+msgstr "Farbverlauf"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Plain"
+msgstr "Einfarbig"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Lattice"
+msgstr "Gitter"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Strength"
+msgstr "Stärke"
+
+#: ui/appearance.slint
+msgctxt "Controls"
+msgid "Wallpaper strength"
+msgstr "Stärke des Hintergrundbilds"
+
+#: ui/appearance_state.slint
+msgctxt "Appearance"
+msgid "Rust & Copper"
+msgstr "Rost & Kupfer"
+
+#: ui/appearance_state.slint
+msgctxt "Appearance"
+msgid "Petrol"
+msgstr "Petrol"
+
+#: ui/appearance_state.slint
+msgctxt "Appearance"
+msgid "Violet"
+msgstr "Violett"
+
+#: ui/appearance_state.slint
+msgctxt "Appearance"
+msgid "Blue"
+msgstr "Blau"
+
+#: ui/appearance_state.slint
+msgctxt "Appearance"
+msgid "Forest Green"
+msgstr "Waldgrün"
+
+#: ui/appearance_state.slint
+msgctxt "Appearance"
+msgid "Custom"
+msgstr "Eigene"
+
+#: ui/appearance_state.slint
+msgctxt "Appearance"
+msgid "Graphite"
+msgstr "Graphit"
+
+#: ui/chat_list.slint
+msgctxt "ChatList"
+msgid "Loading your chats…"
+msgstr "Deine Chats werden geladen …"
+
+#: ui/chat_list.slint
+msgctxt "ChatList"
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: ui/main.slint
+msgctxt "MainWindow"
+msgid "Starting Ferrolattice…"
+msgstr "Ferrolattice startet …"
+
+#: ui/settings.slint
+msgctxt "SettingsPage"
+msgid "Back"
+msgstr "Zurück"
+
+#: ui/settings.slint
+msgctxt "SettingsPage"
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: ui/settings.slint
+msgctxt "SettingsPage"
+msgid "Appearance"
+msgstr "Erscheinungsbild"
+
+#: ui/settings.slint
+msgctxt "SettingsPage"
+msgid "Language"
+msgstr "Sprache"
+
+#: ui/settings.slint
+msgctxt "SettingsPage"
+msgid "Notifications"
+msgstr "Benachrichtigungen"
+
+#: ui/settings.slint
+msgctxt "SettingsPage"
+msgid "Desktop"
+msgstr "Desktop"
+
+#: ui/settings.slint
+msgctxt "SettingsPage"
+msgid "Security & devices"
+msgstr "Sicherheit & Geräte"
+
+#: ui/settings.slint
+msgctxt "SettingsPage"
+msgid "Confirm this device, back up your messages and manage the devices where you are signed in."
+msgstr "Bestätige dieses Gerät, sichere deine Nachrichten und verwalte die Geräte, auf denen du angemeldet bist."
+
+#: ui/settings.slint
+msgctxt "SettingsPage"
+msgid "Open security settings"
+msgstr "Sicherheitseinstellungen öffnen"
+
+#: ui/settings.slint
+msgctxt "SettingsPage"
+msgid "Account"
+msgstr "Konto"
+
+#: ui/settings.slint
+msgctxt "SettingsPage"
+msgid "You are signed in as {}."
+msgstr "Du bist als {} angemeldet."
+
+#: ui/settings.slint
+msgctxt "SettingsPage"
+msgid "Log out"
+msgstr "Abmelden"
+
+#: ui/settings.slint
+msgctxt "SettingsPage"
+msgid "Run setup wizard again"
+msgstr "Einrichtung erneut starten"
+
+#: ui/settings_parts.slint
+msgctxt "LanguageChooser"
+msgid "English"
+msgstr "English"
+
+#: ui/settings_parts.slint
+msgctxt "LanguageChooser"
+msgid "Deutsch"
+msgstr "Deutsch"
+
+#: ui/settings_parts.slint
+msgctxt "NotificationOptions"
+msgid "Desktop notifications"
+msgstr "Desktop-Benachrichtigungen"
+
+#: ui/settings_parts.slint
+msgctxt "NotificationOptions"
+msgid "Notification sound"
+msgstr "Benachrichtigungston"
+
+#: ui/settings_parts.slint
+msgctxt "NotificationOptions"
+msgid "Show message text in notifications"
+msgstr "Nachrichtentext in Benachrichtigungen anzeigen"
+
+#: ui/settings_parts.slint
+msgctxt "DesktopOptions"
+msgid "Start Ferrolattice when you sign in to your computer"
+msgstr "Ferrolattice beim Anmelden am Computer starten"
+
+#: ui/settings_parts.slint
+msgctxt "DesktopOptions"
+msgid "Start minimized in the tray"
+msgstr "Minimiert im Infobereich starten"
+
+#: ui/settings_parts.slint
+msgctxt "DesktopOptions"
+msgid "Waiting for your system to confirm…"
+msgstr "Warten auf die Bestätigung deines Systems …"
+
+#: ui/settings_parts.slint
+msgctxt "DesktopOptions"
+msgid "Could not change automatic startup. Check your system settings."
+msgstr "Der automatische Start konnte nicht geändert werden. Prüfe deine Systemeinstellungen."
+
+#: ui/settings_parts.slint
+msgctxt "DesktopOptions"
+msgid "Keep running in the tray when the window closes"
+msgstr "Beim Schließen des Fensters im Infobereich weiterlaufen"
+
+#: ui/settings_parts.slint
+msgctxt "DesktopOptions"
+msgid "No system tray detected. Ferrolattice will open in a window."
+msgstr "Kein Infobereich gefunden. Ferrolattice öffnet sich in einem Fenster."
+
+#: ui/setup.slint
+msgctxt "AppearanceStep"
+msgid "Pick the colors you like. You can change all of this later in Settings."
+msgstr "Wähle die Farben, die dir gefallen. Du kannst das alles später in den Einstellungen ändern."
+
+#: ui/setup.slint
+msgctxt "AppearanceStep"
+msgid "Language"
+msgstr "Sprache"
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "Step {} of 5"
+msgstr "Schritt {} von 5"
+
+#: ui/timeline.slint
+msgctxt "Timeline"
+msgid "Loading older messages…"
+msgstr "Ältere Nachrichten werden geladen …"

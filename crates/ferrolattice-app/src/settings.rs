@@ -38,6 +38,42 @@ impl Language {
     }
 }
 
+/// The user's own colors (scheme `custom`), as `#RRGGBB`. Overrides that are
+/// `None` are derived from the accent.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub(crate) struct CustomColors {
+    pub accent: String,
+    pub bubble_outgoing: Option<String>,
+    pub bubble_incoming: Option<String>,
+    pub background: Option<String>,
+}
+
+impl Default for CustomColors {
+    fn default() -> Self {
+        Self {
+            accent: ferrolattice_theme::CustomScheme::default().accent.to_hex(),
+            bubble_outgoing: None,
+            bubble_incoming: None,
+            background: None,
+        }
+    }
+}
+
+impl CustomColors {
+    pub fn to_scheme(&self) -> ferrolattice_theme::CustomScheme {
+        use ferrolattice_theme::Rgb;
+        let color = |text: &Option<String>| text.as_deref().and_then(|t| Rgb::parse(t).ok());
+        ferrolattice_theme::CustomScheme {
+            accent: Rgb::parse(&self.accent)
+                .unwrap_or(ferrolattice_theme::CustomScheme::default().accent),
+            bubble_outgoing: color(&self.bubble_outgoing),
+            bubble_incoming: color(&self.bubble_incoming),
+            background: color(&self.background),
+        }
+    }
+}
+
 // These options are independent switches exposed by the setup wizard.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Deserialize, Serialize)]
@@ -47,10 +83,16 @@ pub(crate) struct Preferences {
     language: Language,
     pub scheme: String,
     pub mode: i32,
+    pub custom: CustomColors,
+    /// Chat background: 0 doodles, 1 gradient, 2 plain, 3 lattice.
+    pub wallpaper: i32,
+    /// Strength of the chat background pattern, 0..1.
+    pub wallpaper_strength: f32,
     notifications: bool,
     sound: bool,
     preview: bool,
     autostart: bool,
+    start_minimized: bool,
     close_to_tray: bool,
 }
 
@@ -61,10 +103,14 @@ impl Default for Preferences {
             language: Language::system(),
             scheme: ferrolattice_theme::DEFAULT_SCHEME_ID.into(),
             mode: 0,
+            custom: CustomColors::default(),
+            wallpaper: 0,
+            wallpaper_strength: 0.5,
             notifications: true,
             sound: true,
             preview: false,
             autostart: false,
+            start_minimized: true,
             close_to_tray: true,
         }
     }
@@ -149,6 +195,43 @@ fn apply_language(setup: &Setup<'_>, language: Language) {
     setup.set_german(matches!(language, Language::De));
 }
 
+/// Registers or removes the automatic start (a system call that may wait for
+/// the user, so it runs on its own thread) and then stores the new state.
+fn change_autostart(window: &MainWindow, enabled: bool, minimized: bool) {
+    let setup = window.global::<Setup>();
+    if setup.get_autostart_pending() {
+        return;
+    }
+    if ferrolattice_core::MOCK_BACKEND_ENABLED || window.get_show_theme_demo() {
+        setup.set_autostart(enabled);
+        setup.set_start_minimized(minimized);
+        setup.invoke_options_changed();
+        return;
+    }
+    setup.set_autostart_pending(true);
+    setup.set_autostart_error(false);
+    let target = window.as_weak();
+    let result = std::thread::Builder::new()
+        .name("ferrolattice-autostart".into())
+        .spawn(move || {
+            let success = crate::autostart::change(enabled, minimized).is_ok();
+            let _ = target.upgrade_in_event_loop(move |window| {
+                let setup = window.global::<Setup>();
+                setup.set_autostart_pending(false);
+                setup.set_autostart_error(!success);
+                if success {
+                    setup.set_autostart(enabled);
+                    setup.set_start_minimized(minimized);
+                    setup.invoke_options_changed();
+                }
+            });
+        });
+    if result.is_err() {
+        setup.set_autostart_pending(false);
+        setup.set_autostart_error(true);
+    }
+}
+
 pub(crate) fn install(window: &MainWindow) -> Rc<RefCell<Store>> {
     let mock = ferrolattice_core::MOCK_BACKEND_ENABLED;
     let store = Store::load(!mock && !window.get_show_theme_demo());
@@ -162,39 +245,23 @@ pub(crate) fn install(window: &MainWindow) -> Rc<RefCell<Store>> {
     setup.set_preview(prefs.preview);
     setup.set_autostart(prefs.autostart);
     setup.set_close_to_tray(prefs.close_to_tray);
+    setup.set_start_minimized(prefs.start_minimized);
     let weak = window.as_weak();
     setup.on_toggle_autostart(move || {
         let Some(window) = weak.upgrade() else { return };
         let setup = window.global::<Setup>();
-        if setup.get_autostart_pending() {
-            return;
-        }
-        let enabled = !setup.get_autostart();
-        if mock || window.get_show_theme_demo() {
-            setup.set_autostart(enabled);
+        change_autostart(&window, !setup.get_autostart(), setup.get_start_minimized());
+    });
+    let weak = window.as_weak();
+    setup.on_toggle_start_minimized(move || {
+        let Some(window) = weak.upgrade() else { return };
+        let setup = window.global::<Setup>();
+        let minimized = !setup.get_start_minimized();
+        if setup.get_autostart() {
+            change_autostart(&window, true, minimized);
+        } else {
+            setup.set_start_minimized(minimized);
             setup.invoke_options_changed();
-            return;
-        }
-        setup.set_autostart_pending(true);
-        setup.set_autostart_error(false);
-        let target = window.as_weak();
-        let result = std::thread::Builder::new()
-            .name("ferrolattice-autostart".into())
-            .spawn(move || {
-                let success = crate::autostart::change(enabled).is_ok();
-                let _ = target.upgrade_in_event_loop(move |window| {
-                    let setup = window.global::<Setup>();
-                    setup.set_autostart_pending(false);
-                    setup.set_autostart_error(!success);
-                    if success {
-                        setup.set_autostart(enabled);
-                        setup.invoke_options_changed();
-                    }
-                });
-            });
-        if result.is_err() {
-            setup.set_autostart_pending(false);
-            setup.set_autostart_error(true);
         }
     });
 
@@ -221,6 +288,7 @@ pub(crate) fn install(window: &MainWindow) -> Rc<RefCell<Store>> {
         state.preferences.sound = setup.get_sound();
         state.preferences.preview = setup.get_preview();
         state.preferences.autostart = setup.get_autostart();
+        state.preferences.start_minimized = setup.get_start_minimized();
         state.preferences.close_to_tray = setup.get_close_to_tray();
         state.save(&setup);
     });

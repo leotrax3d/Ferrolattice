@@ -14,6 +14,7 @@ export struct Swatch {
 
 export struct ChatPalette {
     scheme-id: string,
+    accent: color,
     background: color,
     incoming: color,
     outgoing: color,
@@ -35,10 +36,19 @@ export global Theme {
     in-out property <color> unread-badge: #b5532a;
     // Line color of the lattice wallpaper in the chat area.
     in-out property <color> chat-wallpaper-pattern: #e3d0c4;
-    // One repeating tile of the lattice wallpaper in `chat-wallpaper-pattern`
-    // on a transparent background (drawn in Rust, see src/wallpaper.rs). A
-    // texture repeats much faster in the software renderer than a huge path.
+    // Chat background: 0 doodles, 1 gradient, 2 plain, 3 lattice. Set by
+    // src/theme.rs together with `chat-wallpaper-strength` (0..1).
+    in-out property <int> chat-wallpaper-kind: 0;
+    in-out property <float> chat-wallpaper-strength: 0.5;
+    // One repeating tile of the pattern (doodles or lattice) on a transparent
+    // background, drawn in Rust at the window scale factor (src/wallpaper.rs)
+    // and shown `chat-wallpaper-tile-width` x `-height` logical pixels large.
     in-out property <image> chat-wallpaper-tile;
+    in-out property <length> chat-wallpaper-tile-width: 240px;
+    in-out property <length> chat-wallpaper-tile-height: 240px;
+    // Gradient background (kind 1), derived from the scheme.
+    in-out property <color> chat-gradient-top: #f6efea;
+    in-out property <color> chat-gradient-bottom: #f6efea;
 
     // ---- Typography ----
     out property <string> font-family: "Inter";

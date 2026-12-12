@@ -1,5 +1,5 @@
 import { Theme } from "globals.slint";
-import { Button, TextField } from "controls.slint";
+import { BusyLine, Button, TextField } from "controls.slint";
 import { Errors } from "errors.slint";
 import { AppState } from "state.slint";
 
@@ -60,7 +60,7 @@ export component LoginPage inherits VerticalLayout {
         }
     }
 
-    if AppState.server-checking: LoginLabel { text: @tr("Checking the server…"); }
+    if AppState.server-checking: BusyLine { label: @tr("Checking the server…"); }
     if AppState.server-checked: LoginLabel { text: @tr("Server found."); }
     if AppState.server-checked && !AppState.supports-password && !AppState.supports-browser: LoginLabel {
         text: @tr("This server offers no sign-in method supported by Ferrolattice.");
@@ -125,8 +125,11 @@ export component LoginPage inherits VerticalLayout {
         text: @tr("To create an account, follow this homeserver’s registration instructions or choose another server.");
     }
 
-    if AppState.login-busy: LoginLabel {
-        text: AppState.browser-url == "" ? @tr("Signing in…") : @tr("Continue in your browser. If it did not open, copy this link:");
+    if AppState.login-busy && AppState.browser-url == "": BusyLine {
+        label: @tr("Signing in…");
+    }
+    if AppState.login-busy && AppState.browser-url != "": LoginLabel {
+        text: @tr("Continue in your browser. If it did not open, copy this link:");
     }
     if AppState.login-busy && AppState.browser-url != "": TextInput {
         text: AppState.browser-url;

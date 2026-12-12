@@ -196,3 +196,165 @@ export component TextField inherits Rectangle {
         }
     }
 }
+
+// Busy indicator: a rotating arc on a faint ring. The text goes to screen
+// readers (`accessible-description`) instead of being shown.
+export component Spinner inherits Rectangle {
+    in property <length> size: 24px;
+    in property <color> tint: Theme.accent;
+    // What is going on, for screen readers.
+    in property <string> label;
+    property <angle> start: 360deg * mod(animation-tick() / 1.1s, 1.0);
+    property <angle> end: root.start + 250deg;
+    width: root.size;
+    height: root.size;
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
+    accessible-description: root.label;
+
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M 12 3 A 9 9 0 1 0 12 21 A 9 9 0 1 0 12 3 Z";
+        stroke: root.tint;
+        stroke-width: 2.5px;
+        opacity: 0.18;
+    }
+
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M \{12 + 9 * cos(root.start)} \{12 + 9 * sin(root.start)} A 9 9 0 1 1 \{12 + 9 * cos(root.end)} \{12 + 9 * sin(root.end)}";
+        stroke: root.tint;
+        stroke-width: 2.5px;
+        stroke-line-cap: round;
+    }
+}
+
+// A row with just a spinner and no visible text; the text is only for screen readers.
+export component BusyLine inherits HorizontalLayout {
+    in property <string> label;
+    in property <length> size: 20px;
+    alignment: start;
+    Spinner {
+        size: root.size;
+        label: root.label;
+    }
+}
+
+// Placeholder row while a list loads: avatar and two text lines, pulsing.
+export component SkeletonRow inherits Rectangle {
+    in property <int> phase: 0;
+    property <float> pulse: 0.5 + 0.5 * sin(360deg * (animation-tick() / 1.6s) - root.phase * 40deg);
+    height: 72px;
+    Rectangle {
+        x: Theme.space-3;
+        y: (parent.height - self.height) / 2;
+        width: 48px;
+        height: 48px;
+        border-radius: 24px;
+        background: Theme.divider;
+        opacity: 0.45 + 0.4 * root.pulse;
+    }
+
+    Rectangle {
+        x: 76px;
+        y: 17px;
+        width: (parent.width - 76px - Theme.space-3) * (0.45 + 0.1 * mod(root.phase, 3));
+        height: 14px;
+        border-radius: 7px;
+        background: Theme.divider;
+        opacity: 0.45 + 0.4 * root.pulse;
+    }
+
+    Rectangle {
+        x: 76px;
+        y: 41px;
+        width: (parent.width - 76px - Theme.space-3) * (0.7 - 0.08 * mod(root.phase, 4));
+        height: 12px;
+        border-radius: 6px;
+        background: Theme.divider;
+        opacity: 0.3 + 0.3 * root.pulse;
+    }
+}
+
+// Skeleton of the chat list; `label` is read by screen readers.
+export component ChatListSkeleton inherits VerticalLayout {
+    in property <string> label;
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
+    accessible-description: root.label;
+    for i in 8: SkeletonRow {
+        phase: i;
+    }
+}
+
+// One on/off switch of fixed size, used by the wizard and by Settings.
+export component Switch inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback toggled;
+    width: 44px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.checked ? Theme.accent : Theme.divider;
+    opacity: root.enabled ? 1.0 : 0.5;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => {
+        if root.enabled {
+            root.toggled();
+        }
+    }
+
+    Rectangle {
+        x: root.checked ? parent.width - self.width - 3px : 3px;
+        y: 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: root.checked ? Theme.accent-text : Theme.surface;
+        animate x { duration: 120ms; easing: ease-in-out; }
+    }
+
+    TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.toggled();
+            }
+        }
+    }
+}
+
+// Label on the left, `Switch` on the right.
+export component SwitchRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled;
+    spacing: Theme.space-4;
+    Text {
+        text: root.label;
+        color: Theme.text-primary;
+        font-size: Theme.font-size-body;
+        wrap: word-wrap;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+
+    Switch {
+        y: (parent.height - self.height) / 2;
+        checked: root.checked;
+        enabled: root.enabled;
+        label: root.label;
+        toggled => { root.toggled(); }
+    }
+}

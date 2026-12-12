@@ -4,19 +4,22 @@ use anyhow::Context as _;
 #[cfg(target_os = "linux")]
 use std::path::Path;
 
-pub fn change(enabled: bool) -> anyhow::Result<()> {
+/// Registers (`enabled`) or removes the automatic start. With `minimized` the
+/// app starts hidden in the tray.
+pub fn change(enabled: bool, minimized: bool) -> anyhow::Result<()> {
     let exe = std::env::current_exe()?;
     let executable = exe.to_str().context("non-Unicode executable path")?;
-    register(executable, enabled)
+    register(executable, enabled, minimized)
 }
 
 #[cfg(windows)]
-fn register(executable: &str, enabled: bool) -> anyhow::Result<()> {
+fn register(executable: &str, enabled: bool, minimized: bool) -> anyhow::Result<()> {
     use winreg::{RegKey, enums::HKEY_CURRENT_USER};
     let (key, _) = RegKey::predef(HKEY_CURRENT_USER)
         .create_subkey(r"Software\Microsoft\Windows\CurrentVersion\Run")?;
     if enabled {
-        key.set_value("Ferrolattice", &format!(r#""{executable}" --minimized"#))?;
+        let flag = if minimized { " --minimized" } else { "" };
+        key.set_value("Ferrolattice", &format!(r#""{executable}"{flag}"#))?;
     } else if let Err(error) = key.delete_value("Ferrolattice")
         && error.kind() != std::io::ErrorKind::NotFound
     {
@@ -26,12 +29,16 @@ fn register(executable: &str, enabled: bool) -> anyhow::Result<()> {
 }
 
 #[cfg(target_os = "linux")]
-fn register(executable: &str, enabled: bool) -> anyhow::Result<()> {
+fn register(executable: &str, enabled: bool, minimized: bool) -> anyhow::Result<()> {
     if Path::new("/.flatpak-info").exists() {
         use ashpd::desktop::background::Background;
         let request = Background::request()
             .auto_start(enabled)
-            .command([executable, "--minimized"]);
+            .command(if minimized {
+                vec![executable, "--minimized"]
+            } else {
+                vec![executable]
+            });
         let result = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?
@@ -51,11 +58,17 @@ fn register(executable: &str, enabled: bool) -> anyhow::Result<()> {
         base.config_dir(),
         appimage.as_deref().unwrap_or(executable),
         enabled,
+        minimized,
     )
 }
 
 #[cfg(target_os = "linux")]
-fn desktop_file(config: &Path, executable: &str, enabled: bool) -> anyhow::Result<()> {
+fn desktop_file(
+    config: &Path,
+    executable: &str,
+    enabled: bool,
+    minimized: bool,
+) -> anyhow::Result<()> {
     use std::{
         fs,
         io::{ErrorKind, Write as _},
@@ -85,9 +98,10 @@ fn desktop_file(config: &Path, executable: &str, enabled: bool) -> anyhow::Resul
     let arg = arg.replace('\\', "\\\\");
     fs::create_dir_all(&dir)?;
     let mut tmp = tempfile::NamedTempFile::new_in(&dir)?;
+    let flag = if minimized { " --minimized" } else { "" };
     writeln!(
         tmp,
-        "[Desktop Entry]\nType=Application\nName=Ferrolattice\nExec=\"{arg}\" --minimized\nIcon=org.ferrolattice.Ferrolattice\nStartupWMClass=org.ferrolattice.Ferrolattice\nTerminal=false"
+        "[Desktop Entry]\nType=Application\nName=Ferrolattice\nExec=\"{arg}\"{flag}\nIcon=org.ferrolattice.Ferrolattice\nStartupWMClass=org.ferrolattice.Ferrolattice\nTerminal=false"
     )?;
     tmp.persist(path)?;
     Ok(())
@@ -100,14 +114,16 @@ mod tests {
     #[test]
     fn desktop_entry_round_trip() -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
-        let path = dir.path().join("autostart/org.ferrolattice.Ferrolattice.desktop");
-        desktop_file(dir.path(), "/opt/Chat %u/$app", true)?;
+        let path = dir
+            .path()
+            .join("autostart/org.ferrolattice.Ferrolattice.desktop");
+        desktop_file(dir.path(), "/opt/Chat %u/$app", true, true)?;
         let data = std::fs::read_to_string(&path)?;
         assert!(data.contains(r#"Exec="/opt/Chat %%u/\\$app" --minimized"#));
-        assert!(desktop_file(dir.path(), "/bad\nExec=other", true).is_err());
+        assert!(desktop_file(dir.path(), "/bad\nExec=other", true, true).is_err());
         assert_eq!(std::fs::read_to_string(&path)?, data);
-        desktop_file(dir.path(), "/unused", false)?;
-        desktop_file(dir.path(), "/unused", false)?;
+        desktop_file(dir.path(), "/unused", false, true)?;
+        desktop_file(dir.path(), "/unused", false, true)?;
         assert!(!path.exists());
         Ok(())
     }

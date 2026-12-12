@@ -5,12 +5,13 @@
 import { Theme } from "globals.slint";
 import { ThemeDemo } from "theme-demo.slint";
 import { ChatWallpaper } from "components.slint";
-import { Icon, Icons } from "controls.slint";
+import { Icon, Icons, Spinner } from "controls.slint";
 import { AppState } from "state.slint";
 import { ChatList } from "chat_list.slint";
 import { ChatView } from "chat_view.slint";
 import { LoginPage } from "login.slint";
 import { SetupWizard } from "setup.slint";
+import { SettingsPage } from "settings.slint";
 import { Setup } from "setup_state.slint";
 import { Errors } from "errors.slint";
 import { SecurityDialogs, SessionBanner } from "security.slint";
@@ -18,6 +19,7 @@ import { Security } from "security_state.slint";
 
 export { Theme, Swatch, ChatPalette } from "globals.slint";
 export { Setup } from "setup_state.slint";
+export { Appearance } from "appearance_state.slint";
 export { AppState } from "state.slint";
 export { Security, DeviceRow, SasEmojiRow } from "security_state.slint";
 import { Overlays } from "overlays.slint";
@@ -134,10 +136,14 @@ export component MainWindow inherits Window {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
         }
+        Spinner {
+            size: 28px;
+            label: @tr("Starting Ferrolattice…");
+            x: (parent.width - self.width) / 2;
+            y: parent.height / 2 + 56px;
+        }
     }
     if !root.show-theme-demo && Setup.active && AppState.screen != 0: SetupWizard {
-        scheme-selected(i) => { root.scheme-selected(i); }
-        mode-selected(i) => { root.mode-selected(i); }
     }
     if !root.show-theme-demo && !Setup.active && AppState.screen == 1: Flickable {
         content-height: login.preferred-height;
@@ -156,6 +162,7 @@ export component MainWindow inherits Window {
         }
     }
     if !root.show-theme-demo && !Setup.active && AppState.screen == 2: Chats { }
+    if !root.show-theme-demo && !Setup.active && AppState.screen == 2 && Setup.settings-open: SettingsPage { }
     if !root.show-theme-demo && !Setup.active && AppState.screen == 2: Overlays {
         width: parent.width;
         height: parent.height;

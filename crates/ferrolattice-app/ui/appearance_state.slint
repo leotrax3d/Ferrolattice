@@ -1,0 +1,36 @@
+// Callbacks and state of the appearance controls, shared by the setup wizard
+// and the settings page. The colors themselves live in `Theme`; the Rust side
+// (src/theme.rs) answers these callbacks and writes the result back.
+
+export global Appearance {
+    // Which custom color row has its picker open: -1 none, 0 accent,
+    // 1 own bubbles, 2 other bubbles, 3 background.
+    in-out property <int> editing: -1;
+    // Whether a custom color is set or derived automatically.
+    in-out property <bool> has-outgoing: false;
+    in-out property <bool> has-incoming: false;
+    in-out property <bool> has-background: false;
+
+    // Preset index (see `Theme.scheme-names`) / 0 system, 1 light, 2 dark.
+    callback scheme-selected(int);
+    callback mode-selected(int);
+    // Role as in `editing`; the color the user picked.
+    callback custom-changed(int, color);
+    // Go back to the automatic color of a role (1..3).
+    callback custom-reset(int);
+    // 0 doodles, 1 gradient, 2 plain, 3 lattice.
+    callback wallpaper-selected(int);
+    callback strength-changed(float);
+
+    // Names of the preset schemes (proper names, translated where they have
+    // a German form).
+    pure public function scheme-label(id: string) -> string {
+        return id == "rust" ? @tr("Rust & Copper")
+            : id == "petrol" ? @tr("Petrol")
+            : id == "violet" ? @tr("Violet")
+            : id == "blue" ? @tr("Blue")
+            : id == "forest" ? @tr("Forest Green")
+            : id == "custom" ? @tr("Custom")
+            : @tr("Graphite");
+    }
+}

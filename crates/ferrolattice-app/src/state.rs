@@ -447,8 +447,14 @@ impl Ui {
             Event::LoginInBrowser { url } => self.app(|a| a.set_browser_url(url.into())),
             Event::Sync(state) => {
                 self.app(|a| a.set_offline(matches!(state, SyncState::Offline)));
+                if matches!(state, SyncState::Offline) {
+                    self.app(|a| a.set_rooms_loading(false));
+                }
             }
-            Event::RoomList(diffs) => self.on_room_list(diffs),
+            Event::RoomList(diffs) => {
+                self.app(|a| a.set_rooms_loading(false));
+                self.on_room_list(diffs);
+            }
             Event::Timeline { room_id, diffs } => self.on_timeline(&room_id, diffs),
             Event::Pagination { room_id, state } => {
                 if self.open_room.as_deref() == Some(&room_id) {
@@ -557,6 +563,7 @@ impl Ui {
                     a.set_login_busy(false);
                     a.set_error_code(0);
                     a.set_browser_url(SharedString::new());
+                    a.set_rooms_loading(!ferrolattice_core::MOCK_BACKEND_ENABLED);
                     a.set_screen(2);
                 });
             }
