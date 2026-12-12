@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.leotrax3d.Ferrolattice</id>
+  <name>Ferrolattice</name>
+  <summary>Lightweight Matrix chat client</summary>
+  <summary xml:lang="de">Schlanker Matrix-Chat-Client</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT OR Apache-2.0</project_license>
+  <developer id="io.github.leotrax3d">
+    <name>leotrax3d</name>
+  </developer>
+  <description>
+    <p>Ferrolattice is a fast, lightweight chat client for the Matrix network, written in Rust. It starts quickly and uses little memory.</p>
+    <p xml:lang="de">Ferrolattice ist ein schneller, schlanker Chat-Client für das Matrix-Netzwerk, geschrieben in Rust. Er startet schnell und braucht wenig Arbeitsspeicher.</p>
+    <p>Features:</p>
+    <p xml:lang="de">Funktionen:</p>
+    <ul>
+      <li>Chat list, conversations, replies and reactions in a familiar two-column layout</li>
+      <li xml:lang="de">Chatliste, Unterhaltungen, Antworten und Reaktionen in einem vertrauten zweispaltigen Layout</li>
+      <li>End-to-end encryption with device verification and key backup</li>
+      <li xml:lang="de">Ende-zu-Ende-Verschlüsselung mit Geräteverifizierung und Schlüsselsicherung</li>
+      <li>Photos, files and voice messages</li>
+      <li xml:lang="de">Fotos, Dateien und Sprachnachrichten</li>
+      <li>Light and dark mode, several color schemes and chat wallpapers</li>
+      <li xml:lang="de">Hell- und Dunkelmodus, mehrere Farbschemata und Chat-Hintergründe</li>
+      <li>English and German user interface</li>
+      <li xml:lang="de">Deutsche und englische Benutzeroberfläche</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.leotrax3d.Ferrolattice.desktop</launchable>
+  <url type="homepage">https://github.com/leotrax3d/Ferrolattice</url>
+  <url type="bugtracker">https://github.com/leotrax3d/Ferrolattice/issues</url>
+  <url type="vcs-browser">https://github.com/leotrax3d/Ferrolattice</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/leotrax3d/Ferrolattice/main/packaging/flatpak/screenshots/chat-dark.png</image>
+      <caption>Conversation in dark mode</caption>
+      <caption xml:lang="de">Unterhaltung im dunklen Modus</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/leotrax3d/Ferrolattice/main/packaging/flatpak/screenshots/chat-list.png</image>
+      <caption>Chat list with unread messages</caption>
+      <caption xml:lang="de">Chatliste mit ungelesenen Nachrichten</caption>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-info">mild</content_attribute>
+    <content_attribute id="social-audio">intense</content_attribute>
+  </content_rating>
+  <branding>
+    <color type="primary" scheme_preference="light">#f2c9a8</color>
+    <color type="primary" scheme_preference="dark">#7a3a1a</color>
+  </branding>
+  <provides>
+    <binary>ferrolattice</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <recommends>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>touch</control>
+  </recommends>
+  <releases>
+    <release version="0.1.0" date="2026-12-12">
+      <description>
+        <p>First release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

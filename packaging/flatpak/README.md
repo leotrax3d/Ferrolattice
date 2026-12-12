@@ -1,0 +1,52 @@
+# Flatpak packaging
+
+App ID `io.github.leotrax3d.Ferrolattice`.
+
+## Build locally
+
+Install Flatpak Builder and the 26.08 SDK, including its Rust extension, from Flathub.
+
+```sh
+flatpak install --user flathub org.flatpak.Builder \
+  org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08 \
+  org.freedesktop.Sdk.Extension.rust-stable//26.08
+```
+
+Run the following from the repository root. The source snapshot contains only
+tracked files from the current commit. The builder keeps its outputs outside
+that snapshot.
+
+```sh
+work=$(mktemp -d)
+mkdir "$work/source"
+git archive HEAD | tar -xf - -C "$work/source"
+cd "$work"
+flatpak run org.flatpak.Builder --user --repo=repo build-dir \
+  source/packaging/flatpak/io.github.leotrax3d.Ferrolattice.yml
+```
+
+For a local installation, add `--install` to the builder command. Then run
+`flatpak run io.github.leotrax3d.Ferrolattice`.
+
+## Update the offline Cargo sources
+
+After changing `Cargo.lock`, regenerate the list using the script from
+[flatpak-builder-tools](https://github.com/flatpak/flatpak-builder-tools/tree/master/cargo).
+The script needs `aiohttp` and `tomlkit`.
+
+```sh
+python -I flatpak-cargo-generator.py Cargo.lock -o packaging/flatpak/cargo-sources.json
+```
+
+## Prepare a Flathub submission
+
+1. Publish the release source and create the release tag. Keep the release
+   version and date in the AppStream file in sync with the tag.
+2. Publish the AppStream screenshots at the URLs in the metadata. Capture
+   only the app window using the mock backend and synthetic data when updating them.
+3. Copy the manifest and `cargo-sources.json` into a Flathub submission branch.
+   Replace the local `type: dir` source with the public repository URL,
+   release tag and full commit hash using a `type: git` source.
+4. Validate the metadata and lint the submission manifest and exported repo
+   with `flatpak-builder-lint`. Check the submission instructions for the
+   target branch and GitHub verification.

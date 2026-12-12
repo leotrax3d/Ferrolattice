@@ -1,0 +1,62 @@
+# Flatpak manifest for Ferrolattice. See README.md for local builds.
+app-id: io.github.leotrax3d.Ferrolattice
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: ferrolattice
+
+finish-args:
+  # Display: Wayland first, X11 only as fallback. The Slint software renderer
+  # needs no GPU, so no --device=dri.
+  - --socket=wayland
+  - --socket=fallback-x11
+  # Required by X11 (MIT-SHM) when the X11 fallback is used.
+  - --share=ipc
+  # Matrix homeserver, media and avatars.
+  - --share=network
+  # Audio for voice messages (cpal -> ALSA -> PulseAudio plugin of the runtime)
+  # and the microphone for recording.
+  - --socket=pulseaudio
+  # Secret Service: the keyring crate stores the database passphrase and the
+  # access tokens there.
+  - --talk-name=org.freedesktop.secrets
+  # System tray icon (StatusNotifierItem, ksni).
+  - --talk-name=org.kde.StatusNotifierWatcher
+  # Notifications use xdg-desktop-portal inside the sandbox
+  # (see crates/ferrolattice-app/src/notifications.rs), file dialogs use
+  # rfd's xdg-portal backend and autostart uses the Background portal:
+  # no filesystem permissions and no org.freedesktop.Notifications access.
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/ferrolattice/cargo
+    CARGO_NET_OFFLINE: 'true'
+
+modules:
+  - name: ferrolattice
+    buildsystem: simple
+    build-commands:
+      - cargo --offline fetch --manifest-path Cargo.toml --locked
+      - cargo --offline build --release --locked -p ferrolattice-app
+      - install -Dm755 target/release/ferrolattice -t /app/bin
+      - install -Dm644 assets/io.github.leotrax3d.Ferrolattice.desktop -t /app/share/applications
+      - install -Dm644 packaging/flatpak/io.github.leotrax3d.Ferrolattice.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 assets/icons/io.github.leotrax3d.Ferrolattice.svg -t /app/share/icons/hicolor/scalable/apps
+      - |
+        for s in 16 24 32 48 64 128 256 512; do
+          install -Dm644 assets/icons/ferrolattice-$s.png \
+            /app/share/icons/hicolor/${s}x${s}/apps/io.github.leotrax3d.Ferrolattice.png
+        done
+    sources:
+      # Local test build: the tracked source snapshot prepared as in README.md.
+      - type: dir
+        path: ../..
+      # Flathub submission: replace the dir source above with
+      #   - type: git
+      #     url: https://github.com/leotrax3d/Ferrolattice.git
+      #     tag: v0.1.0
+      #     commit: <full commit hash of the tag>
+      - cargo-sources.json
