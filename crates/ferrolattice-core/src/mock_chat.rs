@@ -325,6 +325,8 @@ impl Mock<'_> {
             inviter: None,
             is_direct: direct,
             is_encrypted: Some(encrypted),
+            is_pinned: false,
+            is_archived: false,
             unread_messages: 0,
             unread_mentions: 0,
             unread_notifications: 0,
@@ -470,6 +472,8 @@ mod tests {
     fn direct_chats_are_reused_and_groups_created() {
         let (events, mut rx) = mpsc::unbounded_channel();
         let mut mock = Mock {
+            display_name: None,
+            picture: None,
             events: &events,
             rooms: make_rooms(),
             open: None,
