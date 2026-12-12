@@ -10,6 +10,9 @@ export global Setup {
     in-out property <bool> autostart-pending;
     in-out property <bool> autostart-error;
     in-out property <bool> close-to-tray;
+    in-out property <bool> start-minimized;
+    // The settings page is open (reachable from the chat list menu).
+    in-out property <bool> settings-open;
     in-out property <bool> tray-available;
     in-out property <bool> do-not-disturb;
     out property <string> tray-open: @tr("Open Ferrolattice");
@@ -19,6 +22,7 @@ export global Setup {
     out property <string> reply: @tr("Reply");
     out property <string> new-message: @tr("New message");
     callback toggle-autostart();
+    callback toggle-start-minimized();
     in-out property <bool> save-failed;
 
     callback language-selected(bool);

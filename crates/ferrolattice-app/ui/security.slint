@@ -3,7 +3,7 @@
 // comparison, recovery key, locked messages, people, security & devices).
 
 import { Theme } from "globals.slint";
-import { Button, Icon, IconButton, Icons, TextField } from "controls.slint";
+import { BusyLine, Button, Icon, IconButton, Icons, TextField } from "controls.slint";
 import { Setup } from "setup_state.slint";
 import { Security, SasEmojiRow, DeviceRow } from "security_state.slint";
 
@@ -222,12 +222,12 @@ export component Failure inherits Text {
     wrap: word-wrap;
 }
 
-component Busy inherits Text {
+component Busy inherits Rectangle {
     visible: Security.busy;
-    height: Security.busy ? self.preferred-height : 0px;
-    text: @tr("One moment…");
-    color: Theme.text-secondary;
-    font-size: Theme.font-size-body;
+    height: Security.busy ? 28px : 0px;
+    if Security.busy: BusyLine {
+        label: @tr("One moment…");
+    }
 }
 
 component Actions inherits HorizontalLayout {
@@ -361,8 +361,11 @@ component VerificationCard inherits VerticalLayout {
     if Security.verify-phase == 1: Body {
         text: Security.verify-self ? @tr("Your device \"{}\" wants to be confirmed. Only accept if you just started this yourself.", Security.verify-name) : @tr("{} wants to verify you. You will compare a few emojis with them.", Security.verify-name);
     }
-    if Security.verify-phase == 2: Body {
-        text: Security.verify-self ? @tr("Open Ferrolattice (or another Matrix app) on your other device and accept the request there.") : @tr("Waiting for {} to accept…", Security.verify-name);
+    if Security.verify-phase == 2 && Security.verify-self: Body {
+        text: @tr("Open Ferrolattice (or another Matrix app) on your other device and accept the request there.");
+    }
+    if Security.verify-phase == 2: BusyLine {
+        label: @tr("Waiting for {} to accept…", Security.verify-name);
     }
     if Security.verify-phase == 3: Body {
         text: Security.verify-self ? @tr("Check that the same emojis appear in the same order on your other device.") : @tr("Check that {} sees the same emojis in the same order. Compare them together, in person or on a call.", Security.verify-name);
@@ -381,8 +384,8 @@ component VerificationCard inherits VerticalLayout {
             emoji: Security.emojis[i + 4];
         }
     }
-    if Security.verify-phase == 4: Body {
-        text: @tr("Waiting for the other side to confirm…");
+    if Security.verify-phase == 4: BusyLine {
+        label: @tr("Waiting for the other side to confirm…");
     }
     if Security.verify-phase == 5: Body {
         text: Security.verify-self ? @tr("This device is confirmed. It can now read your encrypted messages.") : @tr("{} is verified. Their avatar now shows a shield.", Security.verify-name);
@@ -707,7 +710,10 @@ component SettingsCard inherits VerticalLayout {
             }
 
             Body {
-                text: Security.session-state == 1 ? @tr("This device is confirmed and can read your encrypted messages.") : Security.session-state == 2 ? @tr("This device is not confirmed yet, so it cannot read older encrypted messages.") : @tr("Checking…");
+                text: Security.session-state == 1 ? @tr("This device is confirmed and can read your encrypted messages.") : Security.session-state == 2 ? @tr("This device is not confirmed yet, so it cannot read older encrypted messages.") : "";
+            }
+            if Security.session-state == 0: BusyLine {
+                label: @tr("Checking…");
             }
 
             if Security.session-state == 2: HorizontalLayout {
@@ -728,7 +734,10 @@ component SettingsCard inherits VerticalLayout {
             }
 
             Body {
-                text: Security.recovery-state == 1 ? @tr("Your messages are backed up, encrypted. With your recovery key you can read them on any new device.") : Security.recovery-state == 3 ? @tr("Your messages are backed up, but this device needs your recovery key to use the backup.") : Security.recovery-state == 2 ? @tr("Your messages are not fully backed up yet. Set up a recovery key so you do not lose them if you lose your devices.") : @tr("Checking…");
+                text: Security.recovery-state == 1 ? @tr("Your messages are backed up, encrypted. With your recovery key you can read them on any new device.") : Security.recovery-state == 3 ? @tr("Your messages are backed up, but this device needs your recovery key to use the backup.") : Security.recovery-state == 2 ? @tr("Your messages are not fully backed up yet. Set up a recovery key so you do not lose them if you lose your devices.") : "";
+            }
+            if Security.recovery-state == 0: BusyLine {
+                label: @tr("Checking…");
             }
 
             HorizontalLayout {

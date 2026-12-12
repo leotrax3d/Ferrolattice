@@ -1,0 +1,165 @@
+// Settings page, opened from the chat list menu. It reuses the components of
+// the setup wizard, so both always offer the same options.
+
+import { Theme } from "globals.slint";
+import { Button, IconButton, Icons } from "controls.slint";
+import { AppearancePanel } from "appearance.slint";
+import { DesktopOptions, LanguageChooser, NotificationOptions } from "settings_parts.slint";
+import { AppState } from "state.slint";
+import { Security } from "security_state.slint";
+import { Setup } from "setup_state.slint";
+
+component Section inherits VerticalLayout {
+    in property <string> title;
+    spacing: Theme.space-3;
+    Text {
+        text: root.title;
+        color: Theme.text-primary;
+        font-size: Theme.font-size-headline;
+        font-weight: Theme.font-weight-strong;
+    }
+
+    Rectangle {
+        height: 1px;
+        background: Theme.divider;
+    }
+
+    @children
+}
+
+export component SettingsPage inherits Rectangle {
+    background: Theme.surface;
+    // Swallow clicks on what is below.
+    TouchArea { }
+    FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                Setup.settings-open = false;
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    VerticalLayout {
+        Rectangle {
+            height: 64px;
+            background: Theme.sidebar;
+            HorizontalLayout {
+                padding-left: Theme.space-3;
+                padding-right: Theme.space-3;
+                spacing: Theme.space-3;
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.back;
+                    label: @tr("Back");
+                    clicked => { Setup.settings-open = false; }
+                }
+
+                Text {
+                    text: @tr("Settings");
+                    color: Theme.text-primary;
+                    font-size: Theme.font-size-headline;
+                    font-weight: Theme.font-weight-strong;
+                    vertical-alignment: center;
+                }
+            }
+
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.divider;
+            }
+        }
+
+        scroll := Flickable {
+            vertical-stretch: 1;
+            content-height: page.preferred-height;
+            page := VerticalLayout {
+                width: scroll.width;
+                padding: Theme.space-6;
+                HorizontalLayout {
+                    alignment: center;
+                    VerticalLayout {
+                        max-width: 932px;
+                        horizontal-stretch: 1;
+                        spacing: Theme.space-8;
+
+                Section {
+                    title: @tr("Appearance");
+                    AppearancePanel {
+                        wide: root.width >= 800px;
+                    }
+                }
+
+                Section {
+                    title: @tr("Language");
+                    LanguageChooser { }
+                }
+
+                Section {
+                    title: @tr("Notifications");
+                    NotificationOptions { }
+                }
+
+                Section {
+                    title: @tr("Desktop");
+                    DesktopOptions { }
+                }
+
+                Section {
+                    title: @tr("Security & devices");
+                    Text {
+                        text: @tr("Confirm this device, back up your messages and manage the devices where you are signed in.");
+                        color: Theme.text-secondary;
+                        font-size: Theme.font-size-body;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        alignment: start;
+                        Button {
+                            text: @tr("Open security settings");
+                            primary: false;
+                            clicked => { Security.open-settings(); }
+                        }
+                    }
+                }
+
+                Section {
+                    title: @tr("Account");
+                    Text {
+                        text: @tr("You are signed in as {}.", AppState.my-name);
+                        color: Theme.text-secondary;
+                        font-size: Theme.font-size-body;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: Theme.space-3;
+                        Button {
+                            text: @tr("Log out");
+                            primary: false;
+                            clicked => {
+                                Setup.settings-open = false;
+                                AppState.logout();
+                            }
+                        }
+
+                        Button {
+                            text: @tr("Run setup wizard again");
+                            primary: false;
+                            clicked => {
+                                Setup.settings-open = false;
+                                Setup.open();
+                            }
+                        }
+                    }
+                }
+                    }
+                }
+            }
+        }
+    }
+}

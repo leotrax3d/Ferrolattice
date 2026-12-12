@@ -1,0 +1,541 @@
+// Appearance controls shared by the setup wizard (first page) and Settings:
+// a live preview of a small chat, preset color dots, light/dark, free colors
+// and the chat background. Everything reads `Theme` and calls `Appearance`, so
+// both places stay in sync and changes show up immediately.
+
+import { Theme } from "globals.slint";
+import { Appearance } from "appearance_state.slint";
+import { Bubble, ChatWallpaper, ChipButton } from "components.slint";
+import { Icon, Icons } from "controls.slint";
+
+// Slider with a colored track and a round handle; `value` runs from 0 to 1.
+component HsvSlider inherits Rectangle {
+    in property <brush> track;
+    in property <string> label;
+    in-out property <float> value;
+    callback moved(float);
+    height: 22px;
+    border-radius: 11px;
+    background: root.track;
+    border-width: 1px;
+    border-color: Theme.divider;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: round(root.value * 100);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    accessible-value-step: 5;
+    accessible-action-increment => {
+        root.value = min(1.0, root.value + 0.05);
+        root.moved(root.value);
+    }
+    accessible-action-decrement => {
+        root.value = max(0.0, root.value - 0.05);
+        root.moved(root.value);
+    }
+
+    Rectangle {
+        x: root.value * (root.width - self.width);
+        y: (parent.height - self.height) / 2;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: Theme.surface;
+        border-width: 3px;
+        border-color: Theme.text-primary;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.value = clamp((self.mouse-x - 11px) / (root.width - 22px), 0.0, 1.0);
+                root.moved(root.value);
+            }
+        }
+        moved => {
+            if self.pressed {
+                root.value = clamp((self.mouse-x - 11px) / (root.width - 22px), 0.0, 1.0);
+                root.moved(root.value);
+            }
+        }
+    }
+}
+
+// Hue, saturation and brightness sliders for one color.
+component ColorPicker inherits VerticalLayout {
+    in property <color> initial;
+    in property <string> label;
+    callback picked(color);
+    property <float> hue;
+    property <float> sat;
+    property <float> val;
+    spacing: Theme.space-2;
+
+    init => {
+        root.hue = root.initial.to-hsv().hue / 360;
+        root.sat = root.initial.to-hsv().saturation;
+        root.val = root.initial.to-hsv().value;
+    }
+
+    function emit() {
+        root.picked(Colors.hsv(root.hue * 360, root.sat, root.val));
+    }
+
+    HsvSlider {
+        label: @tr("{}: hue", root.label);
+        value: root.hue;
+        track: @linear-gradient(90deg, Colors.hsv(0, 1, 1) 0%, Colors.hsv(60, 1, 1) 16.6%, Colors.hsv(120, 1, 1) 33.3%, Colors.hsv(180, 1, 1) 50%, Colors.hsv(240, 1, 1) 66.6%, Colors.hsv(300, 1, 1) 83.3%, Colors.hsv(360, 1, 1) 100%);
+        moved(v) => {
+            root.hue = v;
+            root.emit();
+        }
+    }
+
+    HsvSlider {
+        label: @tr("{}: saturation", root.label);
+        value: root.sat;
+        track: @linear-gradient(90deg, Colors.hsv(root.hue * 360, 0, root.val), Colors.hsv(root.hue * 360, 1, root.val));
+        moved(v) => {
+            root.sat = v;
+            root.emit();
+        }
+    }
+
+    HsvSlider {
+        label: @tr("{}: brightness", root.label);
+        value: root.val;
+        track: @linear-gradient(90deg, Colors.hsv(root.hue * 360, root.sat, 0), Colors.hsv(root.hue * 360, root.sat, 1));
+        moved(v) => {
+            root.val = v;
+            root.emit();
+        }
+    }
+}
+
+// One customizable color: swatch, name, and an expandable picker.
+component ColorRow inherits VerticalLayout {
+    // 0 accent, 1 own bubbles, 2 other bubbles, 3 background.
+    in property <int> role;
+    in property <string> label;
+    in property <color> current;
+    // The color was chosen by the user (else derived automatically).
+    in property <bool> custom: true;
+    property <bool> open: Appearance.editing == root.role;
+    spacing: Theme.space-2;
+
+    Rectangle {
+        height: 44px;
+        border-radius: Theme.radius-control;
+        background: row-touch.has-hover ? Theme.divider : transparent;
+        accessible-role: button;
+        accessible-label: root.label;
+        accessible-expandable: true;
+        accessible-expanded: root.open;
+        accessible-action-default => {
+            Appearance.editing = root.open ? -1 : root.role;
+        }
+
+        HorizontalLayout {
+            padding-left: Theme.space-2;
+            padding-right: Theme.space-2;
+            spacing: Theme.space-3;
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: 28px;
+                height: 28px;
+                border-radius: 14px;
+                background: root.current;
+                border-width: 1px;
+                border-color: Theme.text-secondary;
+            }
+
+            Text {
+                text: root.label;
+                color: Theme.text-primary;
+                font-size: Theme.font-size-body;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+
+            if !root.custom: Text {
+                text: @tr("Automatic");
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+                vertical-alignment: center;
+            }
+            if root.custom && root.role != 0: Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: 28px;
+                height: 28px;
+                border-radius: 14px;
+                background: reset-touch.has-hover ? Theme.divider : transparent;
+                accessible-role: button;
+                accessible-label: @tr("Use the automatic color for {}", root.label);
+                accessible-action-default => {
+                    Appearance.custom-reset(root.role);
+                }
+                Icon {
+                    commands: Icons.close;
+                    size: 16px;
+                    x: 6px;
+                    y: 6px;
+                }
+
+                reset-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Appearance.custom-reset(root.role);
+                    }
+                }
+            }
+            Icon {
+                y: (parent.height - self.height) / 2;
+                commands: root.open ? "M 6 15 L 12 9 L 18 15" : Icons.chevron-down;
+                size: 18px;
+            }
+        }
+
+        row-touch := TouchArea {
+            width: parent.width - (root.custom && root.role != 0 ? 64px : 0px);
+            mouse-cursor: pointer;
+            clicked => {
+                Appearance.editing = root.open ? -1 : root.role;
+            }
+        }
+    }
+
+    if root.open: ColorPicker {
+        initial: root.current;
+        label: root.label;
+        picked(c) => {
+            Appearance.custom-changed(root.role, c);
+        }
+    }
+}
+
+// Round preset button.
+component Dot inherits Rectangle {
+    in property <color> fill;
+    in property <bool> selected;
+    in property <string> label;
+    // Show a rainbow instead of a flat color (the "your own" entry).
+    in property <bool> rainbow: false;
+    callback clicked;
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    background: root.selected ? Theme.accent : transparent;
+    accessible-role: radio-button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    Rectangle {
+        x: 3px;
+        y: 3px;
+        width: parent.width - 6px;
+        height: parent.height - 6px;
+        border-radius: self.width / 2;
+        background: Theme.surface;
+        Rectangle {
+            x: 3px;
+            y: 3px;
+            width: parent.width - 6px;
+            height: parent.height - 6px;
+            border-radius: self.width / 2;
+            background: root.rainbow ? @conic-gradient(Colors.hsv(0, 0.7, 0.9) 0deg, Colors.hsv(60, 0.7, 0.9) 60deg, Colors.hsv(120, 0.7, 0.9) 120deg, Colors.hsv(180, 0.7, 0.9) 180deg, Colors.hsv(240, 0.7, 0.9) 240deg, Colors.hsv(300, 0.7, 0.9) 300deg, Colors.hsv(360, 0.7, 0.9) 360deg) : root.fill;
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// A small chat in the current colors and background.
+component ChatPreview inherits Rectangle {
+    border-radius: Theme.radius-bubble;
+    border-width: 1px;
+    border-color: Theme.divider;
+    clip: true;
+    background: Theme.sidebar;
+    accessible-role: image;
+    accessible-label: @tr("Preview of a chat in the chosen colors");
+
+    VerticalLayout {
+        Rectangle {
+            height: 48px;
+            background: Theme.sidebar;
+            HorizontalLayout {
+                padding-left: Theme.space-3;
+                padding-right: Theme.space-3;
+                spacing: Theme.space-3;
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 15px;
+                    background: Theme.accent;
+                }
+
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 90px;
+                    height: 10px;
+                    border-radius: 5px;
+                    background: Theme.text-primary;
+                    opacity: 0.7;
+                }
+            }
+
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.divider;
+            }
+        }
+
+        ChatWallpaper {
+            vertical-stretch: 1;
+            min-height: 150px;
+            VerticalLayout {
+                padding: Theme.space-4;
+                padding-left: Theme.space-5;
+                padding-right: Theme.space-5;
+                spacing: Theme.space-3;
+                alignment: end;
+                HorizontalLayout {
+                    alignment: start;
+                    Bubble {
+                        outgoing: false;
+                        Text {
+                            text: @tr("Lunch at noon?");
+                            color: Theme.text-primary;
+                            font-size: Theme.font-size-body;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    Bubble {
+                        outgoing: true;
+                        Text {
+                            text: @tr("Sounds good, see you there!");
+                            color: Theme.text-primary;
+                            font-size: Theme.font-size-body;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: start;
+                    Bubble {
+                        outgoing: false;
+                        tail: false;
+                        Text {
+                            text: @tr("I’ll bring the map.");
+                            color: Theme.text-primary;
+                            font-size: Theme.font-size-body;
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 52px;
+            background: Theme.sidebar;
+            Rectangle {
+                x: Theme.space-3;
+                y: 8px;
+                width: parent.width - 2 * Theme.space-3 - 44px;
+                height: 36px;
+                border-radius: 18px;
+                background: Theme.surface;
+                Text {
+                    x: Theme.space-4;
+                    text: @tr("Type a message");
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-size-body;
+                    vertical-alignment: center;
+                }
+            }
+
+            Rectangle {
+                x: parent.width - 44px;
+                y: 8px;
+                width: 36px;
+                height: 36px;
+                border-radius: 18px;
+                background: Theme.accent;
+                Icon {
+                    commands: Icons.send;
+                    filled: true;
+                    tint: Theme.accent-text;
+                    size: 18px;
+                    x: 9px;
+                    y: 9px;
+                }
+            }
+        }
+    }
+}
+
+component SectionLabel inherits Text {
+    color: Theme.text-secondary;
+    font-size: Theme.font-size-caption;
+    font-weight: Theme.font-weight-strong;
+}
+
+component Controls inherits VerticalLayout {
+    spacing: Theme.space-3;
+
+    SectionLabel { text: @tr("Colors"); }
+    HorizontalLayout {
+        spacing: Theme.space-1;
+        alignment: start;
+        for palette[i] in Theme.chat-palettes: Dot {
+            fill: palette.accent;
+            selected: Theme.scheme-index == i;
+            label: Appearance.scheme-label(palette.scheme-id);
+            clicked => { Appearance.scheme-selected(i); }
+        }
+        Dot {
+            rainbow: true;
+            selected: Theme.scheme-index >= Theme.chat-palettes.length;
+            label: Appearance.scheme-label("custom");
+            clicked => { Appearance.scheme-selected(Theme.chat-palettes.length); }
+        }
+    }
+    Text {
+        text: Theme.scheme-index >= Theme.chat-palettes.length ? Appearance.scheme-label("custom") : Appearance.scheme-label(Theme.chat-palettes[Theme.scheme-index].scheme-id);
+        color: Theme.text-primary;
+        font-size: Theme.font-size-body;
+    }
+
+    SectionLabel { text: @tr("Appearance"); }
+    HorizontalLayout {
+        spacing: Theme.space-2;
+        alignment: start;
+        ChipButton {
+            text: @tr("System");
+            selected: Theme.mode-index == 0;
+            clicked => { Appearance.mode-selected(0); }
+        }
+        ChipButton {
+            text: @tr("Light");
+            selected: Theme.mode-index == 1;
+            clicked => { Appearance.mode-selected(1); }
+        }
+        ChipButton {
+            text: @tr("Dark");
+            selected: Theme.mode-index == 2;
+            clicked => { Appearance.mode-selected(2); }
+        }
+    }
+
+    SectionLabel { text: @tr("Your own colors"); }
+    ColorRow {
+        role: 0;
+        label: @tr("Accent color");
+        current: Theme.accent;
+    }
+    ColorRow {
+        role: 1;
+        label: @tr("Your messages");
+        current: Theme.bubble-outgoing;
+        custom: Appearance.has-outgoing;
+    }
+    ColorRow {
+        role: 2;
+        label: @tr("Messages from others");
+        current: Theme.bubble-incoming;
+        custom: Appearance.has-incoming;
+    }
+    ColorRow {
+        role: 3;
+        label: @tr("Chat background");
+        current: Theme.background;
+        custom: Appearance.has-background;
+    }
+
+    SectionLabel { text: @tr("Chat wallpaper"); }
+    HorizontalLayout {
+        spacing: Theme.space-2;
+        alignment: start;
+        ChipButton {
+            text: @tr("Doodles");
+            selected: Theme.chat-wallpaper-kind == 0;
+            clicked => { Appearance.wallpaper-selected(0); }
+        }
+        ChipButton {
+            text: @tr("Gradient");
+            selected: Theme.chat-wallpaper-kind == 1;
+            clicked => { Appearance.wallpaper-selected(1); }
+        }
+        ChipButton {
+            text: @tr("Plain");
+            selected: Theme.chat-wallpaper-kind == 2;
+            clicked => { Appearance.wallpaper-selected(2); }
+        }
+        ChipButton {
+            text: @tr("Lattice");
+            selected: Theme.chat-wallpaper-kind == 3;
+            clicked => { Appearance.wallpaper-selected(3); }
+        }
+    }
+    if Theme.chat-wallpaper-kind != 2: VerticalLayout {
+        spacing: Theme.space-2;
+        Text {
+            text: @tr("Strength");
+            color: Theme.text-primary;
+            font-size: Theme.font-size-body;
+        }
+        HsvSlider {
+            label: @tr("Wallpaper strength");
+            value: Theme.chat-wallpaper-strength;
+            track: @linear-gradient(90deg, Theme.divider, Theme.accent);
+            moved(v) => { Appearance.strength-changed(v); }
+        }
+    }
+}
+
+// Preview next to the controls when there is room, else above them.
+export component AppearancePanel inherits Rectangle {
+    // Preview beside the controls; decided by the parent from the window size.
+    in property <bool> wide: false;
+    preferred-height: layout.preferred-height;
+
+    layout := HorizontalLayout {
+        spacing: Theme.space-6;
+        if root.wide: VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 300px;
+            alignment: start;
+            ChatPreview {
+                height: 420px;
+            }
+        }
+        if root.wide: Controls {
+            min-width: 330px;
+            max-width: 330px;
+            horizontal-stretch: 0;
+        }
+        if !root.wide: VerticalLayout {
+            spacing: Theme.space-4;
+            ChatPreview {
+                height: 270px;
+            }
+            Controls { }
+        }
+    }
+}

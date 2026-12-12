@@ -1,0 +1,93 @@
+// Option groups used by both the setup wizard and the settings page, so the
+// two always show the same controls.
+
+import { Theme } from "globals.slint";
+import { BusyLine, SwitchRow } from "controls.slint";
+import { ChipButton } from "components.slint";
+import { Setup } from "setup_state.slint";
+
+component Hint inherits Text {
+    color: Theme.text-secondary;
+    font-size: Theme.font-size-body;
+    wrap: word-wrap;
+}
+
+export component LanguageChooser inherits HorizontalLayout {
+    spacing: Theme.space-3;
+    alignment: start;
+    ChipButton {
+        text: @tr("English");
+        selected: !Setup.german;
+        clicked => { Setup.language-selected(false); }
+    }
+    ChipButton {
+        text: @tr("Deutsch");
+        selected: Setup.german;
+        clicked => { Setup.language-selected(true); }
+    }
+}
+
+export component NotificationOptions inherits VerticalLayout {
+    spacing: Theme.space-3;
+    SwitchRow {
+        label: @tr("Desktop notifications");
+        checked: Setup.notifications;
+        toggled => {
+            Setup.notifications = !Setup.notifications;
+            Setup.options-changed();
+        }
+    }
+    SwitchRow {
+        label: @tr("Notification sound");
+        checked: Setup.sound;
+        enabled: Setup.notifications;
+        toggled => {
+            Setup.sound = !Setup.sound;
+            Setup.options-changed();
+        }
+    }
+    SwitchRow {
+        label: @tr("Show message text in notifications");
+        checked: Setup.preview;
+        enabled: Setup.notifications;
+        toggled => {
+            Setup.preview = !Setup.preview;
+            Setup.options-changed();
+        }
+    }
+}
+
+export component DesktopOptions inherits VerticalLayout {
+    spacing: Theme.space-3;
+    SwitchRow {
+        label: @tr("Start Ferrolattice when you sign in to your computer");
+        checked: Setup.autostart;
+        enabled: !Setup.autostart-pending;
+        toggled => { Setup.toggle-autostart(); }
+    }
+    SwitchRow {
+        label: @tr("Start minimized in the tray");
+        checked: Setup.start-minimized;
+        enabled: !Setup.autostart-pending && Setup.tray-available;
+        toggled => { Setup.toggle-start-minimized(); }
+    }
+    if Setup.autostart-pending: BusyLine {
+        label: @tr("Waiting for your system to confirm…");
+    }
+    if Setup.autostart-error: Hint {
+        text: @tr("Could not change automatic startup. Check your system settings.");
+        color: Theme.accent;
+    }
+    SwitchRow {
+        label: @tr("Keep running in the tray when the window closes");
+        checked: Setup.close-to-tray && Setup.tray-available;
+        enabled: Setup.tray-available;
+        toggled => {
+            Setup.close-to-tray = !Setup.close-to-tray;
+            Setup.options-changed();
+        }
+    }
+    if !Setup.tray-available: Hint {
+        text: @tr("No system tray detected. Ferrolattice will open in a window.");
+    }
+}

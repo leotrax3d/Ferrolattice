@@ -43,6 +43,8 @@ export global AppState {
     // Connection and errors (a `UserError` kind, 0 = none; see `error-text` in
     // errors.slint).
     in-out property <bool> offline: false;
+    // The chat list is still being fetched after sign-in (shows placeholders).
+    in-out property <bool> rooms-loading: false;
     in-out property <int> error-code: 0;
 
     // Login.

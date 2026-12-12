@@ -3,7 +3,7 @@
 
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
-import { Avatar, Button, Icon, IconButton, Icons, TextField } from "controls.slint";
+import { Avatar, Button, Icon, IconButton, Icons, Spinner, TextField } from "controls.slint";
 import { AppState } from "state.slint";
 import { TimelineRow } from "models.slint";
 
@@ -653,12 +653,12 @@ component ImageViewer inherits Rectangle {
         x: (root.width - self.width) / 2 + root.pan-x;
         y: 56px + (root.avail-h + 24px - self.height) / 2 + root.pan-y;
     }
-    if AppState.viewer-loading: Text {
-        text: @tr("Loading…");
-        color: #ffffff;
-        font-size: Theme.font-size-title;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    if AppState.viewer-loading: Spinner {
+        size: 36px;
+        tint: #ffffff;
+        label: @tr("Loading…");
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
     }
     // Drag to move, wheel to zoom, double click to switch between fit and 2x.
     TouchArea {
