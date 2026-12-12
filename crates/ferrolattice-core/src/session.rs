@@ -44,7 +44,7 @@ const REDIRECT_PAGE: &str = "<!DOCTYPE html><html><head><meta charset=\"utf-8\">
 <p>Anmeldung abgeschlossen. Du kannst diesen Tab schließen und zu Ferrolattice zurückkehren.</p>\
 </body></html>";
 /// Home page announced during OAuth 2.0 client registration.
-const CLIENT_URI: &str = "https://github.com/ferrolattice/ferrolattice";
+const CLIENT_URI: &str = "https://github.com/leotrax3d/ferrolattice";
 
 /// Non-secret description of the stored session (`session.json`).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
