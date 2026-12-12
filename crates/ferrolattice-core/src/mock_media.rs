@@ -39,26 +39,30 @@ const FILES: [(&str, &str, u64); 3] = [
     ("notes.txt", "text/plain", 1_843),
 ];
 
-/// Generated files, created on first use and removed at the end.
+/// Generated files, created on first use and removed at the end. They live
+/// in a fresh private temp folder (random name, mode 0700), never in a
+/// predictable path in the shared temp directory.
 #[derive(Default)]
 pub(super) struct Files {
-    dir: Option<PathBuf>,
+    dir: Option<tempfile::TempDir>,
 }
 
 impl Files {
     fn dir(&mut self) -> &Path {
-        self.dir.get_or_insert_with(|| {
-            let dir =
-                std::env::temp_dir().join(format!("ferrolattice-mock-{}", std::process::id()));
-            let _ = std::fs::create_dir_all(&dir);
-            dir
-        })
+        if self.dir.is_none() {
+            self.dir = tempfile::Builder::new()
+                .prefix("ferrolattice-mock-")
+                .tempdir()
+                .ok();
+        }
+        // An unusable temp folder only costs the mock its pictures.
+        self.dir
+            .as_ref()
+            .map_or_else(|| Path::new("/nonexistent"), tempfile::TempDir::path)
     }
 
     pub(super) fn cleanup(&mut self) {
-        if let Some(dir) = self.dir.take() {
-            let _ = std::fs::remove_dir_all(dir);
-        }
+        self.dir = None;
     }
 
     /// Writes (once) and returns `(thumbnail, full)` of picture `n`.

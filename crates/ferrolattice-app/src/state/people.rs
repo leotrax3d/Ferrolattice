@@ -180,11 +180,7 @@ pub fn install(window: &MainWindow) {
             ui.start_direct_chat(&user_id);
         });
     });
-    people.on_open_link(|url| {
-        if url.starts_with("https://") || url.starts_with("http://") {
-            crate::platform::open_path(std::path::Path::new(url.as_str()));
-        }
-    });
+    people.on_open_link(|url| crate::platform::open_url(url.as_str()));
     super::composer_extras::install(&people);
 }
 

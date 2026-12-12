@@ -72,6 +72,22 @@ impl BackendConfig {
     pub(crate) fn media_dir(&self) -> PathBuf {
         self.cache_dir.join("media")
     }
+
+    /// Creates the data and cache directories and restricts them to the
+    /// current user (mode 0700 on Unix; Windows profile folders already are
+    /// private). The cache holds decrypted media and the data directory the
+    /// stores, so other local users must not even list them.
+    pub(crate) async fn prepare_dirs(&self) -> std::io::Result<()> {
+        for dir in [&self.data_dir, &self.cache_dir] {
+            tokio::fs::create_dir_all(dir).await?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt as _;
+                tokio::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).await?;
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Storage for the per-session secret (store passphrase + tokens).
@@ -197,5 +213,20 @@ mod tests {
         assert!(config.session_file().starts_with("/tmp/x"));
         assert!(config.store_dir("abc").starts_with("/tmp/x"));
         assert!(config.avatar_dir().starts_with("/tmp/x"));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn prepared_dirs_are_private() -> Result<(), CoreError> {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir()?;
+        let config = BackendConfig::in_dir(dir.path());
+        std::fs::create_dir_all(&config.cache_dir)?;
+        std::fs::set_permissions(&config.cache_dir, std::fs::Permissions::from_mode(0o755))?;
+        config.prepare_dirs().await?;
+        for path in [&config.data_dir, &config.cache_dir] {
+            assert_eq!(std::fs::metadata(path)?.permissions().mode() & 0o777, 0o700);
+        }
+        Ok(())
     }
 }

@@ -5,6 +5,9 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ferrolattice-app 0.1.0\n"
+"PO-Revision-Date: 2026-12-12 20:00+0100\n"
+"Last-Translator: Ferrolattice contributors\n"
+"Language-Team: German\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -20,11 +23,6 @@ msgstr "Gestern"
 msgctxt "RoomItem"
 msgid "Invitation from {}"
 msgstr "Einladung von {}"
-
-#: ui/chat_list.slint
-msgctxt "RoomItem"
-msgid "Photo, video or file"
-msgstr "Foto, Video oder Datei"
 
 #: ui/chat_list.slint
 msgctxt "RoomItem"
@@ -86,11 +84,6 @@ msgctxt "ChatList"
 msgid "No chats yet"
 msgstr "Noch keine Chats"
 
-#: ui/chat_list.slint
-msgctxt "ChatList"
-msgid "Log out"
-msgstr "Abmelden"
-
 #: ui/chat_view.slint
 msgctxt "EmptyState"
 msgid "Select a chat on the left to start messaging."
@@ -150,11 +143,6 @@ msgstr "Annehmen"
 msgctxt "InvitePane"
 msgid "Decline"
 msgstr "Ablehnen"
-
-#: ui/composer.slint
-msgctxt "Composer"
-msgid "Emoji"
-msgstr "Emoji"
 
 #: ui/composer.slint
 msgctxt "Composer"
@@ -508,18 +496,8 @@ msgstr "Dieser Chat wurde aktualisiert"
 
 #: ui/timeline.slint
 msgctxt "Texts"
-msgid "Photo, video or file: {}"
-msgstr "Foto, Video oder Datei: {}"
-
-#: ui/timeline.slint
-msgctxt "Texts"
 msgid "This message was deleted"
 msgstr "Diese Nachricht wurde gelöscht"
-
-#: ui/timeline.slint
-msgctxt "Texts"
-msgid "This message could not be decrypted"
-msgstr "Diese Nachricht konnte nicht entschlüsselt werden"
 
 #: ui/timeline.slint
 msgctxt "Texts"
@@ -1521,11 +1499,6 @@ msgctxt "PasswordCard"
 msgid "Sign out"
 msgstr "Abmelden"
 
-#: ui/chat_list.slint
-msgctxt "ChatList"
-msgid "Security & devices"
-msgstr "Sicherheit und Geräte"
-
 #: ui/timeline.slint
 msgctxt "TimelineRowView"
 msgid "Why?"
@@ -1570,76 +1543,6 @@ msgstr ""
 msgctxt "SettingsCard"
 msgid "Open setup wizard"
 msgstr "Einrichtungsassistent öffnen"
-
-#: ui/setup.slint
-msgctxt "WelcomeStep"
-msgid "Choose the language you want to use in Ferrolattice."
-msgstr "Wähle die Sprache für Ferrolattice."
-
-#: ui/setup.slint
-msgctxt "WelcomeStep"
-msgid "English"
-msgstr "English"
-
-#: ui/setup.slint
-msgctxt "WelcomeStep"
-msgid "Deutsch"
-msgstr "Deutsch"
-
-#: ui/setup.slint
-msgctxt "SchemeTile"
-msgid "Are you free?"
-msgstr "Hast du Zeit?"
-
-#: ui/setup.slint
-msgctxt "SchemeTile"
-msgid "Yes!"
-msgstr "Ja!"
-
-#: ui/setup.slint
-msgctxt "SchemeTile"
-msgid "Rust & Copper"
-msgstr "Rost und Kupfer"
-
-#: ui/setup.slint
-msgctxt "SchemeTile"
-msgid "Petrol"
-msgstr "Petrol"
-
-#: ui/setup.slint
-msgctxt "SchemeTile"
-msgid "Violet"
-msgstr "Violett"
-
-#: ui/setup.slint
-msgctxt "SchemeTile"
-msgid "Blue"
-msgstr "Blau"
-
-#: ui/setup.slint
-msgctxt "SchemeTile"
-msgid "Forest Green"
-msgstr "Waldgrün"
-
-#: ui/setup.slint
-msgctxt "SchemeTile"
-msgid "Graphite"
-msgstr "Graphit"
-
-#: ui/setup.slint
-msgctxt "AppearanceStep"
-msgid "System"
-msgstr "System"
-
-#: ui/setup.slint
-msgctxt "AppearanceStep"
-msgid "Light"
-msgstr "Hell"
-
-#: ui/setup.slint
-msgctxt "AppearanceStep"
-msgid "Dark"
-msgstr "Dunkel"
 
 #: ui/setup.slint
 msgctxt "SecurityStep"
@@ -1705,51 +1608,6 @@ msgid "Setting up your backup…"
 msgstr "Sicherung wird eingerichtet …"
 
 #: ui/setup.slint
-msgctxt "OptionRow"
-msgid "On"
-msgstr "An"
-
-#: ui/setup.slint
-msgctxt "OptionRow"
-msgid "Off"
-msgstr "Aus"
-
-#: ui/setup.slint
-msgctxt "OptionRow"
-msgid "{}: On"
-msgstr "{}: An"
-
-#: ui/setup.slint
-msgctxt "OptionRow"
-msgid "{}: Off"
-msgstr "{}: Aus"
-
-#: ui/setup.slint
-msgctxt "NotificationStep"
-msgid "Desktop notifications"
-msgstr "Desktop-Benachrichtigungen"
-
-#: ui/setup.slint
-msgctxt "NotificationStep"
-msgid "Notification sound"
-msgstr "Benachrichtigungston"
-
-#: ui/setup.slint
-msgctxt "NotificationStep"
-msgid "Show message text in notifications"
-msgstr "Nachrichtentext in Benachrichtigungen anzeigen"
-
-#: ui/setup.slint
-msgctxt "NotificationStep"
-msgid "Start minimized in the tray when you sign in to your computer"
-msgstr "Bei der Systemanmeldung minimiert im Infobereich starten"
-
-#: ui/setup.slint
-msgctxt "SetupWizard"
-msgid "Step {} of 6"
-msgstr "Schritt {} von 6"
-
-#: ui/setup.slint
 msgctxt "SetupWizard"
 msgid "Welcome to Ferrolattice"
 msgstr "Willkommen bei Ferrolattice"
@@ -1758,11 +1616,6 @@ msgstr "Willkommen bei Ferrolattice"
 msgctxt "SetupWizard"
 msgid "Connect your Matrix account"
 msgstr "Verbinde dein Matrix-Konto"
-
-#: ui/setup.slint
-msgctxt "SetupWizard"
-msgid "Appearance"
-msgstr "Darstellung"
 
 #: ui/setup.slint
 msgctxt "SetupWizard"
@@ -1824,23 +1677,6 @@ msgstr "Fertig"
 msgctxt "SetupWizard"
 msgid "Next"
 msgstr "Weiter"
-
-#: ui/login.slint
-msgctxt "LoginPage"
-msgid "Sign in to Ferrolattice"
-msgstr "Bei Ferrolattice anmelden"
-
-#: ui/login.slint
-msgctxt "LoginPage"
-msgid "Server"
-msgstr "Server"
-
-#: ui/login.slint
-msgctxt "LoginPage"
-msgid "Finish signing in in your browser. If it did not open, copy this link:"
-msgstr ""
-"Schließe die Anmeldung im Browser ab. Falls er sich nicht geöffnet hat, "
-"kopiere diesen Link:"
 
 #: ui/chat_list.slint
 msgctxt "RoomItem"
@@ -2105,31 +1941,6 @@ msgstr "Du wurdest erwähnt"
 msgctxt "Setup"
 msgid "New message"
 msgstr "Neue Nachricht"
-
-msgctxt "NotificationStep"
-msgid "Waiting for your system to confirm…"
-msgstr "Warte auf die Bestätigung des Systems…"
-
-msgctxt "NotificationStep"
-msgid "Could not change automatic startup. Check your system settings."
-msgstr ""
-"Der Autostart konnte nicht geändert werden. Prüfe deine Systemeinstellungen."
-
-msgctxt "NotificationStep"
-msgid "Keep running in the tray when the window closes"
-msgstr "Nach dem Schließen des Fensters im Infobereich weiterlaufen"
-
-msgctxt "NotificationStep"
-msgid "No system tray detected. Ferrolattice will open in a window."
-msgstr "Kein Infobereich erkannt. Ferrolattice startet in einem Fenster."
-
-msgctxt "ChatHeader"
-msgid "Mute chat"
-msgstr "Chat stummschalten"
-
-msgctxt "ChatHeader"
-msgid "Unmute chat"
-msgstr "Stummschaltung aufheben"
 
 #: ui/errors.slint
 msgctxt "Errors"
@@ -2768,51 +2579,6 @@ msgstr "Chat verlassen"
 msgctxt "Errors"
 msgid "You could not leave this chat. Please try again."
 msgstr "Du konntest den Chat nicht verlassen. Bitte versuche es noch einmal."
-
-#: ui/*.slint
-msgctxt "VideoViewer"
-msgid "Loading…"
-msgstr "Wird geladen…"
-
-#: ui/*.slint
-msgctxt "VideoViewer"
-msgid "Save as…"
-msgstr "Speichern unter…"
-
-#: ui/*.slint
-msgctxt "VideoViewer"
-msgid "Full screen"
-msgstr "Vollbild"
-
-#: ui/*.slint
-msgctxt "VideoViewer"
-msgid "Leave full screen"
-msgstr "Vollbild beenden"
-
-#: ui/*.slint
-msgctxt "VideoViewer"
-msgid "Close"
-msgstr "Schließen"
-
-#: ui/*.slint
-msgctxt "VideoViewer"
-msgid "Pause"
-msgstr "Pause"
-
-#: ui/*.slint
-msgctxt "VideoViewer"
-msgid "Play"
-msgstr "Abspielen"
-
-#: ui/*.slint
-msgctxt "VideoViewer"
-msgid "Mute"
-msgstr "Stummschalten"
-
-#: ui/*.slint
-msgctxt "VideoViewer"
-msgid "Unmute"
-msgstr "Ton einschalten"
 
 msgctxt "Timeline"
 msgid "Jump to latest message"

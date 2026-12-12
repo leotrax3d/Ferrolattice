@@ -287,6 +287,9 @@ async fn run(
         session: None,
     };
 
+    if let Err(error) = backend.config.prepare_dirs().await {
+        tracing::warn!(%error, "could not create private data directories");
+    }
     if backend.events.emit(Event::Ready) {
         backend.start_restore().await;
         loop {

@@ -8,8 +8,33 @@ use std::{
     process::Command,
 };
 
-/// Opens a file with the program the system has chosen for it.
+/// File types that run code when "opened" (programs, scripts, shortcuts,
+/// installers, disk images that auto-mount). Received files of these types
+/// are only shown in the file manager, never opened with one click.
+const RISKY_EXTENSIONS: &str = "\
+    ade adp app appimage application appref-ms appx appxbundle bat bin cab chm cmd com cpl \
+    crx deb desktop diagcab dll dmg docm exe flatpakref gadget hta inf ins iso img isp jar \
+    jnlp js jse ksh library-ms lnk mde msc msh msi msix msixbundle msp mst pif pl ps1 ps1xml \
+    ps2 psc1 psm1 py pyw rb reg rpm run scf scr sct search-ms settingcontent-ms sh shb shs \
+    snap sys url vb vbe vbs vhd vhdx website ws wsc wsf wsh xbap xlsm xll zsh";
+
+fn is_risky(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+        RISKY_EXTENSIONS
+            .split_whitespace()
+            .any(|r| r.eq_ignore_ascii_case(e))
+    })
+}
+
+/// Opens a received or downloaded file with the program the system has
+/// chosen for it. Files that could run code are shown in the file manager
+/// instead, so a click on an attachment never starts a program.
 pub fn open_path(path: &Path) {
+    if is_risky(path) {
+        tracing::info!("not opening a file type that can run code; showing it instead");
+        show_in_folder(path);
+        return;
+    }
     #[cfg(windows)]
     let result = Command::new("explorer").arg(path).spawn();
     #[cfg(not(windows))]
@@ -21,6 +46,21 @@ pub fn open_path(path: &Path) {
         .spawn();
     if let Err(error) = result {
         tracing::warn!(%error, "could not open a file");
+    }
+}
+
+/// Opens an `http(s)` link in the browser; other schemes are ignored. The
+/// link is parsed and re-serialised first, so the browser gets a
+/// well-formed, percent-encoded URL and never an argument or a local path.
+pub fn open_url(link: &str) {
+    let Ok(url) = url::Url::parse(link.trim()) else {
+        return;
+    };
+    if !matches!(url.scheme(), "http" | "https") || url.host().is_none() {
+        return;
+    }
+    if let Err(error) = webbrowser::open(url.as_str()) {
+        tracing::warn!(%error, "could not open a link");
     }
 }
 
@@ -127,4 +167,19 @@ pub fn prefers_reduced_motion() -> bool {
         }
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn programs_and_scripts_are_risky() {
+        assert!(is_risky(Path::new("/c/files/x/Invoice.PDF.exe")));
+        assert!(is_risky(Path::new("/c/files/x/run.desktop")));
+        assert!(is_risky(Path::new("/c/files/x/setup.msi")));
+        assert!(!is_risky(Path::new("/c/files/x/report.pdf")));
+        assert!(!is_risky(Path::new("/c/files/x/clip.mp4")));
+        assert!(!is_risky(Path::new("/c/files/x/README")));
+    }
 }
