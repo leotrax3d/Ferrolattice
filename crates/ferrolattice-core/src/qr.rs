@@ -300,6 +300,7 @@ fn grant_error(error: &QRCodeGrantLoginError) -> UserError {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used, clippy::cast_possible_truncation)]
 mod tests {
     use super::*;
 

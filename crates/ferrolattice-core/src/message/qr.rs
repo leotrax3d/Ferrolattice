@@ -15,7 +15,7 @@ use std::fmt;
 use crate::{Text, UserError};
 
 /// A request of the QR flows after they were started.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum QrCommand {
     /// Let a new device sign in with a QR code shown by this device. Needs a
@@ -131,6 +131,7 @@ impl fmt::Debug for QrImage {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used, clippy::cast_possible_truncation)]
 mod tests {
     use super::*;
 

@@ -29,6 +29,7 @@ mod dialog {
     pub const PERSON: i32 = 6;
     pub const SETTINGS: i32 = 7;
     pub const PASSWORD: i32 = 8;
+    pub const LINK_DEVICE: i32 = 9;
     pub const UTD: i32 = 5;
 }
 
@@ -321,6 +322,9 @@ impl Ui {
                 s.set_saved_path(SharedString::new());
                 s.set_save_state(0);
             });
+        }
+        if current == dialog::LINK_DEVICE {
+            self.qr_cancel();
         }
         self.show_dialog(dialog::NONE);
     }

@@ -1,0 +1,168 @@
+// QR code sign-in (shown by the login page) and "Link a new device" (a
+// dialog of Security & devices). Both use the same panel; the text depends on
+// `Qr.flow`. State comes from src/state/qr.rs.
+
+import { Theme } from "globals.slint";
+import { BusyLine, Button, TextField } from "controls.slint";
+import { Errors } from "errors.slint";
+
+export global Qr {
+    // The server of the login page supports QR code sign-in.
+    in-out property <bool> login-available: false;
+    // 0 no flow, 1 this device signs in, 2 this device links a new one.
+    in-out property <int> flow: 0;
+    // 0 none, 1 starting, 2 show code, 3 enter check code, 4 wait for the other
+    // device (sign-in), 5 approve in the browser (linking), 6 transferring
+    // keys, 7 done, 8 failed.
+    in-out property <int> step: 0;
+    in-out property <image> code;
+    // Sign-in: code to compare with the other device.
+    in-out property <string> user-code;
+    // Linking: approval link.
+    in-out property <string> url;
+    // `Errors` code of a failure.
+    in-out property <int> error: 0;
+    // An answer was sent, waiting for the next step.
+    in-out property <bool> busy: false;
+    // The typed check code was not two digits.
+    in-out property <bool> input-error: false;
+    // A sign-in by QR code is running (the login page shows the panel).
+    out property <bool> sign-in-active: root.flow == 1 && root.step != 0;
+
+    callback start-sign-in(string);
+    callback start-link();
+    callback submit-code(string);
+    callback confirm-approval();
+    callback cancel();
+}
+
+component Note inherits Text {
+    color: Theme.text-secondary;
+    font-size: Theme.font-size-body;
+    wrap: word-wrap;
+}
+
+export component QrPanel inherits VerticalLayout {
+    // Linking shows a Close button after the end; sign-in leaves via Cancel.
+    callback close();
+    spacing: Theme.space-3;
+    alignment: start;
+
+    Text {
+        text: Qr.flow == 1 ? @tr("Sign in with QR code") : @tr("Link a new device");
+        color: Theme.text-primary;
+        font-size: Theme.font-size-headline;
+        font-weight: Theme.font-weight-strong;
+        wrap: word-wrap;
+    }
+
+    if Qr.step == 1: BusyLine {
+        label: @tr("Preparing the QR code…");
+    }
+
+    if Qr.step == 2: Note {
+        text: Qr.flow == 1 ? @tr("On a device where you are already signed in, open the Matrix app, look for the option to link a new device, and scan this code.") : @tr("On the new device, choose to sign in with a QR code and scan this code.");
+    }
+    if Qr.step == 2: HorizontalLayout {
+        alignment: center;
+        Image {
+            source: Qr.code;
+            width: 240px;
+            height: 240px;
+            image-fit: contain;
+            image-rendering: pixelated;
+            accessible-role: image;
+            accessible-label: @tr("QR code to scan with your other device");
+        }
+    }
+    if Qr.step == 2: BusyLine {
+        label: @tr("Waiting for the other device…");
+    }
+
+    if Qr.step == 3: Note {
+        text: @tr("The code was scanned. The other device now shows a number with two digits. Enter it here to make sure both devices belong together.");
+    }
+    if Qr.step == 3: TextField {
+        text: "";
+        placeholder: @tr("Two digits");
+        enabled: !Qr.busy;
+        edited => { Qr.input-error = false; }
+        accepted(t) => { Qr.submit-code(t); }
+    }
+    if Qr.step == 3 && Qr.input-error: Note {
+        text: @tr("Please enter the two digits shown on the other device.");
+        color: Theme.accent;
+    }
+    if Qr.step == 3 && Qr.busy: BusyLine {
+        label: @tr("Checking…");
+    }
+
+    if Qr.step == 4: Note {
+        text: @tr("Now confirm the sign-in on your other device. Check that it shows this code:");
+    }
+    if Qr.step == 4 && Qr.user-code != "": Text {
+        text: Qr.user-code;
+        color: Theme.text-primary;
+        font-size: Theme.font-size-title;
+        font-weight: Theme.font-weight-strong;
+        horizontal-alignment: center;
+    }
+    if Qr.step == 4: BusyLine {
+        label: @tr("Waiting for your confirmation…");
+    }
+
+    if Qr.step == 5: Note {
+        text: @tr("Your browser opened a page to approve the new device. Check that the code there matches the one on the new device, approve it, then come back here.");
+    }
+    if Qr.step == 5: Note {
+        text: @tr("If the page did not open, copy this link:");
+    }
+    if Qr.step == 5: TextInput {
+        text: Qr.url;
+        read-only: true;
+        wrap: word-wrap;
+        color: Theme.text-primary;
+        font-size: Theme.font-size-caption;
+    }
+    if Qr.step == 5: Button {
+        text: @tr("I approved it");
+        enabled: !Qr.busy;
+        clicked => { Qr.confirm-approval(); }
+    }
+
+    if Qr.step == 6: BusyLine {
+        label: @tr("Transferring your encryption keys…");
+    }
+    if Qr.step == 6: Note {
+        text: @tr("This makes the new device confirmed, so it can read your encrypted messages.");
+    }
+
+    if Qr.step == 7: Note {
+        text: Qr.flow == 1 ? @tr("Signed in. Your encryption keys have been transferred.") : @tr("The new device is signed in and confirmed.");
+    }
+
+    if Qr.step == 8: Text {
+        text: Errors.text(Qr.error);
+        color: Theme.accent;
+        font-size: Theme.font-size-body;
+        font-weight: Theme.font-weight-strong;
+        wrap: word-wrap;
+    }
+
+    HorizontalLayout {
+        alignment: end;
+        spacing: Theme.space-3;
+        if Qr.flow == 2 && (Qr.step == 8): Button {
+            text: @tr("Try again");
+            clicked => { Qr.start-link(); }
+        }
+        Button {
+            text: (Qr.step == 7 || Qr.step == 8) ? @tr("Close") : @tr("Cancel");
+            primary: false;
+            clicked => {
+                Qr.cancel();
+                root.close();
+            }
+        }
+    }
+}
