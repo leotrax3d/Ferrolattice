@@ -6,15 +6,18 @@
 // The backend must never panic on bad input or I/O; return `CoreError` instead.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-// The Matrix SDK is wired in with the Matrix step (Prompt 3). It is already a
-// dependency so that the full tree is built and checked on every platform in CI.
-use matrix_sdk as _;
-use matrix_sdk_ui as _;
-
+mod avatars;
 mod backend;
+mod config;
+mod convert;
 mod error;
 mod message;
+mod room;
+mod room_list;
+mod session;
+mod text;
 
-pub use backend::{BackendHandle, EventReceiver, spawn};
-pub use error::CoreError;
-pub use message::{Command, Event};
+pub use backend::{BackendHandle, EventReceiver, spawn, spawn_with};
+pub use config::{BackendConfig, MemorySecrets, SecretStorage};
+pub use error::{CoreError, UserError};
+pub use message::*;

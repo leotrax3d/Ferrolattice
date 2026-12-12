@@ -14,9 +14,16 @@ publish = false
 ferrolattice-core = { path = "crates/ferrolattice-core" }
 
 anyhow = "1.0.105"
+directories = "6.0.0"
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+getrandom = "0.4.4"
+# Default `v1` feature: Secret Service (zbus) on Linux, Credential Manager on Windows.
+keyring = "4.2.0"
 # Default features (E2EE, automatic room key forwarding, SQLite store, rustls with
 # aws-lc-rs) plus a bundled SQLite, so Windows does not need a system libsqlite3.
-matrix-sdk = { version = "0.20.0", features = ["bundled-sqlite"] }
+# `markdown` formats sent messages, `sso-login` adds the localhost redirect
+# listener used by both legacy SSO and OAuth 2.0 (OIDC) logins.
+matrix-sdk = { version = "0.20.0", features = ["bundled-sqlite", "markdown", "sso-login"] }
 matrix-sdk-ui = "0.20.0"
 slint = { version = "1.19.1", default-features = false, features = [
     "std",
@@ -25,11 +32,16 @@ slint = { version = "1.19.1", default-features = false, features = [
     "renderer-software",
     "accessibility",
 ] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 slint-build = "1.19.1"
+tempfile = "3.27.0"
 thiserror = "2.0.21"
 tokio = { version = "1.54.2", default-features = false }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "env-filter", "ansi"] }
+url = "2.5.9"
+webbrowser = "1.2.8"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

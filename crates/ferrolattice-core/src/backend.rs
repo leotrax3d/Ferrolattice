@@ -1,13 +1,43 @@
 //! The backend thread: its own tokio runtime, fed by a command channel and
 //! reporting through an event channel.
 
-use std::thread::{self, JoinHandle};
+use std::{
+    future::Future,
+    pin::pin,
+    sync::Arc,
+    thread::{self, JoinHandle},
+    time::Duration,
+};
 
-use tokio::sync::mpsc;
+use futures_util::StreamExt as _;
+use matrix_sdk::{
+    Client, SessionChange,
+    config::SyncSettings,
+    ruma::{
+        RoomId,
+        api::client::{filter::FilterDefinition, sync::sync_events::v3::Filter},
+    },
+    sliding_sync::Version as SlidingSyncVersion,
+};
+use matrix_sdk_ui::sync_service::{self, SyncService};
+use tokio::{sync::mpsc, task::JoinHandle as TaskHandle};
 
-use crate::{Command, CoreError, Event};
+use crate::{
+    BackendConfig, Command, CoreError, Event, SessionInfo, SessionState, SyncMode, SyncState,
+    UserError,
+    avatars::Avatars,
+    room::{self, OpenRoom},
+    room_list,
+    session::{self, SessionMeta},
+};
 
 const THREAD_NAME: &str = "ferrolattice-backend";
+/// Upper bound for network calls the main loop waits for (logout).
+const NETWORK_TIMEOUT: Duration = Duration::from_secs(15);
+/// Long-poll timeout of classic sync.
+const CLASSIC_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
+/// Longest wait between sync retries while offline.
+const MAX_RETRY_DELAY: Duration = Duration::from_secs(60);
 
 /// Receiving end of the backend's event channel.
 ///
@@ -25,21 +55,32 @@ pub struct BackendHandle {
     thread: Option<JoinHandle<()>>,
 }
 
-/// Starts the backend on its own thread with its own tokio runtime.
+/// Starts the backend with the platform directories and the OS keyring.
 ///
 /// Returns the handle for sending commands and the receiver for the events the
-/// backend emits. The first event is always [`Event::Ready`], the last one
-/// [`Event::Stopped`].
+/// backend emits. The first event is always [`Event::Ready`], followed by an
+/// [`Event::Session`]; the last one is [`Event::Stopped`].
+///
+/// # Errors
+///
+/// Fails if there is no data directory, or if the runtime cannot be built or
+/// the thread cannot be spawned.
+pub fn spawn() -> Result<(BackendHandle, EventReceiver), CoreError> {
+    spawn_with(BackendConfig::platform_default()?)
+}
+
+/// Starts the backend with an explicit configuration (tests, portable mode).
 ///
 /// # Errors
 ///
 /// Fails if the runtime cannot be built or the thread cannot be spawned.
-pub fn spawn() -> Result<(BackendHandle, EventReceiver), CoreError> {
+pub fn spawn_with(config: BackendConfig) -> Result<(BackendHandle, EventReceiver), CoreError> {
     // A current-thread runtime keeps the thread count and memory low; the
-    // backend is I/O bound.
+    // backend is I/O bound. Keyring calls go to the blocking pool.
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .thread_name(THREAD_NAME)
+        .max_blocking_threads(4)
         .build()
         .map_err(CoreError::Runtime)?;
 
@@ -48,7 +89,7 @@ pub fn spawn() -> Result<(BackendHandle, EventReceiver), CoreError> {
 
     let thread = thread::Builder::new()
         .name(THREAD_NAME.to_owned())
-        .spawn(move || runtime.block_on(run(command_rx, event_tx)))
+        .spawn(move || runtime.block_on(run(config, command_rx, EventSink(event_tx))))
         .map_err(CoreError::ThreadSpawn)?;
 
     let handle = BackendHandle {
@@ -98,113 +139,832 @@ impl Drop for BackendHandle {
     }
 }
 
-/// The backend's main loop.
-async fn run(mut commands: mpsc::UnboundedReceiver<Command>, events: mpsc::UnboundedSender<Event>) {
-    tracing::debug!("backend started");
-    let emit = |event: Event| events.send(event).is_ok();
+/// Cloneable sender for events to the UI.
+#[derive(Debug, Clone)]
+pub(crate) struct EventSink(mpsc::UnboundedSender<Event>);
 
-    if emit(Event::Ready) {
-        while let Some(command) = commands.recv().await {
-            let keep_running = match command {
-                Command::Ping(token) => emit(Event::Pong(token)),
-                Command::Shutdown => false,
-            };
-            if !keep_running {
-                break;
+impl EventSink {
+    /// Sends an event; `false` once the UI has dropped the receiver.
+    pub(crate) fn emit(&self, event: Event) -> bool {
+        self.0.send(event).is_ok()
+    }
+
+    fn error(&self, error: &CoreError) {
+        let user_error = error.user_error();
+        // `Display` of `CoreError` never contains secrets or message texts.
+        tracing::warn!(%error, ?user_error, "operation failed");
+        self.emit(Event::Error(user_error));
+    }
+}
+
+/// A spawned task that is aborted when dropped.
+#[derive(Debug)]
+pub(crate) struct Task(TaskHandle<()>);
+
+impl Task {
+    pub(crate) fn spawn(future: impl Future<Output = ()> + Send + 'static) -> Self {
+        Self(tokio::spawn(future))
+    }
+}
+
+impl Drop for Task {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// Results of background work, handled on the main loop.
+enum Internal {
+    LoggedIn {
+        client: Client,
+        meta: SessionMeta,
+    },
+    LoginFailed {
+        store_id: Option<String>,
+        error: CoreError,
+        /// Remove the stored session (restore found it unusable).
+        wipe_session: bool,
+    },
+    SessionExpired,
+}
+
+/// How the session syncs.
+enum SyncHandle {
+    Sliding(Arc<SyncService>),
+    Classic,
+}
+
+/// A logged-in session.
+struct Session {
+    client: Client,
+    meta: SessionMeta,
+    avatars: Avatars,
+    sync: SyncHandle,
+    room: Option<OpenRoom>,
+    tasks: Vec<Task>,
+}
+
+impl Session {
+    fn room_list_service(&self) -> Option<Arc<matrix_sdk_ui::RoomListService>> {
+        match &self.sync {
+            SyncHandle::Sliding(service) => Some(service.room_list_service()),
+            SyncHandle::Classic => None,
+        }
+    }
+
+    /// Stops syncing and closes the room; the client stays usable.
+    async fn stop(&mut self) {
+        self.room = None;
+        if let SyncHandle::Sliding(service) = &self.sync {
+            service.stop().await;
+        }
+        self.tasks.clear();
+    }
+}
+
+struct Backend {
+    config: BackendConfig,
+    events: EventSink,
+    internal: mpsc::UnboundedSender<Internal>,
+    login: Option<Task>,
+    session: Option<Session>,
+}
+
+/// The backend's main loop.
+async fn run(
+    config: BackendConfig,
+    mut commands: mpsc::UnboundedReceiver<Command>,
+    events: EventSink,
+) {
+    tracing::debug!("backend started");
+    let (internal_tx, mut internal_rx) = mpsc::unbounded_channel();
+    let mut backend = Backend {
+        config,
+        events,
+        internal: internal_tx,
+        login: None,
+        session: None,
+    };
+
+    if backend.events.emit(Event::Ready) {
+        backend.start_restore().await;
+        loop {
+            tokio::select! {
+                command = commands.recv() => {
+                    let Some(command) = command else { break };
+                    if !backend.handle(command).await {
+                        break;
+                    }
+                }
+                Some(internal) = internal_rx.recv() => backend.handle_internal(internal).await,
             }
         }
     }
 
+    backend.login = None;
+    if let Some(mut session) = backend.session.take() {
+        session.stop().await;
+    }
     // Close the command channel before announcing the stop, so that any
     // `send` after `Event::Stopped` reliably fails.
     drop(commands);
     // The receiver may already be gone; nobody is left to tell in that case.
-    let _ = emit(Event::Stopped);
+    let _ = backend.events.emit(Event::Stopped);
     tracing::debug!("backend stopped");
+}
+
+impl Backend {
+    /// Restores a stored session, if any.
+    async fn start_restore(&mut self) {
+        let meta = match session::load_meta(&self.config).await {
+            Ok(meta) => meta,
+            Err(error) => {
+                self.events.error(&error);
+                if let Err(error) = session::wipe(&self.config, None).await {
+                    tracing::warn!(%error, "could not remove unreadable session file");
+                }
+                None
+            }
+        };
+        session::remove_orphaned_stores(&self.config, meta.as_ref().map(|m| m.store_id.as_str()))
+            .await;
+        let Some(meta) = meta else {
+            self.events.emit(Event::Session(SessionState::LoggedOut));
+            return;
+        };
+
+        self.events.emit(Event::Session(SessionState::Restoring));
+        let config = self.config.clone();
+        let internal = self.internal.clone();
+        self.login = Some(Task::spawn(async move {
+            let message = match session::restore(&config, &meta).await {
+                Ok(client) => Internal::LoggedIn { client, meta },
+                Err(error) => {
+                    // A locked keyring may work next time; keep the session then.
+                    let wipe_session = error.user_error() != UserError::KeyringUnavailable;
+                    Internal::LoginFailed {
+                        store_id: wipe_session.then(|| meta.store_id.clone()),
+                        error,
+                        wipe_session,
+                    }
+                }
+            };
+            let _ = internal.send(message);
+        }));
+    }
+
+    /// Handles one command; `false` stops the backend.
+    async fn handle(&mut self, command: Command) -> bool {
+        match command {
+            Command::Ping(token) => return self.events.emit(Event::Pong(token)),
+            Command::Shutdown => return false,
+            Command::CheckHomeserver { server } => {
+                let events = self.events.clone();
+                tokio::spawn(async move {
+                    match session::check_homeserver(&server).await {
+                        Ok(info) => {
+                            events.emit(Event::HomeserverChecked(info));
+                        }
+                        Err(error) => events.error(&error),
+                    }
+                });
+            }
+            Command::LoginPassword {
+                server,
+                username,
+                password,
+            } => self.start_login(server, LoginKind::Password { username, password }),
+            Command::LoginBrowser {
+                server,
+                identity_provider,
+            } => self.start_login(server, LoginKind::Browser { identity_provider }),
+            Command::CancelLogin => {
+                if self.login.take().is_some() && self.session.is_none() {
+                    self.events.emit(Event::Session(SessionState::LoggedOut));
+                }
+            }
+            Command::Logout => self.logout(true).await,
+            Command::RemoveSession => self.logout(false).await,
+            other => {
+                if let Err(error) = self.handle_session_command(other).await {
+                    self.events.error(&error);
+                }
+            }
+        }
+        true
+    }
+
+    /// Commands that need a logged-in session.
+    async fn handle_session_command(&mut self, command: Command) -> Result<(), CoreError> {
+        let session = self.session.as_mut().ok_or(UserError::NotLoggedIn)?;
+        match command {
+            Command::AcceptInvite { room_id } | Command::DeclineInvite { room_id }
+                if RoomId::parse(&room_id).is_err() =>
+            {
+                return Err(UserError::RoomNotFound.into());
+            }
+            Command::AcceptInvite { room_id } => {
+                let room = get_room(&session.client, &room_id)?;
+                spawn_reporting(self.events.clone(), async move {
+                    room.join().await.map_err(|error| {
+                        tracing::warn!(%error, "joining failed");
+                        CoreError::User(UserError::InviteFailed)
+                    })
+                });
+            }
+            Command::DeclineInvite { room_id } => {
+                let room = get_room(&session.client, &room_id)?;
+                spawn_reporting(self.events.clone(), async move {
+                    room.leave().await.map_err(|error| {
+                        tracing::warn!(%error, "rejecting invite failed");
+                        CoreError::User(UserError::InviteFailed)
+                    })
+                });
+            }
+            Command::OpenRoom { room_id } => {
+                // Drop the old timeline first so two are never in memory.
+                session.room = None;
+                session.room = Some(
+                    room::open(
+                        &session.client,
+                        &room_id,
+                        session.room_list_service(),
+                        session.avatars.clone(),
+                        self.events.clone(),
+                    )
+                    .await?,
+                );
+            }
+            Command::CloseRoom => session.room = None,
+            Command::PaginateBackwards { room_id, count } => {
+                let room = open_room(session, &room_id)?;
+                room.paginate_backwards(count);
+            }
+            Command::SendText { room_id, body } => {
+                let room = open_room(session, &room_id)?.handle();
+                spawn_reporting(
+                    self.events.clone(),
+                    async move { room.send_text(&body).await },
+                );
+            }
+            Command::RetrySend {
+                room_id,
+                transaction_id,
+            } => {
+                let room = open_room(session, &room_id)?.handle();
+                spawn_reporting(self.events.clone(), async move {
+                    room.retry_send(&transaction_id).await
+                });
+            }
+            Command::CancelSend {
+                room_id,
+                transaction_id,
+            } => {
+                let room = open_room(session, &room_id)?.handle();
+                spawn_reporting(self.events.clone(), async move {
+                    room.cancel_send(&transaction_id).await
+                });
+            }
+            Command::MarkAsRead { room_id } => {
+                let room = open_room(session, &room_id)?.handle();
+                spawn_reporting(
+                    self.events.clone(),
+                    async move { room.mark_as_read().await },
+                );
+            }
+            Command::SetTyping { room_id, typing } => {
+                let room = open_room(session, &room_id)?.handle();
+                spawn_reporting(
+                    self.events.clone(),
+                    async move { room.set_typing(typing).await },
+                );
+            }
+            // Handled in `handle`.
+            Command::Ping(_)
+            | Command::Shutdown
+            | Command::CheckHomeserver { .. }
+            | Command::LoginPassword { .. }
+            | Command::LoginBrowser { .. }
+            | Command::CancelLogin
+            | Command::Logout
+            | Command::RemoveSession => {}
+        }
+        Ok(())
+    }
+
+    fn start_login(&mut self, server: String, kind: LoginKind) {
+        if self.session.is_some() || self.login.is_some() {
+            self.events.emit(Event::Error(UserError::AlreadyLoggedIn));
+            return;
+        }
+        self.events.emit(Event::Session(SessionState::LoggingIn));
+        let config = self.config.clone();
+        let events = self.events.clone();
+        let internal = self.internal.clone();
+        self.login = Some(Task::spawn(async move {
+            let message = match session::create_store(&config).await {
+                Err(error) => Internal::LoginFailed {
+                    store_id: None,
+                    error,
+                    wipe_session: false,
+                },
+                Ok(store) => {
+                    let result = async {
+                        let client = session::build_client(&config, &server, &store).await?;
+                        match &kind {
+                            LoginKind::Password { username, password } => {
+                                session::login_password(
+                                    &client,
+                                    &config,
+                                    username,
+                                    password.expose(),
+                                )
+                                .await?;
+                            }
+                            LoginKind::Browser { identity_provider } => {
+                                session::login_browser(
+                                    &client,
+                                    &config,
+                                    identity_provider.as_deref(),
+                                    &events,
+                                )
+                                .await?;
+                            }
+                        }
+                        let meta =
+                            session::persist_session(&config, &client, &store.store_id).await?;
+                        Ok::<_, CoreError>((client, meta))
+                    }
+                    .await;
+                    match result {
+                        Ok((client, meta)) => Internal::LoggedIn { client, meta },
+                        Err(error) => Internal::LoginFailed {
+                            store_id: Some(store.store_id),
+                            error,
+                            wipe_session: false,
+                        },
+                    }
+                }
+            };
+            let _ = internal.send(message);
+        }));
+    }
+
+    async fn handle_internal(&mut self, message: Internal) {
+        match message {
+            Internal::LoggedIn { client, meta } => {
+                self.login = None;
+                self.start_session(client, meta).await;
+            }
+            Internal::LoginFailed {
+                store_id,
+                error,
+                wipe_session,
+            } => {
+                self.login = None;
+                self.events.error(&error);
+                let result = if wipe_session {
+                    session::wipe(&self.config, store_id.as_deref()).await
+                } else if let Some(store_id) = &store_id {
+                    // A failed new login: drop only its fresh store.
+                    self.config.secrets.delete(store_id).await.and(
+                        tokio::fs::remove_dir_all(self.config.store_dir(store_id))
+                            .await
+                            .or_else(ignore_not_found),
+                    )
+                } else {
+                    Ok(())
+                };
+                if let Err(error) = result {
+                    tracing::warn!(%error, "cleanup after failed login failed");
+                }
+                self.events.emit(Event::Session(SessionState::LoggedOut));
+            }
+            Internal::SessionExpired => {
+                if self.session.is_some() {
+                    self.events.emit(Event::Error(UserError::SessionExpired));
+                    self.logout(false).await;
+                }
+            }
+        }
+    }
+
+    async fn start_session(&mut self, client: Client, meta: SessionMeta) {
+        let info = SessionInfo {
+            user_id: meta.user_id.clone(),
+            device_id: client
+                .device_id()
+                .map(ToString::to_string)
+                .unwrap_or_default(),
+            homeserver: meta.homeserver.clone(),
+        };
+        self.events
+            .emit(Event::Session(SessionState::LoggedIn(info)));
+        self.events.emit(Event::Sync(SyncState::Starting));
+
+        let avatars = Avatars::new(
+            self.config.avatar_dir(),
+            client.clone(),
+            self.events.clone(),
+        );
+        let mut tasks = vec![self.watch_session_changes(&client, &meta)];
+
+        let mut sync = SyncHandle::Classic;
+        if !matches!(client.sliding_sync_version(), SlidingSyncVersion::None) {
+            match SyncService::builder(client.clone())
+                .with_offline_mode()
+                .build()
+                .await
+            {
+                Ok(service) => {
+                    let service = Arc::new(service);
+                    service.start().await;
+                    tasks.push(watch_sliding_sync(service.clone(), self.events.clone()));
+                    let room_list = service.room_list_service();
+                    let events = self.events.clone();
+                    let avatars = avatars.clone();
+                    tasks.push(Task::spawn(async move {
+                        if let Err(error) =
+                            room_list::run_sliding(room_list, avatars, events.clone()).await
+                        {
+                            events.error(&error);
+                        }
+                    }));
+                    sync = SyncHandle::Sliding(service);
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "sliding sync unavailable, using classic sync");
+                }
+            }
+        }
+        if matches!(sync, SyncHandle::Classic) {
+            let (changed_tx, changed_rx) = mpsc::unbounded_channel();
+            tasks.push(Task::spawn(classic_sync(
+                client.clone(),
+                changed_tx,
+                self.events.clone(),
+            )));
+            tasks.push(Task::spawn(room_list::run_classic(
+                client.clone(),
+                changed_rx,
+                avatars.clone(),
+                self.events.clone(),
+            )));
+        }
+
+        self.session = Some(Session {
+            client,
+            meta,
+            avatars,
+            sync,
+            room: None,
+            tasks,
+        });
+    }
+
+    /// Persists refreshed tokens and reports a revoked session.
+    fn watch_session_changes(&self, client: &Client, meta: &SessionMeta) -> Task {
+        let mut changes = client.subscribe_to_session_changes();
+        let client = client.clone();
+        let config = self.config.clone();
+        let store_id = meta.store_id.clone();
+        let internal = self.internal.clone();
+        Task::spawn(async move {
+            loop {
+                match changes.recv().await {
+                    Ok(SessionChange::TokensRefreshed) => {
+                        if let Err(error) =
+                            session::persist_session(&config, &client, &store_id).await
+                        {
+                            tracing::error!(%error, "could not store refreshed tokens");
+                        }
+                    }
+                    Ok(SessionChange::UnknownToken(_)) => {
+                        let _ = internal.send(Internal::SessionExpired);
+                        break;
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                }
+            }
+        })
+    }
+
+    /// Ends the session. With `server`, the device is logged out on the
+    /// server first; local data is deleted in both cases.
+    async fn logout(&mut self, server: bool) {
+        self.login = None;
+        let Some(mut session) = self.session.take() else {
+            // Not logged in: still clear leftovers of a broken session.
+            if let Err(error) = session::wipe(&self.config, None).await {
+                self.events.error(&error);
+            }
+            self.events.emit(Event::Session(SessionState::LoggedOut));
+            return;
+        };
+        session.stop().await;
+        self.events.emit(Event::Sync(SyncState::Stopped));
+        if server {
+            match tokio::time::timeout(NETWORK_TIMEOUT, session.client.logout()).await {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => {
+                    // Still remove the local data: the user asked to leave.
+                    tracing::warn!(%error, "server logout failed");
+                }
+                Err(_) => tracing::warn!("server logout timed out"),
+            }
+        }
+        let store_id = session.meta.store_id.clone();
+        // Close the store before deleting it.
+        drop(session);
+        if let Err(error) = session::wipe(&self.config, Some(&store_id)).await {
+            // Leftover files are removed as orphans on the next start.
+            tracing::warn!(%error, "could not delete all session data");
+        }
+        self.events.emit(Event::Session(SessionState::LoggedOut));
+    }
+}
+
+enum LoginKind {
+    Password {
+        username: String,
+        password: crate::Secret,
+    },
+    Browser {
+        identity_provider: Option<String>,
+    },
+}
+
+fn ignore_not_found(error: std::io::Error) -> Result<(), CoreError> {
+    if error.kind() == std::io::ErrorKind::NotFound {
+        Ok(())
+    } else {
+        Err(error.into())
+    }
+}
+
+fn get_room(client: &Client, room_id: &str) -> Result<matrix_sdk::Room, CoreError> {
+    let room_id = RoomId::parse(room_id).map_err(|_| UserError::RoomNotFound)?;
+    Ok(client.get_room(&room_id).ok_or(UserError::RoomNotFound)?)
+}
+
+fn open_room<'a>(session: &'a Session, room_id: &str) -> Result<&'a OpenRoom, CoreError> {
+    let room = session.room.as_ref().ok_or(UserError::RoomNotOpen)?;
+    room.check(room_id)?;
+    Ok(room)
+}
+
+/// Runs `future` in the background and reports its error to the UI.
+fn spawn_reporting(
+    events: EventSink,
+    future: impl Future<Output = Result<(), CoreError>> + Send + 'static,
+) {
+    tokio::spawn(async move {
+        if let Err(error) = future.await {
+            events.error(&error);
+        }
+    });
+}
+
+/// Mirrors the sync service state; restarts it after errors.
+fn watch_sliding_sync(service: Arc<SyncService>, events: EventSink) -> Task {
+    Task::spawn(async move {
+        let mut states = service.state();
+        while let Some(state) = states.next().await {
+            let mapped = match state {
+                sync_service::State::Running => SyncState::Running(SyncMode::SlidingSync),
+                sync_service::State::Offline => SyncState::Offline,
+                sync_service::State::Error(error) => {
+                    tracing::warn!(%error, "sync error, restarting");
+                    events.emit(Event::Sync(SyncState::Offline));
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                    service.start().await;
+                    continue;
+                }
+                sync_service::State::Idle | sync_service::State::Terminated => continue,
+            };
+            if !events.emit(Event::Sync(mapped)) {
+                break;
+            }
+        }
+    })
+}
+
+/// Classic `/sync` loop with exponential back-off while offline. Sends the
+/// IDs of rooms touched by each response to the room list.
+async fn classic_sync(
+    client: Client,
+    changed: mpsc::UnboundedSender<Vec<matrix_sdk::ruma::OwnedRoomId>>,
+    events: EventSink,
+) {
+    let settings = SyncSettings::default()
+        .timeout(CLASSIC_SYNC_TIMEOUT)
+        .filter(Filter::FilterDefinition(
+            FilterDefinition::with_lazy_loading(),
+        ));
+    let mut stream = pin!(client.sync_stream(settings).await);
+    let mut delay = Duration::from_secs(1);
+    let mut online = false;
+    while let Some(result) = stream.next().await {
+        match result {
+            Ok(response) => {
+                delay = Duration::from_secs(1);
+                if !online {
+                    online = true;
+                    events.emit(Event::Sync(SyncState::Running(SyncMode::Classic)));
+                }
+                let ids: Vec<_> = response.rooms.iter_all_room_ids().cloned().collect();
+                if changed.send(ids).is_err() {
+                    break;
+                }
+            }
+            Err(error) => {
+                if matches!(
+                    CoreError::from(error).user_error(),
+                    UserError::SessionExpired
+                ) {
+                    // The session watcher handles this.
+                    break;
+                }
+                if online || delay == Duration::from_secs(1) {
+                    online = false;
+                    events.emit(Event::Sync(SyncState::Offline));
+                }
+                tokio::time::sleep(delay).await;
+                delay = (delay * 2).min(MAX_RETRY_DELAY);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use super::*;
 
-    /// Receives the next event, failing the test instead of hanging forever.
-    fn next(events: &mut EventReceiver) -> Option<Event> {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_time()
-            .build()
-            .ok()?;
-        runtime.block_on(async {
-            tokio::time::timeout(Duration::from_secs(5), events.recv())
-                .await
-                .ok()
-                .flatten()
+    struct TestBackend {
+        backend: Option<BackendHandle>,
+        events: EventReceiver,
+        _dir: tempfile::TempDir,
+    }
+
+    fn start() -> Result<TestBackend, CoreError> {
+        let dir = tempfile::tempdir()?;
+        let (backend, events) = spawn_with(BackendConfig::in_dir(dir.path()))?;
+        Ok(TestBackend {
+            backend: Some(backend),
+            events,
+            _dir: dir,
         })
     }
 
+    impl TestBackend {
+        fn backend(&self) -> Result<&BackendHandle, CoreError> {
+            self.backend.as_ref().ok_or(CoreError::BackendStopped)
+        }
+
+        fn shutdown(&mut self) -> Result<(), CoreError> {
+            self.backend.take().map_or(Ok(()), BackendHandle::shutdown)
+        }
+
+        /// Receives the next event, failing the test instead of hanging forever.
+        fn next(&mut self) -> Option<Event> {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_time()
+                .build()
+                .ok()?;
+            runtime.block_on(async {
+                tokio::time::timeout(Duration::from_secs(30), self.events.recv())
+                    .await
+                    .ok()
+                    .flatten()
+            })
+        }
+
+        /// Skips `Ready` and the initial `Session(LoggedOut)`.
+        fn ready(&mut self) {
+            assert_eq!(self.next(), Some(Event::Ready));
+            assert_eq!(self.next(), Some(Event::Session(SessionState::LoggedOut)));
+        }
+    }
+
     #[test]
-    fn starts_with_ready() -> Result<(), CoreError> {
-        let (backend, mut events) = spawn()?;
-        assert_eq!(next(&mut events), Some(Event::Ready));
-        backend.shutdown()
+    fn starts_with_ready_then_logged_out() -> Result<(), CoreError> {
+        let mut test = start()?;
+        test.ready();
+        test.shutdown()
     }
 
     #[test]
     fn answers_ping_with_matching_pong() -> Result<(), CoreError> {
-        let (backend, mut events) = spawn()?;
-        assert_eq!(next(&mut events), Some(Event::Ready));
+        let mut test = start()?;
+        test.ready();
 
-        backend.send(Command::Ping(7))?;
-        backend.send(Command::Ping(42))?;
-        assert_eq!(next(&mut events), Some(Event::Pong(7)));
-        assert_eq!(next(&mut events), Some(Event::Pong(42)));
-        backend.shutdown()
+        test.backend()?.send(Command::Ping(7))?;
+        test.backend()?.send(Command::Ping(42))?;
+        assert_eq!(test.next(), Some(Event::Pong(7)));
+        assert_eq!(test.next(), Some(Event::Pong(42)));
+        test.shutdown()
     }
 
     #[test]
     fn shutdown_emits_stopped_and_closes_channel() -> Result<(), CoreError> {
-        let (backend, mut events) = spawn()?;
-        assert_eq!(next(&mut events), Some(Event::Ready));
+        let mut test = start()?;
+        test.ready();
 
-        backend.shutdown()?;
-        assert_eq!(next(&mut events), Some(Event::Stopped));
-        assert_eq!(next(&mut events), None);
+        test.shutdown()?;
+        assert_eq!(test.next(), Some(Event::Stopped));
+        assert_eq!(test.next(), None);
         Ok(())
     }
 
     #[test]
     fn send_after_shutdown_command_fails() -> Result<(), CoreError> {
-        let (backend, mut events) = spawn()?;
-        backend.send(Command::Shutdown)?;
-        assert_eq!(next(&mut events), Some(Event::Ready));
-        assert_eq!(next(&mut events), Some(Event::Stopped));
+        let mut test = start()?;
+        test.backend()?.send(Command::Shutdown)?;
+        test.ready();
+        assert_eq!(test.next(), Some(Event::Stopped));
 
         assert!(matches!(
-            backend.send(Command::Ping(1)),
+            test.backend()?.send(Command::Ping(1)),
             Err(CoreError::BackendStopped)
         ));
-        backend.shutdown()
+        test.shutdown()
     }
 
     #[test]
     fn dropping_handle_stops_backend() -> Result<(), CoreError> {
-        let (backend, mut events) = spawn()?;
-        assert_eq!(next(&mut events), Some(Event::Ready));
+        let mut test = start()?;
+        test.ready();
 
-        drop(backend);
-        assert_eq!(next(&mut events), Some(Event::Stopped));
-        assert_eq!(next(&mut events), None);
+        drop(test.backend.take());
+        assert_eq!(test.next(), Some(Event::Stopped));
+        assert_eq!(test.next(), None);
         Ok(())
     }
 
     #[test]
     fn stops_when_event_receiver_is_dropped() -> Result<(), CoreError> {
-        let (backend, events) = spawn()?;
+        let dir = tempfile::tempdir()?;
+        let (backend, events) = spawn_with(BackendConfig::in_dir(dir.path()))?;
         drop(events);
         // The backend notices the closed event channel on its next event and
         // stops; shutdown must still join cleanly.
         let _ = backend.send(Command::Ping(1));
         backend.shutdown()
+    }
+
+    #[test]
+    fn session_commands_need_login() -> Result<(), CoreError> {
+        let mut test = start()?;
+        test.ready();
+        test.backend()?.send(Command::OpenRoom {
+            room_id: "!a:b".to_owned(),
+        })?;
+        assert_eq!(test.next(), Some(Event::Error(UserError::NotLoggedIn)));
+        test.backend()?.send(Command::Logout)?;
+        assert_eq!(test.next(), Some(Event::Session(SessionState::LoggedOut)));
+        test.shutdown()
+    }
+
+    #[test]
+    fn unreachable_homeserver_is_reported() -> Result<(), CoreError> {
+        let mut test = start()?;
+        test.ready();
+        // Port 9 (discard) on localhost: connection refused, no network needed.
+        test.backend()?.send(Command::CheckHomeserver {
+            server: "http://127.0.0.1:9".to_owned(),
+        })?;
+        assert!(matches!(
+            test.next(),
+            Some(Event::Error(
+                UserError::ServerUnreachable | UserError::HomeserverNotFound
+            ))
+        ));
+        test.shutdown()
+    }
+
+    #[test]
+    fn failed_login_cleans_up_its_store() -> Result<(), CoreError> {
+        let dir = tempfile::tempdir()?;
+        let config = BackendConfig::in_dir(dir.path());
+        let (backend, events) = spawn_with(config.clone())?;
+        let mut test = TestBackend {
+            backend: Some(backend),
+            events,
+            _dir: dir,
+        };
+        test.ready();
+        test.backend()?.send(Command::LoginPassword {
+            server: "http://127.0.0.1:9".to_owned(),
+            username: "alice".to_owned(),
+            password: crate::Secret::new("pw"),
+        })?;
+        assert_eq!(test.next(), Some(Event::Session(SessionState::LoggingIn)));
+        assert!(matches!(test.next(), Some(Event::Error(_))));
+        assert_eq!(test.next(), Some(Event::Session(SessionState::LoggedOut)));
+        let stores = config.data_dir.join("stores");
+        let leftover = std::fs::read_dir(&stores).map_or(0, Iterator::count);
+        assert_eq!(leftover, 0);
+        test.shutdown()
     }
 }

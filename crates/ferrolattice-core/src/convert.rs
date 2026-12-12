@@ -1,0 +1,404 @@
+//! Conversion of SDK types into the plain UI structs of [`crate::message`].
+
+use matrix_sdk::{
+    Room, RoomState,
+    ruma::{
+        MilliSecondsSinceUnixEpoch, UserId,
+        events::{StateEventContentChange, room::message::MessageType},
+    },
+};
+use matrix_sdk_ui::{
+    eyeball_im::VectorDiff,
+    timeline::{
+        self, AnyOtherStateEventContentChange, EventSendState, EventTimelineItem, LatestEventValue,
+        MsgLikeKind, Profile, TimelineDetails, TimelineItemContent, VirtualTimelineItem,
+    },
+};
+
+use crate::{
+    LastMessage, ListDiff, MembershipChange, MessageContent, MessageItem, RoomSummary, SendState,
+    StateChange, StateChangeItem, Text, TimelineItem, TimelineItemKind, UserRef,
+};
+
+pub(crate) fn millis(timestamp: MilliSecondsSinceUnixEpoch) -> u64 {
+    u64::from(timestamp.0)
+}
+
+/// Maps an SDK `VectorDiff` 1:1 onto a [`ListDiff`].
+pub(crate) fn list_diff<T: Clone, U>(
+    diff: VectorDiff<T>,
+    mut f: impl FnMut(T) -> U,
+) -> ListDiff<U> {
+    match diff {
+        VectorDiff::Append { values } => ListDiff::Append(values.into_iter().map(f).collect()),
+        VectorDiff::Clear => ListDiff::Clear,
+        VectorDiff::PushFront { value } => ListDiff::PushFront(f(value)),
+        VectorDiff::PushBack { value } => ListDiff::PushBack(f(value)),
+        VectorDiff::PopFront => ListDiff::PopFront,
+        VectorDiff::PopBack => ListDiff::PopBack,
+        VectorDiff::Insert { index, value } => ListDiff::Insert {
+            index,
+            value: f(value),
+        },
+        VectorDiff::Set { index, value } => ListDiff::Set {
+            index,
+            value: f(value),
+        },
+        VectorDiff::Remove { index } => ListDiff::Remove { index },
+        VectorDiff::Truncate { length } => ListDiff::Truncate { length },
+        VectorDiff::Reset { values } => ListDiff::Reset(values.into_iter().map(f).collect()),
+    }
+}
+
+fn user_ref(user_id: &UserId, profile: &TimelineDetails<Profile>) -> UserRef {
+    let (display_name, avatar_url) = match profile {
+        TimelineDetails::Ready(profile) => (
+            profile.display_name.clone(),
+            profile.avatar_url.as_ref().map(ToString::to_string),
+        ),
+        _ => (None, None),
+    };
+    UserRef {
+        user_id: user_id.to_string(),
+        display_name,
+        avatar_url,
+    }
+}
+
+fn send_state(state: Option<&EventSendState>) -> SendState {
+    match state {
+        None | Some(EventSendState::Sent { .. }) => SendState::Sent,
+        Some(EventSendState::NotSentYet { .. }) => SendState::Sending,
+        Some(EventSendState::SendingFailed { is_recoverable, .. }) => SendState::Failed {
+            will_retry: *is_recoverable,
+        },
+    }
+}
+
+/// Converts message-like content; `None` for state events.
+fn message_content(content: &TimelineItemContent) -> Option<(MessageContent, bool)> {
+    let TimelineItemContent::MsgLike(msg_like) = content else {
+        return match content {
+            TimelineItemContent::FailedToParseMessageLike { event_type, .. } => Some((
+                MessageContent::Unsupported {
+                    event_type: event_type.to_string(),
+                },
+                false,
+            )),
+            TimelineItemContent::CallInvite | TimelineItemContent::RtcNotification { .. } => {
+                Some((
+                    MessageContent::Unsupported {
+                        event_type: "m.call".to_owned(),
+                    },
+                    false,
+                ))
+            }
+            _ => None,
+        };
+    };
+    Some(match &msg_like.kind {
+        MsgLikeKind::Message(message) => {
+            let converted = match message.msgtype() {
+                MessageType::Text(text) => MessageContent::Text {
+                    body: Text::new(text.body.clone()),
+                    html: text
+                        .formatted
+                        .as_ref()
+                        .filter(|formatted| {
+                            formatted.format
+                                == matrix_sdk::ruma::events::room::message::MessageFormat::Html
+                        })
+                        .map(|formatted| Text::new(formatted.body.clone())),
+                },
+                MessageType::Emote(emote) => MessageContent::Emote {
+                    body: Text::new(emote.body.clone()),
+                },
+                MessageType::Notice(notice) => MessageContent::Notice {
+                    body: Text::new(notice.body.clone()),
+                },
+                MessageType::Image(_)
+                | MessageType::Video(_)
+                | MessageType::Audio(_)
+                | MessageType::File(_) => MessageContent::Media {
+                    body: Text::new(message.body().to_owned()),
+                },
+                other => MessageContent::Unsupported {
+                    event_type: other.msgtype().to_owned(),
+                },
+            };
+            (converted, message.is_edited())
+        }
+        MsgLikeKind::Sticker(sticker) => (
+            MessageContent::Media {
+                body: Text::new(sticker.content().body.clone()),
+            },
+            false,
+        ),
+        MsgLikeKind::Redacted => (MessageContent::Redacted, false),
+        MsgLikeKind::UnableToDecrypt(_) => (MessageContent::UnableToDecrypt, false),
+        MsgLikeKind::Poll(_) => (
+            MessageContent::Unsupported {
+                event_type: "m.poll.start".to_owned(),
+            },
+            false,
+        ),
+        MsgLikeKind::Other(other) => (
+            MessageContent::Unsupported {
+                event_type: other.event_type().to_string(),
+            },
+            false,
+        ),
+        MsgLikeKind::LiveLocation(_) => (
+            MessageContent::Unsupported {
+                event_type: "m.beacon_info".to_owned(),
+            },
+            false,
+        ),
+    })
+}
+
+fn membership_change(change: Option<timeline::MembershipChange>) -> MembershipChange {
+    use timeline::MembershipChange as M;
+    match change {
+        Some(M::Joined | M::InvitationAccepted | M::KnockAccepted) => MembershipChange::Joined,
+        Some(M::Left | M::KnockRetracted) => MembershipChange::Left,
+        Some(M::Invited) => MembershipChange::Invited,
+        Some(M::InvitationRejected | M::KnockDenied) => MembershipChange::InviteRejected,
+        Some(M::InvitationRevoked) => MembershipChange::InviteRevoked,
+        Some(M::Kicked) => MembershipChange::Kicked,
+        Some(M::Banned | M::KickedAndBanned) => MembershipChange::Banned,
+        Some(M::Unbanned) => MembershipChange::Unbanned,
+        Some(M::Knocked) => MembershipChange::Knocked,
+        _ => MembershipChange::Other,
+    }
+}
+
+fn state_change(content: &TimelineItemContent) -> StateChange {
+    match content {
+        TimelineItemContent::MembershipChange(change) => StateChange::Membership {
+            user: UserRef {
+                user_id: change.user_id().to_string(),
+                display_name: change.display_name(),
+                avatar_url: change.avatar_url().map(|url| url.to_string()),
+            },
+            change: membership_change(change.change()),
+        },
+        TimelineItemContent::ProfileChange(change) => StateChange::Profile {
+            user: UserRef {
+                user_id: change.user_id().to_string(),
+                ..UserRef::default()
+            },
+            new_display_name: change
+                .displayname_change()
+                .and_then(|change| change.new.clone()),
+            avatar_changed: change.avatar_url_change().is_some(),
+        },
+        TimelineItemContent::OtherState(state) => match state.content() {
+            AnyOtherStateEventContentChange::RoomCreate(_) => StateChange::RoomCreated,
+            AnyOtherStateEventContentChange::RoomName(change) => StateChange::RoomName {
+                name: match change {
+                    StateEventContentChange::Original { content, .. } => {
+                        Some(content.name.clone()).filter(|name| !name.is_empty())
+                    }
+                    StateEventContentChange::Redacted(_) => None,
+                },
+            },
+            AnyOtherStateEventContentChange::RoomTopic(_) => StateChange::RoomTopic,
+            AnyOtherStateEventContentChange::RoomAvatar(_) => StateChange::RoomAvatar,
+            AnyOtherStateEventContentChange::RoomEncryption(_) => StateChange::EncryptionEnabled,
+            other => StateChange::Other {
+                event_type: other.event_type().to_string(),
+            },
+        },
+        other => StateChange::Other {
+            event_type: other.event_type_str().unwrap_or_default(),
+        },
+    }
+}
+
+fn event_item(event: &EventTimelineItem) -> TimelineItemKind {
+    let sender = user_ref(event.sender(), event.sender_profile());
+    let timestamp_ms = millis(event.timestamp());
+    match message_content(event.content()) {
+        Some((content, edited)) => {
+            let sender_id = event.sender();
+            let read_by = event
+                .read_receipts()
+                .keys()
+                .filter(|user| *user != sender_id)
+                .map(ToString::to_string)
+                .collect();
+            TimelineItemKind::Message(MessageItem {
+                event_id: event.event_id().map(ToString::to_string),
+                transaction_id: event.transaction_id().map(ToString::to_string),
+                sender,
+                is_own: event.is_own(),
+                timestamp_ms,
+                content,
+                edited,
+                send_state: send_state(event.send_state()),
+                read_by,
+            })
+        }
+        None => TimelineItemKind::StateChange(StateChangeItem {
+            sender,
+            timestamp_ms,
+            change: state_change(event.content()),
+        }),
+    }
+}
+
+/// Converts one SDK timeline item.
+pub(crate) fn timeline_item(item: &timeline::TimelineItem) -> TimelineItem {
+    let kind = match item.kind() {
+        timeline::TimelineItemKind::Event(event) => event_item(event),
+        timeline::TimelineItemKind::Virtual(VirtualTimelineItem::DateDivider(timestamp)) => {
+            TimelineItemKind::DateDivider {
+                timestamp_ms: millis(*timestamp),
+            }
+        }
+        timeline::TimelineItemKind::Virtual(VirtualTimelineItem::ReadMarker) => {
+            TimelineItemKind::ReadMarker
+        }
+        timeline::TimelineItemKind::Virtual(VirtualTimelineItem::TimelineStart) => {
+            TimelineItemKind::TimelineStart
+        }
+    };
+    TimelineItem {
+        id: item.unique_id().0.clone(),
+        kind,
+    }
+}
+
+/// Builds the room list entry of `room`. Avatar paths are filled in later by
+/// the caller.
+pub(crate) async fn room_summary(room: &Room) -> RoomSummary {
+    use matrix_sdk_ui::timeline::RoomExt as _;
+
+    let name = match room.cached_display_name() {
+        Some(name) => name.to_string(),
+        None => room
+            .display_name()
+            .await
+            .map_or_else(|_| room.room_id().to_string(), |name| name.to_string()),
+    };
+    let is_invite = room.state() == RoomState::Invited;
+    let mut inviter = None;
+    let mut last_message = None;
+    match room.latest_event().await {
+        LatestEventValue::Remote {
+            sender,
+            is_own,
+            profile,
+            content,
+            ..
+        } => {
+            if let Some((content, _)) = message_content(&content) {
+                last_message = Some(LastMessage {
+                    sender: user_ref(&sender, &profile),
+                    is_own,
+                    content,
+                    send_state: SendState::Sent,
+                });
+            }
+        }
+        LatestEventValue::Local {
+            sender,
+            profile,
+            content,
+            state,
+            ..
+        } => {
+            if let Some((content, _)) = message_content(&content) {
+                last_message = Some(LastMessage {
+                    sender: user_ref(&sender, &profile),
+                    is_own: true,
+                    content,
+                    send_state: match state {
+                        timeline::LatestEventValueLocalState::IsSending => SendState::Sending,
+                        timeline::LatestEventValueLocalState::HasBeenSent => SendState::Sent,
+                        timeline::LatestEventValueLocalState::CannotBeSent => {
+                            SendState::Failed { will_retry: false }
+                        }
+                    },
+                });
+            }
+        }
+        LatestEventValue::RemoteInvite {
+            inviter: Some(inviter_id),
+            inviter_profile,
+            ..
+        } => inviter = Some(user_ref(&inviter_id, &inviter_profile)),
+        _ => {}
+    }
+
+    RoomSummary {
+        room_id: room.room_id().to_string(),
+        name,
+        avatar_url: room.avatar_url().map(|url| url.to_string()),
+        avatar_path: None,
+        is_invite,
+        inviter,
+        is_direct: room.is_direct().await.unwrap_or(false),
+        is_encrypted: room.encryption_state().is_encrypted(),
+        unread_messages: room.num_unread_messages(),
+        unread_mentions: room.num_unread_mentions(),
+        unread_notifications: room.num_unread_notifications(),
+        marked_unread: room.is_marked_unread(),
+        last_message,
+        timestamp_ms: room.latest_event_timestamp().map_or(0, millis),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vector_diffs_map_one_to_one() {
+        let diff = list_diff(
+            VectorDiff::Insert {
+                index: 2,
+                value: 21,
+            },
+            |v: i32| v * 2,
+        );
+        assert_eq!(
+            diff,
+            ListDiff::Insert {
+                index: 2,
+                value: 42
+            }
+        );
+        let diff = list_diff(
+            VectorDiff::Reset {
+                values: [1, 2].into_iter().collect(),
+            },
+            |v: i32| v + 1,
+        );
+        assert_eq!(diff, ListDiff::Reset(vec![2, 3]));
+        assert_eq!(
+            list_diff(VectorDiff::<i32>::Truncate { length: 3 }, |v| v),
+            ListDiff::Truncate { length: 3 }
+        );
+    }
+
+    #[test]
+    fn send_states() {
+        assert_eq!(send_state(None), SendState::Sent);
+        assert_eq!(
+            send_state(Some(&EventSendState::NotSentYet { progress: None })),
+            SendState::Sending
+        );
+    }
+
+    #[test]
+    fn membership_mapping() {
+        use timeline::MembershipChange as M;
+        assert_eq!(
+            membership_change(Some(M::InvitationAccepted)),
+            MembershipChange::Joined
+        );
+        assert_eq!(membership_change(None), MembershipChange::Other);
+    }
+}
