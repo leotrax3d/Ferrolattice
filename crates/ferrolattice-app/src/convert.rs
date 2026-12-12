@@ -6,14 +6,14 @@ use std::{
 };
 
 use ferrolattice_core::{
-    MediaInfo, MediaKind, MembershipChange, MessageContent, MessageItem, ReplyPreview, RoomSummary,
-    SendState, SpaceChild, SpaceSummary, StateChange, ThreadEntry, TimelineItem, TimelineItemKind,
-    UserRef, UtdReason,
+    LocationInfo, MediaInfo, MediaKind, MembershipChange, MessageContent, MessageItem, PollInfo,
+    ReplyPreview, RoomSummary, SendState, SpaceChild, SpaceSummary, StateChange, ThreadEntry,
+    TimelineItem, TimelineItemKind, UserRef, UtdReason,
 };
 use slint::{Image, ModelRc, SharedString, VecModel};
 
 use crate::{
-    ReactionChip, RoomRow, SpaceChildRow, SpaceRow, ThreadRow, TimelineRow,
+    PollAnswerRow, ReactionChip, RoomRow, SpaceChildRow, SpaceRow, ThreadRow, TimelineRow,
     format::{self, Day},
     media,
 };
@@ -236,6 +236,9 @@ pub fn preview(content: &MessageContent) -> (String, i32) {
         ),
         MessageContent::Redacted => (String::new(), 2),
         MessageContent::UnableToDecrypt { .. } => (String::new(), 3),
+        MessageContent::Poll(poll) => (clamp_chars(&poll.question.replace('\n', " "), 120), 11),
+        MessageContent::Location(_) => (String::new(), 12),
+        MessageContent::LiveLocation => (String::new(), 13),
         _ => (String::new(), 4),
     }
 }
@@ -312,6 +315,15 @@ fn blank_row(item: &TimelineItem) -> TimelineRow {
         has_avatar: false,
         text: SharedString::new(),
         text_kind: 0,
+        block_kind: 0,
+        poll_answers: ModelRc::default(),
+        poll_disclosed: false,
+        poll_ended: false,
+        poll_can_end: false,
+        poll_voters: 0,
+        poll_max: 1,
+        loc_coords: SharedString::new(),
+        loc_url: SharedString::new(),
         time: SharedString::new(),
         outgoing: false,
         send_state: 0,
@@ -425,6 +437,9 @@ fn message_row(base: TimelineRow, m: &MessageItem, group: bool, avatars: &Avatar
         ),
         MessageContent::Redacted => (String::new(), 4),
         MessageContent::UnableToDecrypt { .. } => (String::new(), 5),
+        MessageContent::Poll(poll) => (poll.question.as_str().to_owned(), 7),
+        MessageContent::Location(location) => (location.description.as_str().to_owned(), 7),
+        MessageContent::LiveLocation => (String::new(), 7),
         _ => (String::new(), 6),
     };
     let utd_reason = match &m.content {
@@ -477,10 +492,74 @@ fn message_row(base: TimelineRow, m: &MessageItem, group: bool, avatars: &Avatar
     if let MessageContent::Media { info, .. } = &m.content {
         media_fields(&mut row, info, avatars);
     }
+    match &m.content {
+        MessageContent::Poll(poll) => poll_fields(&mut row, poll),
+        MessageContent::Location(location) => location_fields(&mut row, location),
+        MessageContent::LiveLocation => row.block_kind = 3,
+        _ => {}
+    }
     if let Some(reply) = &m.reply_to {
         reply_fields(&mut row, reply);
     }
     row
+}
+
+/// Fills the poll fields: shares of the votes and the winner.
+fn poll_fields(row: &mut TimelineRow, poll: &PollInfo) {
+    row.block_kind = 1;
+    row.poll_disclosed = poll.disclosed;
+    row.poll_ended = poll.ended;
+    row.poll_can_end = poll.can_end;
+    row.poll_voters = i32::try_from(poll.voters).unwrap_or(i32::MAX);
+    row.poll_max = i32::try_from(poll.max_selections).unwrap_or(1);
+    let total: u32 = poll.answers.iter().map(|a| a.votes).sum();
+    let top = poll.answers.iter().map(|a| a.votes).max().unwrap_or(0);
+    let visible = poll.results_visible();
+    row.poll_answers = ModelRc::new(VecModel::from(
+        poll.answers
+            .iter()
+            .map(|answer| PollAnswerRow {
+                id: answer.id.as_str().into(),
+                text: answer.text.as_str().into(),
+                votes: i32::try_from(answer.votes).unwrap_or(i32::MAX),
+                share: if visible && total > 0 {
+                    // Counts are small; the share only sizes a bar.
+                    #[allow(clippy::cast_precision_loss)]
+                    {
+                        answer.votes as f32 / total as f32
+                    }
+                } else {
+                    0.0
+                },
+                own: answer.own,
+                leader: visible && top > 0 && answer.votes == top,
+            })
+            .collect::<Vec<_>>(),
+    ));
+}
+
+/// Signed decimal degrees from millionths: `-127758` becomes `-0.127758`.
+fn degrees(e6: i32) -> String {
+    let sign = if e6 < 0 { "-" } else { "" };
+    let magnitude = e6.unsigned_abs();
+    format!(
+        "{sign}{}.{:06}",
+        magnitude / 1_000_000,
+        magnitude % 1_000_000
+    )
+}
+
+/// Fills the location fields.
+fn location_fields(row: &mut TimelineRow, location: &LocationInfo) {
+    let latitude = degrees(location.latitude_e6);
+    let longitude = degrees(location.longitude_e6);
+    row.block_kind = 2;
+    row.loc_coords = format!("{latitude}, {longitude}").into();
+    // Only the coordinates leave the app, and only when the user clicks.
+    row.loc_url = format!(
+        "https://www.openstreetmap.org/?mlat={latitude}&mlon={longitude}#map=16/{latitude}/{longitude}"
+    )
+    .into();
 }
 
 /// The first `http(s)://` link of a text, without trailing punctuation.

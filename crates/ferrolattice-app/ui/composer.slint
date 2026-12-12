@@ -191,7 +191,9 @@ export component Composer inherits Rectangle {
                         label: @tr("Attach");
                         enabled: AppState.compose-mode != 2;
                         clicked => {
-                            AppState.attach();
+                            AppState.popup-x = self.absolute-position.x;
+                            AppState.popup-y = self.absolute-position.y;
+                            AppState.popup-menu = 4;
                         }
                     }
                 }

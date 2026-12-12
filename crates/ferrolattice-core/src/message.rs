@@ -257,6 +257,35 @@ pub enum Command {
         /// The new text, Markdown formatted.
         body: Text,
     },
+    /// Send a poll (MSC3381) to the open room.
+    CreatePoll {
+        /// The room ID; must be the open room.
+        room_id: String,
+        /// The question.
+        question: Text,
+        /// 2 to 20 answers.
+        answers: Vec<Text>,
+        /// Show results while the poll runs.
+        disclosed: bool,
+    },
+    /// Vote in a poll. In polls with one choice this replaces the user's
+    /// vote, otherwise the answer is toggled (up to
+    /// [`PollInfo::max_selections`]).
+    VotePoll {
+        /// The room ID; must be the open room.
+        room_id: String,
+        /// [`TimelineItem::id`] of the poll.
+        item_id: String,
+        /// [`PollAnswer::id`].
+        answer_id: String,
+    },
+    /// End a poll the user created.
+    EndPoll {
+        /// The room ID; must be the open room.
+        room_id: String,
+        /// [`TimelineItem::id`] of the poll.
+        item_id: String,
+    },
     /// Delete a message (redaction). Local echoes are cancelled instead.
     Redact {
         /// The room ID; must be the open room.
@@ -930,6 +959,12 @@ pub enum MessageContent {
         /// Why, for the explanation shown to the user.
         reason: UtdReason,
     },
+    /// A poll (MSC3381) with its current results.
+    Poll(PollInfo),
+    /// A shared position (`m.location`).
+    Location(LocationInfo),
+    /// A live location share (beacon); shown as a plain note.
+    LiveLocation,
     /// Any other event type the client does not display yet.
     Unsupported {
         /// The Matrix event type, e.g. `m.poll.start`.
@@ -953,6 +988,13 @@ impl fmt::Debug for MessageContent {
                 .field("body", body)
                 .field("kind", &info.kind)
                 .finish(),
+            Self::Poll(poll) => f
+                .debug_struct("Poll")
+                .field("answers", &poll.answers.len())
+                .field("ended", &poll.ended)
+                .finish(),
+            Self::Location(_) => f.write_str("Location"),
+            Self::LiveLocation => f.write_str("LiveLocation"),
             Self::Redacted => f.write_str("Redacted"),
             Self::UnableToDecrypt { reason } => f
                 .debug_struct("UnableToDecrypt")
@@ -964,6 +1006,59 @@ impl fmt::Debug for MessageContent {
                 .finish(),
         }
     }
+}
+
+/// A poll as shown in the timeline.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PollInfo {
+    /// The question.
+    pub question: Text,
+    /// The answers in the order the creator gave them.
+    pub answers: Vec<PollAnswer>,
+    /// Results are visible while the poll runs (`org.matrix.msc3381.poll.kind`
+    /// "disclosed"); undisclosed polls show them only after the end.
+    pub disclosed: bool,
+    /// The creator ended the poll; no more votes count.
+    pub ended: bool,
+    /// How many answers one person may choose (at least 1).
+    pub max_selections: u32,
+    /// Number of people who voted (also shown for undisclosed polls).
+    pub voters: u32,
+    /// The user is the creator and the poll is still open.
+    pub can_end: bool,
+}
+
+impl PollInfo {
+    /// Per-answer counts and the winner are shown.
+    #[must_use]
+    pub fn results_visible(&self) -> bool {
+        self.disclosed || self.ended
+    }
+}
+
+/// One answer of a poll.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PollAnswer {
+    /// Identifier used when voting ([`Command::VotePoll::answer_id`]).
+    pub id: String,
+    /// The answer text.
+    pub text: Text,
+    /// Votes for this answer; 0 while results are hidden
+    /// ([`PollInfo::results_visible`]).
+    pub votes: u32,
+    /// The user chose this answer.
+    pub own: bool,
+}
+
+/// A shared location.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocationInfo {
+    /// Latitude in millionths of a degree (-90 to 90 degrees).
+    pub latitude_e6: i32,
+    /// Longitude in millionths of a degree (-180 to 180 degrees).
+    pub longitude_e6: i32,
+    /// The sender's description ("Big Ben"), empty if none.
+    pub description: Text,
 }
 
 /// What kind of file a media message carries.

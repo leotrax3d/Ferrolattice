@@ -16,14 +16,16 @@ use tokio::sync::mpsc::{self, error::TryRecvError};
 mod chat;
 #[path = "mock_media.rs"]
 mod media;
+#[path = "mock_polls.rs"]
+mod polls;
 #[path = "mock_threads.rs"]
 mod threads;
 
 use crate::{
-    Command, Event, HomeserverInfo, LastMessage, ListDiff, MessageContent, MessageItem,
-    PaginationState, RoomSummary, SendState, SessionInfo, SessionState, SpaceChild, SpaceSummary,
-    StateChange, StateChangeItem, SyncMode, SyncState, Text, ThreadEntry, TimelineItem,
-    TimelineItemKind, UserRef,
+    Command, Event, HomeserverInfo, LastMessage, ListDiff, LocationInfo, MessageContent,
+    MessageItem, PaginationState, PollAnswer, PollInfo, RoomSummary, SendState, SessionInfo,
+    SessionState, SpaceChild, SpaceSummary, StateChange, StateChangeItem, SyncMode, SyncState,
+    Text, ThreadEntry, TimelineItem, TimelineItemKind, UserRef,
 };
 
 // Generated data: casts between small numbers are fine here.
@@ -192,6 +194,11 @@ enum Later {
         room_id: String,
         root_id: String,
         user: UserRef,
+    },
+    /// Other people vote in the open polls.
+    PollVotes {
+        room_id: String,
+        rounds: u32,
     },
     /// A person's read receipt moves to a message of the open chat.
     Receipt {
@@ -411,10 +418,15 @@ fn build_items(room: &MockRoom, room_index: usize) -> Vec<TimelineItem> {
         let quoted = (i >= 3 && i % 13 == 5)
             .then(|| quote_source(&items, i - 3))
             .flatten();
-        let content = media::sample_content(i).unwrap_or_else(|| MessageContent::Text {
-            body: Text::new(body),
-            html: None,
-        });
+        let mut content = media::sample_content(i)
+            .or_else(|| polls::sample_content(i))
+            .unwrap_or_else(|| MessageContent::Text {
+                body: Text::new(body),
+                html: None,
+            });
+        if own && let MessageContent::Poll(poll) = &mut content {
+            poll.can_end = !poll.ended;
+        }
         let text_message = matches!(content, MessageContent::Text { .. });
         items.push(TimelineItem {
             id: format!("m{i}"),
@@ -674,6 +686,9 @@ impl Mock<'_> {
             | Command::EditMessage { .. }
             | Command::Redact { .. }
             | Command::Forward { .. }) => self.handle_media(other),
+            other @ (Command::CreatePoll { .. }
+            | Command::VotePoll { .. }
+            | Command::EndPoll { .. }) => self.handle_poll(other),
             Command::Chat(command) => self.handle_chat(command),
             // Typing of the user and anything new needs no reaction.
             _ => {}
@@ -714,6 +729,7 @@ impl Mock<'_> {
                 PaginationState::Idle
             },
         });
+        self.schedule_poll_votes(room_id);
     }
 
     fn paginate(&mut self, room_id: &str, count: usize) {
@@ -978,6 +994,7 @@ impl Mock<'_> {
                     users: vec![user],
                 }),
                 Later::Reply { room_id, user } => self.reply(&room_id, user),
+                Later::PollVotes { room_id, rounds } => self.poll_votes(&room_id, rounds),
                 Later::ThreadSent {
                     room_id,
                     root_id,
@@ -1362,5 +1379,111 @@ mod tests {
             })
             .collect();
         assert_eq!(holders, ["$sent-txn1"], "one receipt per person");
+    }
+
+    fn as_poll(kind: TimelineItemKind) -> crate::PollInfo {
+        match kind {
+            TimelineItemKind::Message(MessageItem {
+                content: MessageContent::Poll(poll),
+                ..
+            }) => poll,
+            other => unreachable!("not a poll: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn polls_can_be_created_voted_in_and_ended() {
+        let (events, mut rx) = mpsc::unbounded_channel();
+        let mut mock = Mock {
+            events: &events,
+            rooms: make_rooms(),
+            open: None,
+            later: Vec::new(),
+            logged_in: true,
+            display_name: None,
+            picture: None,
+            files: media::Files::default(),
+            voice: media::Voice::default(),
+            spaces: threads::make_spaces(),
+            joined_extra: Vec::new(),
+            threads: threads::Threads::default(),
+            people: chat::People::default(),
+        };
+        let room_id = mock
+            .rooms
+            .iter()
+            .find(|r| !r.summary.is_invite)
+            .expect("joined room")
+            .summary
+            .room_id
+            .clone();
+        mock.handle(Command::OpenRoom {
+            room_id: room_id.clone(),
+        });
+        mock.handle(Command::CreatePoll {
+            room_id: room_id.clone(),
+            question: Text::new("Tea or coffee?"),
+            answers: vec![Text::new("Tea"), Text::new("Coffee")],
+            disclosed: false,
+        });
+        while rx.try_recv().is_ok() {}
+        let poll_of = |mock: &Mock<'_>| {
+            mock.open
+                .as_ref()
+                .and_then(|o| o.items.last())
+                .map(|item| (item.id.clone(), item.kind.clone()))
+                .expect("the poll is the newest item")
+        };
+        let (id, kind) = poll_of(&mock);
+        let poll = as_poll(kind);
+        assert!(poll.can_end && !poll.ended && !poll.results_visible());
+        mock.handle(Command::VotePoll {
+            room_id: room_id.clone(),
+            item_id: id.clone(),
+            answer_id: "a2".to_owned(),
+        });
+        mock.handle(Command::VotePoll {
+            room_id: room_id.clone(),
+            item_id: id.clone(),
+            answer_id: "a1".to_owned(),
+        });
+        let poll = as_poll(poll_of(&mock).1);
+        assert_eq!(poll.voters, 1, "changing the vote keeps one voter");
+        assert_eq!(
+            poll.answers.iter().map(|a| a.own).collect::<Vec<_>>(),
+            [true, false]
+        );
+        assert!(poll.answers.iter().all(|a| a.votes == 0), "results hidden");
+        mock.handle(Command::EndPoll {
+            room_id,
+            item_id: id,
+        });
+        let poll = as_poll(poll_of(&mock).1);
+        assert!(poll.ended && !poll.can_end && poll.results_visible());
+        assert!(poll.answers[0].votes >= 1);
+    }
+
+    #[test]
+    fn generated_rooms_contain_polls_and_locations() {
+        let rooms = make_rooms();
+        let big = rooms
+            .iter()
+            .position(|r| r.message_count == 10_000)
+            .expect("big room");
+        let items = build_items(&rooms[big], big);
+        let has = |f: fn(&MessageContent) -> bool| {
+            items
+                .iter()
+                .any(|i| matches!(&i.kind, TimelineItemKind::Message(m) if f(&m.content)))
+        };
+        assert!(has(
+            |c| matches!(c, MessageContent::Poll(p) if p.disclosed && !p.ended)
+        ));
+        assert!(has(
+            |c| matches!(c, MessageContent::Poll(p) if !p.disclosed && !p.ended)
+        ));
+        assert!(has(|c| matches!(c, MessageContent::Poll(p) if p.ended)));
+        assert!(has(|c| matches!(c, MessageContent::Location(_))));
+        assert!(has(|c| matches!(c, MessageContent::LiveLocation)));
     }
 }

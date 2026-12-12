@@ -636,6 +636,9 @@ impl Backend {
             | Command::ToggleReaction { .. }
             | Command::SendReply { .. }
             | Command::EditMessage { .. }
+            | Command::CreatePoll { .. }
+            | Command::VotePoll { .. }
+            | Command::EndPoll { .. }
             | Command::Redact { .. }
             | Command::Forward { .. }) => self.handle_media_command(other)?,
             // Handled in `handle`.
@@ -767,6 +770,32 @@ impl Backend {
             } => {
                 let room = open_room(session, &room_id)?.handle();
                 spawn_reporting(events, async move { room.edit(&item_id, &body).await });
+            }
+            Command::CreatePoll {
+                room_id,
+                question,
+                answers,
+                disclosed,
+            } => {
+                let room = open_room(session, &room_id)?.handle();
+                spawn_reporting(events, async move {
+                    room.create_poll(&question, &answers, disclosed).await
+                });
+            }
+            Command::VotePoll {
+                room_id,
+                item_id,
+                answer_id,
+            } => {
+                let room = open_room(session, &room_id)?.handle();
+                spawn_reporting(
+                    events,
+                    async move { room.vote_poll(&item_id, &answer_id).await },
+                );
+            }
+            Command::EndPoll { room_id, item_id } => {
+                let room = open_room(session, &room_id)?.handle();
+                spawn_reporting(events, async move { room.end_poll(&item_id).await });
             }
             Command::Redact { room_id, item_id } => {
                 let room = open_room(session, &room_id)?.handle();

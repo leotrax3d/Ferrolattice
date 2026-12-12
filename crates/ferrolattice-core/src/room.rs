@@ -498,7 +498,7 @@ pub(crate) async fn thread_list(
             .root_event
             .content
             .as_ref()
-            .and_then(convert::message_content)
+            .and_then(|content| convert::message_content(content, None))
         else {
             continue;
         };
@@ -509,7 +509,7 @@ pub(crate) async fn thread_list(
             latest.map(|event| convert::user_ref(&event.sender, &event.sender_profile));
         let latest_content = latest
             .and_then(|event| event.content.as_ref())
-            .and_then(convert::message_content)
+            .and_then(|content| convert::message_content(content, None))
             .map(|(content, _)| content);
         let unread = match latest {
             Some(latest) if !latest.is_own && item.num_replies > 0 => {
@@ -565,6 +565,137 @@ impl RoomHandle {
             tracing::warn!(%error, "could not queue message");
             CoreError::User(UserError::SendFailed)
         })?;
+        Ok(())
+    }
+
+    /// Sends a poll with one choice per person.
+    pub(crate) async fn create_poll(
+        &self,
+        question: &Text,
+        answers: &[Text],
+        disclosed: bool,
+    ) -> Result<(), CoreError> {
+        use matrix_sdk::ruma::events::{
+            AnyMessageLikeEventContent,
+            poll::{
+                start::PollKind,
+                unstable_start::{
+                    NewUnstablePollStartEventContent, UnstablePollAnswer, UnstablePollAnswers,
+                    UnstablePollStartContentBlock, UnstablePollStartEventContent,
+                },
+            },
+        };
+        let question = question.as_str().trim();
+        let answers: Vec<UnstablePollAnswer> = answers
+            .iter()
+            .map(|answer| answer.as_str().trim())
+            .filter(|answer| !answer.is_empty())
+            .enumerate()
+            .map(|(index, answer)| UnstablePollAnswer::new(format!("a{}", index + 1), answer))
+            .collect();
+        if question.is_empty() || answers.len() < 2 {
+            return Err(UserError::SendFailed.into());
+        }
+        let fallback = std::iter::once(question.to_owned())
+            .chain(
+                answers
+                    .iter()
+                    .enumerate()
+                    .map(|(index, answer)| format!("{}. {}", index + 1, answer.text)),
+            )
+            .collect::<Vec<_>>()
+            .join("\n");
+        let answers = UnstablePollAnswers::try_from(answers)
+            .map_err(|_| CoreError::User(UserError::SendFailed))?;
+        let mut block = UnstablePollStartContentBlock::new(question, answers);
+        block.kind = if disclosed {
+            PollKind::Disclosed
+        } else {
+            PollKind::Undisclosed
+        };
+        let content =
+            AnyMessageLikeEventContent::UnstablePollStart(UnstablePollStartEventContent::New(
+                NewUnstablePollStartEventContent::plain_text(fallback, block),
+            ));
+        self.timeline.send(content).await.map_err(|error| {
+            tracing::warn!(%error, "could not queue poll");
+            CoreError::User(UserError::SendFailed)
+        })?;
+        Ok(())
+    }
+
+    /// Votes in a poll (see [`crate::Command::VotePoll`]).
+    pub(crate) async fn vote_poll(&self, item_id: &str, answer_id: &str) -> Result<(), CoreError> {
+        use matrix_sdk::ruma::events::{
+            AnyMessageLikeEventContent, poll::unstable_response::UnstablePollResponseEventContent,
+        };
+        let item = self.find(item_id).await?;
+        let event_id = item.event_id().ok_or(UserError::SendFailed)?.to_owned();
+        let own = self.timeline.room().own_user_id().to_owned();
+        let selected = {
+            let poll = item.content().as_poll().ok_or(UserError::SendFailed)?;
+            let result = poll.results();
+            if result.end_time.is_some()
+                || !result.answers.iter().any(|answer| answer.id == answer_id)
+            {
+                return Err(UserError::SendFailed.into());
+            }
+            let current: Vec<String> = result
+                .answers
+                .iter()
+                .filter(|answer| {
+                    result
+                        .votes
+                        .get(&answer.id)
+                        .is_some_and(|votes| votes.contains(&own))
+                })
+                .map(|answer| answer.id.clone())
+                .collect();
+            next_selection(
+                &current,
+                answer_id,
+                usize::try_from(result.max_selections).unwrap_or(1),
+            )
+        };
+        let Some(selected) = selected else {
+            return Ok(());
+        };
+        self.timeline
+            .send(AnyMessageLikeEventContent::UnstablePollResponse(
+                UnstablePollResponseEventContent::new(selected, event_id),
+            ))
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "vote failed");
+                CoreError::User(UserError::SendFailed)
+            })?;
+        Ok(())
+    }
+
+    /// Ends a poll the user created.
+    pub(crate) async fn end_poll(&self, item_id: &str) -> Result<(), CoreError> {
+        use matrix_sdk::ruma::events::{
+            AnyMessageLikeEventContent, poll::unstable_end::UnstablePollEndEventContent,
+        };
+        let item = self.find(item_id).await?;
+        let event_id = item.event_id().ok_or(UserError::SendFailed)?.to_owned();
+        if !item.is_own() {
+            return Err(UserError::Forbidden.into());
+        }
+        let text = item
+            .content()
+            .as_poll()
+            .and_then(matrix_sdk_ui::timeline::PollState::fallback_text)
+            .unwrap_or_default();
+        self.timeline
+            .send(AnyMessageLikeEventContent::UnstablePollEnd(
+                UnstablePollEndEventContent::new(text, event_id),
+            ))
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, "ending the poll failed");
+                CoreError::User(UserError::SendFailed)
+            })?;
         Ok(())
     }
 
@@ -894,5 +1025,59 @@ impl AvatarAnnouncer {
                 });
             }
         }
+    }
+}
+
+/// The answers to send after the user clicked `clicked`; `None` if nothing
+/// changes. One-choice polls replace the vote, others toggle it.
+pub(crate) fn next_selection(
+    current: &[String],
+    clicked: &str,
+    max_selections: usize,
+) -> Option<Vec<String>> {
+    if max_selections <= 1 {
+        return (current != [clicked.to_owned()]).then(|| vec![clicked.to_owned()]);
+    }
+    let mut selected = current.to_vec();
+    if let Some(position) = selected.iter().position(|answer| answer == clicked) {
+        selected.remove(position);
+    } else {
+        if selected.len() >= max_selections {
+            selected.remove(0);
+        }
+        selected.push(clicked.to_owned());
+    }
+    Some(selected)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::next_selection;
+
+    fn list(items: &[&str]) -> Vec<String> {
+        items.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn one_choice_polls_replace_the_vote() {
+        assert_eq!(next_selection(&[], "a1", 1), Some(list(&["a1"])));
+        assert_eq!(next_selection(&list(&["a1"]), "a2", 1), Some(list(&["a2"])));
+        assert_eq!(next_selection(&list(&["a1"]), "a1", 1), None);
+    }
+
+    #[test]
+    fn multiple_choice_polls_toggle_and_respect_the_limit() {
+        assert_eq!(
+            next_selection(&list(&["a1"]), "a2", 2),
+            Some(list(&["a1", "a2"]))
+        );
+        assert_eq!(
+            next_selection(&list(&["a1", "a2"]), "a3", 2),
+            Some(list(&["a2", "a3"]))
+        );
+        assert_eq!(
+            next_selection(&list(&["a1", "a2"]), "a1", 2),
+            Some(list(&["a2"]))
+        );
     }
 }

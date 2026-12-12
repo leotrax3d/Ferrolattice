@@ -37,6 +37,15 @@ export global ThreadTexts {
         if kind == 4 {
             return @tr("New activity");
         }
+        if kind == 11 {
+            return @tr("Poll: {}", text);
+        }
+        if kind == 12 {
+            return @tr("Location");
+        }
+        if kind == 13 {
+            return @tr("Live location");
+        }
         return text;
     }
 }

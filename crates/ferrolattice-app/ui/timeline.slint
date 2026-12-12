@@ -6,7 +6,7 @@ import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
 import { Bubble, ChatWallpaper, UnreadBadge } from "components.slint";
 import { LinkCard, MentionTag } from "people_parts.slint";
-import { PictureBlock, VoiceBlock, FileBlock, ReplyQuote, ReactionRow } from "message_parts.slint";
+import { PictureBlock, VoiceBlock, FileBlock, PollBlock, LocationBlock, ReplyQuote, ReactionRow } from "message_parts.slint";
 import { QuickReactions } from "overlays.slint";
 import { Reveal, Latch } from "motion.slint";
 import { Avatar, Icon, Icons, Spinner } from "controls.slint";
@@ -412,6 +412,13 @@ component TimelineRowView inherits Rectangle {
                                         root.open-menu(x, y);
                                     }
                                 }
+                                if root.item.block-kind == 1: PollBlock {
+                                    item: root.item;
+                                    index: root.index;
+                                }
+                                if root.item.block-kind == 2 || root.item.block-kind == 3: LocationBlock {
+                                    item: root.item;
+                                }
                                 if root.emoji-count > 0: HorizontalLayout {
                                     spacing: Theme.space-1;
                                     alignment: start;
@@ -421,7 +428,7 @@ component TimelineRowView inherits Rectangle {
                                         height: 36px;
                                     }
                                 }
-                                if root.emoji-count == 0 && (root.item.media-kind == 0 || root.item.text != ""): Rectangle {
+                                if root.emoji-count == 0 && root.item.block-kind == 0 && (root.item.media-kind == 0 || root.item.text != ""): Rectangle {
                                     preferred-width: msg.width;
                                     height: msg.height;
                                     msg := Text {
@@ -446,7 +453,7 @@ component TimelineRowView inherits Rectangle {
                                     item: root.item;
                                     limit: root.max-text-width;
                                 }
-                                if (root.item.media-kind != 0 && root.item.text == "") || root.emoji-count > 0: HorizontalLayout {
+                                if (root.item.media-kind != 0 && root.item.text == "") || root.emoji-count > 0 || root.item.block-kind != 0: HorizontalLayout {
                                     alignment: end;
                                     MetaRow {
                                         item: root.item;

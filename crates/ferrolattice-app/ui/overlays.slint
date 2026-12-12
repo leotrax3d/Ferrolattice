@@ -3,7 +3,7 @@
 
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
-import { Avatar, Button, Icon, IconButton, Icons, Spinner, TextField } from "controls.slint";
+import { Avatar, Button, Icon, IconButton, Icons, Spinner, SwitchRow, TextField } from "controls.slint";
 import { AppState } from "state.slint";
 import { TimelineRow } from "models.slint";
 import { EmojiGlyph } from "emoji_image.slint";
@@ -856,7 +856,8 @@ component PickerLayer inherits Rectangle {
     }
 }
 
-// Drop-down menu of the chat list header (1), chat header (2) or room row (3).
+// Drop-down menu of the chat list header (1), chat header (2), room row (3)
+// or the attach button (4).
 component PopupMenu inherits Rectangle {
     in property <bool> open: true;
     // The menu that was open last: the entries stay while it fades out.
@@ -874,8 +875,8 @@ component PopupMenu inherits Rectangle {
 
     Reveal {
         open: root.open;
-        x: clamp(AppState.popup-x - (root.kind == 3 ? 0px : root.panel-width), Theme.space-2, root.width - root.panel-width - Theme.space-2);
-        y: clamp(AppState.popup-y, Theme.space-2, root.height - self.height - Theme.space-2);
+        x: clamp(AppState.popup-x - (root.kind == 3 || root.kind == 4 ? 0px : root.panel-width), Theme.space-2, root.width - root.panel-width - Theme.space-2);
+        y: clamp(root.kind == 4 ? AppState.popup-y - self.height - Theme.space-1 : AppState.popup-y, Theme.space-2, root.height - self.height - Theme.space-2);
         width: root.panel-width;
         height: panel.preferred-height;
         slide: Theme.motion-distance;
@@ -937,6 +938,22 @@ component PopupMenu inherits Rectangle {
                         AppState.confirm-leave(AppState.selected-room-id, AppState.room-title);
                     }
                 }
+                if root.kind == 4: MenuEntry {
+                    icon: Icons.file;
+                    text: @tr("Photo or file");
+                    clicked => {
+                        AppState.popup-menu = 0;
+                        AppState.attach();
+                    }
+                }
+                if root.kind == 4: MenuEntry {
+                    icon: Icons.poll;
+                    text: @tr("Poll");
+                    clicked => {
+                        AppState.popup-menu = 0;
+                        AppState.poll-create-open();
+                    }
+                }
                 if root.kind == 3: MenuEntry {
                     icon: Icons.pin;
                     text: AppState.popup-room.pinned ? @tr("Unpin chat") : @tr("Pin chat");
@@ -980,6 +997,147 @@ component PopupMenu inherits Rectangle {
                 }
             }
         }
+    }
+}
+
+// Creates a poll: question, 2 to 20 answers, results shown right away or
+// only after the end.
+component PollDialog inherits Rectangle {
+    in property <bool> open: true;
+    property <bool> disclosed: true;
+    opacity: root.open ? 1.0 : 0.0;
+    animate opacity {
+        duration: Theme.motion-fast;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
+    Scrim {
+        dismissed => {
+            AppState.poll-open = false;
+        }
+    }
+
+    Reveal {
+        open: root.open;
+        width: min(440px, parent.width - 2 * Theme.space-4);
+        height: min(card.preferred-height, parent.height - 2 * Theme.space-4);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        slide: Theme.motion-distance;
+        card := Rectangle {
+            background: Theme.surface;
+            border-radius: Theme.radius-control;
+            preferred-height: col.preferred-height;
+            TouchArea { }
+
+            col := VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-3;
+                Text {
+                    text: @tr("Create a poll");
+                    color: Theme.text-primary;
+                    font-size: Theme.font-size-title;
+                    font-weight: Theme.font-weight-strong;
+                }
+
+                question := TextField {
+                    placeholder: @tr("Ask a question");
+                }
+
+                Flickable {
+                    content-height: answers.preferred-height;
+                    height: min(answers.preferred-height, 230px);
+                    answers := VerticalLayout {
+                        spacing: Theme.space-2;
+                        for answer[i] in AppState.poll-answers: HorizontalLayout {
+                            spacing: Theme.space-2;
+                            TextField {
+                                horizontal-stretch: 1;
+                                text: answer;
+                                placeholder: @tr("Answer {}", i + 1);
+                                edited(text) => {
+                                    AppState.poll-answer-edited(i, text);
+                                }
+                            }
+
+                            if AppState.poll-answers.length > 2: IconButton {
+                                icon: Icons.close;
+                                label: @tr("Remove answer");
+                                y: (parent.height - self.height) / 2;
+                                clicked => {
+                                    AppState.poll-remove-answer(i);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if AppState.poll-answers.length < 20: Rectangle {
+                    height: 28px;
+                    accessible-role: button;
+                    accessible-label: @tr("Add answer");
+                    accessible-action-default => {
+                        AppState.poll-add-answer();
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-1;
+                        alignment: start;
+                        Icon {
+                            commands: Icons.plus;
+                            size: 18px;
+                            tint: Theme.accent;
+                            y: (parent.height - self.height) / 2;
+                        }
+
+                        Text {
+                            text: @tr("Add answer");
+                            color: Theme.accent;
+                            font-size: Theme.font-size-body;
+                            font-weight: Theme.font-weight-strong;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            AppState.poll-add-answer();
+                        }
+                    }
+                }
+
+                SwitchRow {
+                    label: @tr("Show results while people are voting");
+                    checked: root.disclosed;
+                    toggled => {
+                        root.disclosed = !root.disclosed;
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: Theme.space-3;
+                    Button {
+                        text: @tr("Cancel");
+                        primary: false;
+                        clicked => {
+                            AppState.poll-open = false;
+                        }
+                    }
+
+                    Button {
+                        text: @tr("Send");
+                        enabled: question.text != "" && AppState.poll-filled >= 2;
+                        clicked => {
+                            AppState.poll-create(question.text, root.disclosed);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    init => {
+        question.focus();
     }
 }
 
@@ -1088,6 +1246,10 @@ export component Overlays inherits Rectangle {
         open: AppState.popup-menu != 0;
     }
 
+    poll-latch := Latch {
+        open: AppState.poll-open;
+    }
+
     leave-latch := Latch {
         open: AppState.leave-confirm-open;
     }
@@ -1144,6 +1306,11 @@ export component Overlays inherits Rectangle {
     if popup-latch.alive: PopupMenu {
         open: AppState.popup-menu != 0;
         kind: root.popup-kind;
+        width: parent.width;
+        height: parent.height;
+    }
+    if poll-latch.alive: PollDialog {
+        open: AppState.poll-open;
         width: parent.width;
         height: parent.height;
     }

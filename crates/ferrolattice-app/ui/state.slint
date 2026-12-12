@@ -14,7 +14,7 @@ export global AppState {
     // Chat list menu: opens the settings page.
     callback open-settings();
     // Drop-down menus (rendered by Overlays): 0 closed, 1 chat list menu,
-    // 2 chat header menu, 3 room row menu. Anchored at `popup-x/y`.
+    // 2 chat header menu, 3 room row menu, 4 attach menu (opens upwards). Anchored at `popup-x/y`.
     in-out property <int> popup-menu: 0;
     in-out property <length> popup-x: 0px;
     in-out property <length> popup-y: 0px;
@@ -193,6 +193,19 @@ export global AppState {
     callback voice-speed-clicked();
     callback jump-to(string);
     callback attach();
+    // Polls: vote for an answer / end the poll of timeline row `index`.
+    callback vote-poll(int, string);
+    callback end-poll(int);
+    // Dialog that creates a poll. `poll-answers` is rebuilt by Rust when an
+    // answer is added or removed; `poll-filled` counts the non-empty ones.
+    in-out property <bool> poll-open: false;
+    in-out property <[string]> poll-answers;
+    in-out property <int> poll-filled: 0;
+    callback poll-create-open();
+    callback poll-answer-edited(int, string);
+    callback poll-add-answer();
+    callback poll-remove-answer(int);
+    callback poll-create(string, bool);
     // Ctrl+V in the composer: true if a picture or file was taken from the clipboard.
     callback paste() -> bool;
     callback send-confirm(string);

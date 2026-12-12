@@ -31,6 +31,7 @@ mod links;
 #[path = "media_actions.rs"]
 mod media_actions;
 mod people;
+mod polls;
 mod profile;
 mod search;
 mod security;
@@ -91,6 +92,7 @@ pub struct Ui {
     threads: threads::ThreadsState,
     people: people::PeopleState,
     search: search::SearchState,
+    polls: polls::PollDraft,
 }
 
 /// Creates the state, hooks the models into the window and installs all
@@ -128,6 +130,7 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
         threads: threads::ThreadsState::new(),
         people: people::PeopleState::default(),
         search: search::SearchState::default(),
+        polls: polls::PollDraft::default(),
     };
     ui.people.attach(&window.global::<crate::People>());
     ui.spaces.attach(&app);
@@ -141,6 +144,7 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
     spaces::install_callbacks(&app);
     threads::install_callbacks(&app);
     search::install_callbacks(&app);
+    polls::install_callbacks(&app);
     security::install_callbacks(window);
     people::install(window);
     media_actions::install(&app);
