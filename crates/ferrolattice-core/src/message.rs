@@ -23,7 +23,7 @@ pub enum Command {
     Shutdown,
 
     /// Look up a homeserver (`.well-known` discovery) and the login methods it
-    /// offers. Answered with [`Event::HomeserverChecked`] or an [`Event::Error`].
+    /// offers. Answered with [`Event::HomeserverChecked`] or [`Event::HomeserverCheckFailed`].
     CheckHomeserver {
         /// A server name (`example.org`), a Matrix ID (`@alice:example.org`)
         /// or a homeserver URL (`https://matrix.example.org`).
@@ -48,6 +48,11 @@ pub enum Command {
         /// Legacy SSO only: identity provider from
         /// [`HomeserverInfo::identity_providers`]; `None` lets the server ask.
         identity_provider: Option<String>,
+    },
+    /// Create an account on a homeserver offering OAuth account creation, then sign in.
+    RegisterBrowser {
+        /// Same forms as in [`Command::CheckHomeserver`].
+        server: String,
     },
     /// Abort a running login (closes the localhost listener).
     CancelLogin,
@@ -254,6 +259,13 @@ pub enum Event {
     Session(SessionState),
     /// Answer to [`Command::CheckHomeserver`].
     HomeserverChecked(HomeserverInfo),
+    /// Discovery failed for this input.
+    HomeserverCheckFailed {
+        /// What the user typed.
+        server: String,
+        /// Reason discovery failed.
+        error: UserError,
+    },
     /// A browser login is waiting for the user. Show a hint and, in case the
     /// browser did not open, the URL to copy.
     LoginInBrowser {
@@ -411,6 +423,8 @@ pub struct HomeserverInfo {
     pub supports_password: bool,
     /// Browser login via OAuth 2.0 / OIDC (next-generation auth) is possible.
     pub supports_oauth: bool,
+    /// OAuth authorizations can ask the provider to create an account.
+    pub supports_registration: bool,
     /// Legacy single sign-on is possible.
     pub supports_sso: bool,
     /// Legacy SSO identity providers (may be empty even if SSO works).

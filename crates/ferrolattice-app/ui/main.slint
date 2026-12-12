@@ -10,11 +10,14 @@ import { AppState } from "state.slint";
 import { ChatList } from "chat_list.slint";
 import { ChatView } from "chat_view.slint";
 import { LoginPage } from "login.slint";
+import { SetupWizard } from "setup.slint";
+import { Setup } from "setup_state.slint";
 import { Errors } from "errors.slint";
 import { SecurityDialogs, SessionBanner } from "security.slint";
 import { Security } from "security_state.slint";
 
-export { Theme, Swatch } from "globals.slint";
+export { Theme, Swatch, ChatPalette } from "globals.slint";
+export { Setup } from "setup_state.slint";
 export { AppState } from "state.slint";
 export { Security, DeviceRow, SasEmojiRow } from "security_state.slint";
 import { Overlays } from "overlays.slint";
@@ -131,29 +134,28 @@ export component MainWindow inherits Window {
             y: (parent.height - self.height) / 2;
         }
     }
-    if !root.show-theme-demo && AppState.screen == 1: LoginPage {
-        busy: AppState.login-busy;
-        checking: AppState.server-checking;
-        checked: AppState.server-checked;
-        supports-password: AppState.supports-password;
-        supports-browser: AppState.supports-browser;
-        error-code: AppState.error-code;
-        browser-url: AppState.browser-url;
-        check-server(s) => {
-            AppState.check-server(s);
-        }
-        login-password(s, u, p) => {
-            AppState.login-password(s, u, p);
-        }
-        login-browser(s) => {
-            AppState.login-browser(s);
-        }
-        cancel => {
-            AppState.cancel-login();
+    if !root.show-theme-demo && Setup.active && AppState.screen != 0: SetupWizard {
+        scheme-selected(i) => { root.scheme-selected(i); }
+        mode-selected(i) => { root.mode-selected(i); }
+    }
+    if !root.show-theme-demo && !Setup.active && AppState.screen == 1: Flickable {
+        content-height: login.preferred-height;
+        login := VerticalLayout {
+            width: min(parent.width, 480px);
+            padding: Theme.space-6;
+            spacing: Theme.space-4;
+            alignment: start;
+            Text {
+                text: @tr("Sign in to Ferrolattice");
+                color: Theme.text-primary;
+                font-size: Theme.font-size-headline;
+                font-weight: Theme.font-weight-strong;
+            }
+            LoginPage { }
         }
     }
-    if !root.show-theme-demo && AppState.screen == 2: Chats { }
-    if !root.show-theme-demo && AppState.screen == 2: Overlays {
+    if !root.show-theme-demo && !Setup.active && AppState.screen == 2: Chats { }
+    if !root.show-theme-demo && !Setup.active && AppState.screen == 2: Overlays {
         width: parent.width;
         height: parent.height;
     }

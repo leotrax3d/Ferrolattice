@@ -1,167 +1,149 @@
-// Simple login page. Self-contained (no global state besides Theme) so the
-// setup wizard can embed it later: the owner binds the properties and reacts
-// to the callbacks.
-
 import { Theme } from "globals.slint";
-import { Button, Icon, Icons, TextField } from "controls.slint";
+import { Button, TextField } from "controls.slint";
 import { Errors } from "errors.slint";
+import { AppState } from "state.slint";
 
-export component LoginPage inherits Rectangle {
-    in property <bool> busy;
-    // Check of the homeserver: running / done, and what it offers.
-    in property <bool> checking;
-    in-out property <bool> checked;
-    in property <bool> supports-password: true;
-    in property <bool> supports-browser: true;
-    // `UserError` code of the last failure, 0 = none (see errors.slint).
-    in property <int> error-code;
-    // URL of a running browser login, shown in case the browser did not open.
-    in property <string> browser-url;
-    in-out property <string> homeserver: "matrix.org";
-    in-out property <string> username;
-    in-out property <string> password;
+component LoginLabel inherits Text {
+    color: Theme.text-secondary;
+    font-size: Theme.font-size-caption;
+    wrap: word-wrap;
+}
 
-    callback check-server(string);
-    callback login-password(string, string, string);
-    callback login-browser(string);
-    callback cancel;
+export component LoginPage inherits VerticalLayout {
+    property <string> username;
+    property <string> password;
+    property <bool> pending-check: !AppState.server-checked && !AppState.server-checking && AppState.server-error == 0;
+    property <bool> can-submit: AppState.server-checked && !AppState.login-busy;
 
-    background: Theme.background;
+    spacing: Theme.space-3;
+    alignment: start;
 
-    Rectangle {
-        width: min(parent.width - 2 * Theme.space-6, 400px);
-        height: min(parent.height, form.preferred-height + 2 * Theme.space-6);
-        background: Theme.surface;
-        border-radius: Theme.radius-bubble;
-        border-width: 1px;
-        border-color: Theme.divider;
+    function check() {
+        root.pending-check = false;
+        AppState.check-server(AppState.homeserver);
+    }
 
-        form := VerticalLayout {
-            padding: Theme.space-6;
-            spacing: Theme.space-3;
-            Icon {
-                commands: Icons.logo;
-                size: 48px;
-                line: 1.2px;
-                tint: Theme.accent;
-                x: (parent.width - self.width) / 2;
-            }
+    function sign-in() {
+        if (root.can-submit && root.username != "" && root.password != "") {
+            let entered-password = root.password;
+            root.password = "";
+            AppState.login-password(AppState.homeserver, root.username, entered-password);
+        }
+    }
 
-            Text {
-                text: @tr("Sign in to Ferrolattice");
-                color: Theme.text-primary;
-                font-size: Theme.font-size-headline;
-                font-weight: Theme.font-weight-strong;
-                horizontal-alignment: center;
-            }
+    debounce := Timer {
+        interval: 450ms;
+        running: root.pending-check;
+        triggered => { root.check(); }
+    }
 
-            Text {
-                text: @tr("Server");
-                color: Theme.text-secondary;
-                font-size: Theme.font-size-caption;
-            }
+    LoginLabel { text: @tr("Homeserver"); }
 
-            server := TextField {
-                text <=> root.homeserver;
-                placeholder: "matrix.org";
-                enabled: !root.busy;
-                edited => {
-                    root.checked = false;
-                }
-                accepted(t) => {
-                    root.check-server(t);
-                }
-            }
-
-            if root.checking: Text {
-                text: @tr("Checking the server…");
-                color: Theme.text-secondary;
-                font-size: Theme.font-size-caption;
-            }
-            if root.checked && root.error-code == 0: Text {
-                text: @tr("Server found.");
-                color: Theme.text-secondary;
-                font-size: Theme.font-size-caption;
-            }
-            if root.supports-password: VerticalLayout {
-                spacing: Theme.space-3;
-                alignment: start;
-                Text {
-                    text: @tr("Username");
-                    color: Theme.text-secondary;
-                    font-size: Theme.font-size-caption;
-                }
-
-                user := TextField {
-                    text <=> root.username;
-                    placeholder: @tr("Username");
-                    enabled: !root.busy;
-                    accepted => {
-                        pass.focus();
-                    }
-                }
-
-                Text {
-                    text: @tr("Password");
-                    color: Theme.text-secondary;
-                    font-size: Theme.font-size-caption;
-                }
-
-                pass := TextField {
-                    text <=> root.password;
-                    placeholder: @tr("Password");
-                    password: true;
-                    enabled: !root.busy;
-                    accepted => {
-                        root.login-password(root.homeserver, root.username, root.password);
-                    }
-                }
-            }
-            if root.error-code != 0: Text {
-                text: Errors.text(root.error-code);
-                color: Theme.accent;
-                font-size: Theme.font-size-body;
-                wrap: word-wrap;
-            }
-            if root.supports-password: Button {
-                text: root.busy ? @tr("Signing in…") : @tr("Log in");
-                enabled: !root.busy && root.username != "" && root.password != "";
-                clicked => {
-                    root.login-password(root.homeserver, root.username, root.password);
-                }
-            }
-            if root.supports-browser: Button {
-                text: @tr("Log in with browser");
-                primary: !root.supports-password;
-                enabled: !root.busy;
-                clicked => {
-                    root.login-browser(root.homeserver);
-                }
-            }
-            if root.busy && root.browser-url != "": VerticalLayout {
-                spacing: Theme.space-1;
-                Text {
-                    text: @tr("Finish signing in in your browser. If it did not open, copy this link:");
-                    color: Theme.text-secondary;
-                    font-size: Theme.font-size-caption;
-                    wrap: word-wrap;
-                }
-
-                TextInput {
-                    text: root.browser-url;
-                    read-only: true;
-                    wrap: word-wrap;
-                    color: Theme.text-primary;
-                    font-size: Theme.font-size-caption;
-                }
-            }
-            if root.busy: Button {
-                text: @tr("Cancel");
-                primary: false;
-                clicked => {
-                    root.cancel();
-                }
+    TextField {
+        text <=> AppState.homeserver;
+        placeholder: "matrix.org";
+        enabled: !AppState.login-busy;
+        edited => {
+            AppState.server-checked = false;
+            AppState.server-checking = false;
+            AppState.server-error = 0;
+            AppState.dismiss-error();
+            root.pending-check = AppState.homeserver != "";
+            if root.pending-check {
+                debounce.restart();
             }
         }
+        accepted(t) => {
+            if !AppState.server-checking {
+                root.check();
+            }
+        }
+    }
+
+    if AppState.server-checking: LoginLabel { text: @tr("Checking the server…"); }
+    if AppState.server-checked: LoginLabel { text: @tr("Server found."); }
+    if AppState.server-checked && !AppState.supports-password && !AppState.supports-browser: LoginLabel {
+        text: @tr("This server offers no sign-in method supported by Ferrolattice.");
+    }
+
+    if AppState.server-error != 0: LoginLabel {
+        text: Errors.text(AppState.server-error);
+        color: Theme.accent;
+    }
+
+    if AppState.server-error != 0: Button {
+        text: @tr("Check again");
+        primary: false;
+        clicked => { root.check(); }
+    }
+
+    if AppState.server-checked && AppState.supports-password: VerticalLayout {
+        spacing: Theme.space-3;
+        LoginLabel { text: @tr("Username"); }
+        TextField {
+            text <=> root.username;
+            placeholder: @tr("Username");
+            enabled: !AppState.login-busy;
+            accepted => { pass.focus(); }
+        }
+        LoginLabel { text: @tr("Password"); }
+        pass := TextField {
+            text <=> root.password;
+            placeholder: @tr("Password");
+            password: true;
+            enabled: !AppState.login-busy;
+            accepted => { root.sign-in(); }
+        }
+        Button {
+            text: @tr("Log in");
+            enabled: root.can-submit && root.username != "" && root.password != "";
+            clicked => { root.sign-in(); }
+        }
+    }
+
+    if AppState.server-checked && AppState.supports-browser: Button {
+        text: @tr("Log in with browser");
+        primary: !AppState.supports-password;
+        enabled: root.can-submit;
+        clicked => {
+            root.password = "";
+            AppState.login-browser(AppState.homeserver);
+        }
+    }
+
+    if AppState.server-checked && AppState.supports-registration: Button {
+        text: @tr("Create account in browser");
+        primary: false;
+        enabled: root.can-submit;
+        clicked => {
+            root.password = "";
+            AppState.register-browser(AppState.homeserver);
+        }
+    }
+
+    if AppState.server-checked && !AppState.supports-registration: LoginLabel {
+        text: @tr("To create an account, follow this homeserver’s registration instructions or choose another server.");
+    }
+
+    if AppState.login-busy: LoginLabel {
+        text: AppState.browser-url == "" ? @tr("Signing in…") : @tr("Continue in your browser. If it did not open, copy this link:");
+    }
+    if AppState.login-busy && AppState.browser-url != "": TextInput {
+        text: AppState.browser-url;
+        read-only: true;
+        wrap: word-wrap;
+        color: Theme.text-primary;
+        font-size: Theme.font-size-caption;
+    }
+
+    if AppState.error-code != 0: LoginLabel {
+        text: Errors.text(AppState.error-code);
+        color: Theme.accent;
+    }
+
+    if AppState.login-busy: Button {
+        text: @tr("Cancel");
+        primary: false;
+        clicked => { AppState.cancel-login(); }
     }
 }

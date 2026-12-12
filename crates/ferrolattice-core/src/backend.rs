@@ -355,7 +355,14 @@ impl Backend {
                         Ok(info) => {
                             events.emit(Event::HomeserverChecked(info));
                         }
-                        Err(error) => events.error(&error),
+                        Err(error) => {
+                            let user_error = error.user_error();
+                            tracing::warn!(%error, ?user_error, "homeserver check failed");
+                            events.emit(Event::HomeserverCheckFailed {
+                                server,
+                                error: user_error,
+                            });
+                        }
                     }
                 });
             }
@@ -368,6 +375,7 @@ impl Backend {
                 server,
                 identity_provider,
             } => self.start_login(server, LoginKind::Browser { identity_provider }),
+            Command::RegisterBrowser { server } => self.start_login(server, LoginKind::Register),
             Command::CancelLogin => {
                 if self.login.take().is_some() && self.session.is_none() {
                     self.events.emit(Event::Session(SessionState::LoggedOut));
@@ -493,6 +501,7 @@ impl Backend {
             | Command::CheckHomeserver { .. }
             | Command::LoginPassword { .. }
             | Command::LoginBrowser { .. }
+            | Command::RegisterBrowser { .. }
             | Command::CancelLogin
             | Command::Logout
             | Command::RemoveSession => {}
@@ -663,6 +672,9 @@ impl Backend {
                                     password.expose(),
                                 )
                                 .await?;
+                            }
+                            LoginKind::Register => {
+                                session::register_browser(&client, &events).await?;
                             }
                             LoginKind::Browser { identity_provider } => {
                                 session::login_browser(
@@ -886,6 +898,7 @@ enum LoginKind {
     Browser {
         identity_provider: Option<String>,
     },
+    Register,
 }
 
 fn ignore_not_found(error: std::io::Error) -> Result<(), CoreError> {
@@ -1133,9 +1146,10 @@ mod tests {
         })?;
         assert!(matches!(
             test.next(),
-            Some(Event::Error(
-                UserError::ServerUnreachable | UserError::HomeserverNotFound
-            ))
+            Some(Event::HomeserverCheckFailed {
+                server,
+                error: UserError::ServerUnreachable | UserError::HomeserverNotFound
+            }) if server == "http://127.0.0.1:9"
         ));
         test.shutdown()
     }

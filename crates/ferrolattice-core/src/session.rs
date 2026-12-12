@@ -20,7 +20,13 @@ use matrix_sdk::{
         },
     },
     config::RequestConfig,
-    ruma::{api::client::session::get_login_types::v3::LoginType, serde::Raw},
+    ruma::{
+        api::client::{
+            discovery::get_authorization_server_metadata::v1::Prompt,
+            session::get_login_types::v3::LoginType,
+        },
+        serde::Raw,
+    },
     sliding_sync::Version as SlidingSyncVersion,
     utils::{
         UrlOrQuery,
@@ -215,14 +221,18 @@ pub(crate) async fn check_homeserver(server: &str) -> Result<HomeserverInfo, Cor
         }
         Err(error) => tracing::warn!(%error, "could not fetch login types"),
     }
-    let supports_oauth = client.oauth().server_metadata().await.is_ok();
+    let oauth = client.oauth().server_metadata().await.ok();
+    let supports_registration = oauth
+        .as_ref()
+        .is_some_and(|metadata| metadata.prompt_values_supported.contains(&Prompt::Create));
     let supports_sliding_sync = !client.available_sliding_sync_versions().await.is_empty();
 
     Ok(HomeserverInfo {
         server: server.to_owned(),
         homeserver_url: client.homeserver().to_string(),
         supports_password,
-        supports_oauth,
+        supports_oauth: oauth.is_some(),
+        supports_registration,
         supports_sso,
         identity_providers,
         supports_sliding_sync,
@@ -254,23 +264,39 @@ pub(crate) async fn login_browser(
     events: &EventSink,
 ) -> Result<(), CoreError> {
     if client.oauth().server_metadata().await.is_ok() {
-        login_oauth(client, events).await
+        login_oauth(client, events, false).await
     } else {
         login_sso(client, config, identity_provider, events).await
     }
 }
 
-async fn login_oauth(client: &Client, events: &EventSink) -> Result<(), CoreError> {
+/// Uses the server's own registration page and finishes the OAuth sign-in.
+pub(crate) async fn register_browser(client: &Client, events: &EventSink) -> Result<(), CoreError> {
+    let supports_registration = client
+        .oauth()
+        .server_metadata()
+        .await
+        .is_ok_and(|metadata| metadata.prompt_values_supported.contains(&Prompt::Create));
+    if !supports_registration {
+        return Err(UserError::LoginMethodUnsupported.into());
+    }
+    login_oauth(client, events, true).await
+}
+
+async fn login_oauth(client: &Client, events: &EventSink, register: bool) -> Result<(), CoreError> {
     let (redirect_uri, redirect) = LocalServerBuilder::new()
         .response(LocalServerResponse::Html(REDIRECT_PAGE.to_owned()))
         .spawn()
         .await?;
     let metadata = client_metadata(&redirect_uri)?;
     let oauth = client.oauth();
-    let authorization = oauth
-        .login(redirect_uri, None, Some(metadata.into()), None)
-        .build()
-        .await?;
+    let builder = oauth.login(redirect_uri, None, Some(metadata.into()), None);
+    let builder = if register {
+        builder.prompt(vec![Prompt::Create])
+    } else {
+        builder
+    };
+    let authorization = builder.build().await?;
 
     open_browser(authorization.url.as_str(), events).await;
 

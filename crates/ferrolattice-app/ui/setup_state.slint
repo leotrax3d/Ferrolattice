@@ -1,0 +1,19 @@
+export global Setup {
+    in-out property <bool> active;
+    in-out property <bool> completed;
+    in-out property <int> step;
+    in-out property <bool> german;
+    in-out property <bool> notifications;
+    in-out property <bool> sound;
+    in-out property <bool> preview;
+    in-out property <bool> autostart;
+    in-out property <bool> save-failed;
+
+    callback language-selected(bool);
+    callback options-changed();
+    callback finish();
+    public function open() {
+        root.step = 0;
+        root.active = true;
+    }
+}

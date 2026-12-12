@@ -281,15 +281,10 @@ msgctxt "Errors"
 msgid "Something went wrong. Please try again."
 msgstr "Etwas ist schiefgelaufen. Bitte versuche es erneut."
 
-#: ui/login.slint
-msgctxt "LoginPage"
+#: ui/main.slint
+msgctxt "MainWindow"
 msgid "Sign in to Ferrolattice"
 msgstr "Bei Ferrolattice anmelden"
-
-#: ui/login.slint
-msgctxt "LoginPage"
-msgid "Server"
-msgstr "Server"
 
 #: ui/login.slint
 msgctxt "LoginPage"
@@ -325,11 +320,6 @@ msgstr "Anmelden"
 msgctxt "LoginPage"
 msgid "Log in with browser"
 msgstr "Mit Browser anmelden"
-
-#: ui/login.slint
-msgctxt "LoginPage"
-msgid "Finish signing in in your browser. If it did not open, copy this link:"
-msgstr "Schließe die Anmeldung im Browser ab. Falls er sich nicht geöffnet hat, kopiere diesen Link:"
 
 #: ui/login.slint
 msgctxt "LoginPage"
@@ -545,236 +535,6 @@ msgstr "Hier beginnt der Chat"
 msgctxt "TimelineRowView"
 msgid "Not sent. Click to try again."
 msgstr "Nicht gesendet. Zum erneuten Versuch klicken."
-
-#: ui/chat_list.slint
-msgctxt "RoomItem"
-msgid "Photo"
-msgstr "Foto"
-
-#: ui/chat_list.slint
-msgctxt "RoomItem"
-msgid "Video"
-msgstr "Video"
-
-#: ui/chat_list.slint
-msgctxt "RoomItem"
-msgid "Voice message"
-msgstr "Sprachnachricht"
-
-#: ui/chat_list.slint
-msgctxt "RoomItem"
-msgid "File"
-msgstr "Datei"
-
-#: ui/composer.slint
-msgctxt "ComposeBanner"
-msgid "Editing message"
-msgstr "Nachricht bearbeiten"
-
-#: ui/composer.slint
-msgctxt "ComposeBanner"
-msgid "You"
-msgstr "Du"
-
-#: ui/composer.slint
-msgctxt "RecordingBar"
-msgid "Discard recording"
-msgstr "Aufnahme verwerfen"
-
-#: ui/composer.slint
-msgctxt "RecordingBar"
-msgid "Send voice message"
-msgstr "Sprachnachricht senden"
-
-#: ui/errors.slint
-msgctxt "Errors"
-msgid "The file could not be loaded. Please try again."
-msgstr "Die Datei konnte nicht geladen werden. Bitte versuche es noch einmal."
-
-#: ui/errors.slint
-msgctxt "Errors"
-msgid "This file could not be read."
-msgstr "Diese Datei konnte nicht gelesen werden."
-
-#: ui/errors.slint
-msgctxt "Errors"
-msgid "No microphone found, or access to it was denied."
-msgstr "Es wurde kein Mikrofon gefunden oder der Zugriff wurde verweigert."
-
-#: ui/message_parts.slint
-msgctxt "MediaText"
-msgid "Photo"
-msgstr "Foto"
-
-#: ui/message_parts.slint
-msgctxt "MediaText"
-msgid "Video"
-msgstr "Video"
-
-#: ui/message_parts.slint
-msgctxt "MediaText"
-msgid "Voice message"
-msgstr "Sprachnachricht"
-
-#: ui/message_parts.slint
-msgctxt "MediaText"
-msgid "Original message"
-msgstr "Ursprüngliche Nachricht"
-
-#: ui/message_parts.slint
-msgctxt "VoiceBlock"
-msgid "Pause"
-msgstr "Pause"
-
-#: ui/message_parts.slint
-msgctxt "VoiceBlock"
-msgid "Play"
-msgstr "Abspielen"
-
-#: ui/message_parts.slint
-msgctxt "VoiceBlock"
-msgid "Playback speed"
-msgstr "Wiedergabegeschwindigkeit"
-
-#: ui/message_parts.slint
-msgctxt "FileBlock"
-msgid "Downloading…"
-msgstr "Wird heruntergeladen…"
-
-#: ui/message_parts.slint
-msgctxt "FileBlock"
-msgid "Show in folder"
-msgstr "Im Ordner anzeigen"
-
-#: ui/message_parts.slint
-msgctxt "FileBlock"
-msgid "Download"
-msgstr "Herunterladen"
-
-#: ui/overlays.slint
-msgctxt "QuickReactions"
-msgid "More emojis"
-msgstr "Weitere Emojis"
-
-#: ui/overlays.slint
-msgctxt "EmojiPicker"
-msgid "Search emojis"
-msgstr "Emojis suchen"
-
-#: ui/overlays.slint
-msgctxt "ContextMenu"
-msgid "Reply"
-msgstr "Antworten"
-
-#: ui/overlays.slint
-msgctxt "ContextMenu"
-msgid "Copy"
-msgstr "Kopieren"
-
-#: ui/overlays.slint
-msgctxt "ContextMenu"
-msgid "Save as…"
-msgstr "Speichern unter…"
-
-#: ui/overlays.slint
-msgctxt "ContextMenu"
-msgid "Edit"
-msgstr "Bearbeiten"
-
-#: ui/overlays.slint
-msgctxt "ContextMenu"
-msgid "Forward"
-msgstr "Weiterleiten"
-
-#: ui/overlays.slint
-msgctxt "ContextMenu"
-msgid "Delete"
-msgstr "Löschen"
-
-#: ui/overlays.slint
-msgctxt "SendDialog"
-msgid "Send file ({} more waiting)"
-msgstr "Datei senden ({} weitere warten)"
-
-#: ui/overlays.slint
-msgctxt "SendDialog"
-msgid "Send file"
-msgstr "Datei senden"
-
-#: ui/overlays.slint
-msgctxt "SendDialog"
-msgid "Add a caption"
-msgstr "Beschriftung hinzufügen"
-
-#: ui/overlays.slint
-msgctxt "ForwardDialog"
-msgid "Forward to…"
-msgstr "Weiterleiten an…"
-
-#: ui/overlays.slint
-msgctxt "ForwardDialog"
-msgid "Search"
-msgstr "Suchen"
-
-#: ui/overlays.slint
-msgctxt "ImageViewer"
-msgid "Loading…"
-msgstr "Wird geladen…"
-
-#: ui/overlays.slint
-msgctxt "ImageViewer"
-msgid "Zoom out"
-msgstr "Verkleinern"
-
-#: ui/overlays.slint
-msgctxt "ImageViewer"
-msgid "Fit to window"
-msgstr "An Fenster anpassen"
-
-#: ui/overlays.slint
-msgctxt "ImageViewer"
-msgid "Zoom in"
-msgstr "Vergrößern"
-
-#: ui/overlays.slint
-msgctxt "ImageViewer"
-msgid "Save as…"
-msgstr "Speichern unter…"
-
-#: ui/overlays.slint
-msgctxt "ImageViewer"
-msgid "Close"
-msgstr "Schließen"
-
-#: ui/timeline.slint
-msgctxt "MetaRow"
-msgid "edited"
-msgstr "bearbeitet"
-
-#: ui/timeline.slint
-msgctxt "TimelineRowView"
-msgid "Message menu"
-msgstr "Nachrichtenmenü"
-
-#: ui
-msgctxt "ComposeBanner"
-msgid "Cancel"
-msgstr "Abbrechen"
-
-#: ui
-msgctxt "SendDialog"
-msgid "Cancel"
-msgstr "Abbrechen"
-
-#: ui
-msgctxt "SendDialog"
-msgid "Send"
-msgstr "Senden"
-
-#: ui
-msgctxt "ForwardDialog"
-msgid "Cancel"
-msgstr "Abbrechen"
 
 #: ui/security.slint
 msgctxt "EmojiNames"
@@ -1635,6 +1395,526 @@ msgstr "Sicherheit und Geräte"
 msgctxt "TimelineRowView"
 msgid "Why?"
 msgstr "Warum?"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Homeserver"
+msgstr "Matrix-Server"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "This server offers no sign-in method supported by Ferrolattice."
+msgstr "Ferrolattice unterstützt keine der Anmeldemethoden dieses Servers."
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Check again"
+msgstr "Erneut prüfen"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Create account in browser"
+msgstr "Konto im Browser erstellen"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "To create an account, follow this homeserver’s registration instructions or choose another server."
+msgstr "Folge zum Erstellen eines Kontos den Registrierungshinweisen dieses Servers oder wähle einen anderen Server."
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Continue in your browser. If it did not open, copy this link:"
+msgstr "Fahre im Browser fort. Falls er sich nicht geöffnet hat, kopiere diesen Link:"
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Open setup wizard"
+msgstr "Einrichtungsassistent öffnen"
+
+#: ui/setup.slint
+msgctxt "WelcomeStep"
+msgid "Choose the language you want to use in Ferrolattice."
+msgstr "Wähle die Sprache für Ferrolattice."
+
+#: ui/setup.slint
+msgctxt "WelcomeStep"
+msgid "English"
+msgstr "English"
+
+#: ui/setup.slint
+msgctxt "WelcomeStep"
+msgid "Deutsch"
+msgstr "Deutsch"
+
+#: ui/setup.slint
+msgctxt "SchemeTile"
+msgid "Are you free?"
+msgstr "Hast du Zeit?"
+
+#: ui/setup.slint
+msgctxt "SchemeTile"
+msgid "Yes!"
+msgstr "Ja!"
+
+#: ui/setup.slint
+msgctxt "SchemeTile"
+msgid "Rust & Copper"
+msgstr "Rost und Kupfer"
+
+#: ui/setup.slint
+msgctxt "SchemeTile"
+msgid "Petrol"
+msgstr "Petrol"
+
+#: ui/setup.slint
+msgctxt "SchemeTile"
+msgid "Violet"
+msgstr "Violett"
+
+#: ui/setup.slint
+msgctxt "SchemeTile"
+msgid "Blue"
+msgstr "Blau"
+
+#: ui/setup.slint
+msgctxt "SchemeTile"
+msgid "Forest Green"
+msgstr "Waldgrün"
+
+#: ui/setup.slint
+msgctxt "SchemeTile"
+msgid "Graphite"
+msgstr "Graphit"
+
+#: ui/setup.slint
+msgctxt "AppearanceStep"
+msgid "System"
+msgstr "System"
+
+#: ui/setup.slint
+msgctxt "AppearanceStep"
+msgid "Light"
+msgstr "Hell"
+
+#: ui/setup.slint
+msgctxt "AppearanceStep"
+msgid "Dark"
+msgstr "Dunkel"
+
+#: ui/setup.slint
+msgctxt "SecurityStep"
+msgid "This session is verified."
+msgstr "Diese Sitzung ist bestätigt."
+
+#: ui/setup.slint
+msgctxt "SecurityStep"
+msgid "Verify this session to access your encrypted messages."
+msgstr "Bestätige diese Sitzung, um auf deine verschlüsselten Nachrichten zuzugreifen."
+
+#: ui/setup.slint
+msgctxt "SecurityStep"
+msgid "Checking this session…"
+msgstr "Sitzung wird geprüft …"
+
+#: ui/setup.slint
+msgctxt "SecurityStep"
+msgid "Verify this session"
+msgstr "Sitzung bestätigen"
+
+#: ui/setup.slint
+msgctxt "SecurityStep"
+msgid "Encrypted message backup is set up."
+msgstr "Die verschlüsselte Nachrichtensicherung ist eingerichtet."
+
+#: ui/setup.slint
+msgctxt "SecurityStep"
+msgid "Enter your recovery key to use your existing backup on this device."
+msgstr "Gib deinen Wiederherstellungsschlüssel ein, um die vorhandene Sicherung auf diesem Gerät zu nutzen."
+
+#: ui/setup.slint
+msgctxt "SecurityStep"
+msgid "Set up an encrypted message backup so you can recover your chats on a new device."
+msgstr "Richte eine verschlüsselte Nachrichtensicherung ein, um deine Chats auf einem neuen Gerät wiederherzustellen."
+
+#: ui/setup.slint
+msgctxt "SecurityStep"
+msgid "Checking encrypted message backup…"
+msgstr "Verschlüsselte Nachrichtensicherung wird geprüft …"
+
+#: ui/setup.slint
+msgctxt "SecurityStep"
+msgid "Set up key backup"
+msgstr "Schlüsselsicherung einrichten"
+
+#: ui/setup.slint
+msgctxt "SecurityStep"
+msgid "Enter recovery key"
+msgstr "Wiederherstellungsschlüssel eingeben"
+
+#: ui/setup.slint
+msgctxt "SecurityStep"
+msgid "Setting up your backup…"
+msgstr "Sicherung wird eingerichtet …"
+
+#: ui/setup.slint
+msgctxt "OptionRow"
+msgid "On"
+msgstr "An"
+
+#: ui/setup.slint
+msgctxt "OptionRow"
+msgid "Off"
+msgstr "Aus"
+
+#: ui/setup.slint
+msgctxt "OptionRow"
+msgid "{}: On"
+msgstr "{}: An"
+
+#: ui/setup.slint
+msgctxt "OptionRow"
+msgid "{}: Off"
+msgstr "{}: Aus"
+
+#: ui/setup.slint
+msgctxt "NotificationStep"
+msgid "Desktop notifications"
+msgstr "Desktop-Benachrichtigungen"
+
+#: ui/setup.slint
+msgctxt "NotificationStep"
+msgid "Notification sound"
+msgstr "Benachrichtigungston"
+
+#: ui/setup.slint
+msgctxt "NotificationStep"
+msgid "Show message text in notifications"
+msgstr "Nachrichtentext in Benachrichtigungen anzeigen"
+
+#: ui/setup.slint
+msgctxt "NotificationStep"
+msgid "Start minimized in the tray when you sign in to your computer"
+msgstr "Bei der Systemanmeldung minimiert im Infobereich starten"
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "Step {} of 6"
+msgstr "Schritt {} von 6"
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "Welcome to Ferrolattice"
+msgstr "Willkommen bei Ferrolattice"
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "Connect your Matrix account"
+msgstr "Verbinde dein Matrix-Konto"
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "Appearance"
+msgstr "Darstellung"
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "Security"
+msgstr "Sicherheit"
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "Notifications and startup"
+msgstr "Benachrichtigungen und Autostart"
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "You’re ready to chat"
+msgstr "Du kannst jetzt chatten"
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "You are signed in as {}."
+msgstr "Du bist als {} angemeldet."
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "You can reopen the setup wizard from Settings at any time."
+msgstr "Du kannst den Einrichtungsassistenten jederzeit in den Einstellungen erneut öffnen."
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "Could not save your settings. Try again when your settings folder is writable."
+msgstr "Deine Einstellungen konnten nicht gespeichert werden. Versuche es erneut, sobald der Einstellungsordner beschreibbar ist."
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "Back"
+msgstr "Zurück"
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "Close"
+msgstr "Schließen"
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "Skip"
+msgstr "Überspringen"
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "Finish"
+msgstr "Fertig"
+
+#: ui/setup.slint
+msgctxt "SetupWizard"
+msgid "Next"
+msgstr "Weiter"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Sign in to Ferrolattice"
+msgstr "Bei Ferrolattice anmelden"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Server"
+msgstr "Server"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Finish signing in in your browser. If it did not open, copy this link:"
+msgstr "Schließe die Anmeldung im Browser ab. Falls er sich nicht geöffnet hat, kopiere diesen Link:"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "Photo"
+msgstr "Foto"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "Video"
+msgstr "Video"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "Voice message"
+msgstr "Sprachnachricht"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "File"
+msgstr "Datei"
+
+#: ui/composer.slint
+msgctxt "ComposeBanner"
+msgid "Editing message"
+msgstr "Nachricht bearbeiten"
+
+#: ui/composer.slint
+msgctxt "ComposeBanner"
+msgid "You"
+msgstr "Du"
+
+#: ui/composer.slint
+msgctxt "RecordingBar"
+msgid "Discard recording"
+msgstr "Aufnahme verwerfen"
+
+#: ui/composer.slint
+msgctxt "RecordingBar"
+msgid "Send voice message"
+msgstr "Sprachnachricht senden"
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "The file could not be loaded. Please try again."
+msgstr "Die Datei konnte nicht geladen werden. Bitte versuche es noch einmal."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "This file could not be read."
+msgstr "Diese Datei konnte nicht gelesen werden."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "No microphone found, or access to it was denied."
+msgstr "Es wurde kein Mikrofon gefunden oder der Zugriff wurde verweigert."
+
+#: ui/message_parts.slint
+msgctxt "MediaText"
+msgid "Photo"
+msgstr "Foto"
+
+#: ui/message_parts.slint
+msgctxt "MediaText"
+msgid "Video"
+msgstr "Video"
+
+#: ui/message_parts.slint
+msgctxt "MediaText"
+msgid "Voice message"
+msgstr "Sprachnachricht"
+
+#: ui/message_parts.slint
+msgctxt "MediaText"
+msgid "Original message"
+msgstr "Ursprüngliche Nachricht"
+
+#: ui/message_parts.slint
+msgctxt "VoiceBlock"
+msgid "Pause"
+msgstr "Pause"
+
+#: ui/message_parts.slint
+msgctxt "VoiceBlock"
+msgid "Play"
+msgstr "Abspielen"
+
+#: ui/message_parts.slint
+msgctxt "VoiceBlock"
+msgid "Playback speed"
+msgstr "Wiedergabegeschwindigkeit"
+
+#: ui/message_parts.slint
+msgctxt "FileBlock"
+msgid "Downloading…"
+msgstr "Wird heruntergeladen…"
+
+#: ui/message_parts.slint
+msgctxt "FileBlock"
+msgid "Show in folder"
+msgstr "Im Ordner anzeigen"
+
+#: ui/message_parts.slint
+msgctxt "FileBlock"
+msgid "Download"
+msgstr "Herunterladen"
+
+#: ui/overlays.slint
+msgctxt "QuickReactions"
+msgid "More emojis"
+msgstr "Weitere Emojis"
+
+#: ui/overlays.slint
+msgctxt "EmojiPicker"
+msgid "Search emojis"
+msgstr "Emojis suchen"
+
+#: ui/overlays.slint
+msgctxt "ContextMenu"
+msgid "Reply"
+msgstr "Antworten"
+
+#: ui/overlays.slint
+msgctxt "ContextMenu"
+msgid "Copy"
+msgstr "Kopieren"
+
+#: ui/overlays.slint
+msgctxt "ContextMenu"
+msgid "Save as…"
+msgstr "Speichern unter…"
+
+#: ui/overlays.slint
+msgctxt "ContextMenu"
+msgid "Edit"
+msgstr "Bearbeiten"
+
+#: ui/overlays.slint
+msgctxt "ContextMenu"
+msgid "Forward"
+msgstr "Weiterleiten"
+
+#: ui/overlays.slint
+msgctxt "ContextMenu"
+msgid "Delete"
+msgstr "Löschen"
+
+#: ui/overlays.slint
+msgctxt "SendDialog"
+msgid "Send file ({} more waiting)"
+msgstr "Datei senden ({} weitere warten)"
+
+#: ui/overlays.slint
+msgctxt "SendDialog"
+msgid "Send file"
+msgstr "Datei senden"
+
+#: ui/overlays.slint
+msgctxt "SendDialog"
+msgid "Add a caption"
+msgstr "Beschriftung hinzufügen"
+
+#: ui/overlays.slint
+msgctxt "ForwardDialog"
+msgid "Forward to…"
+msgstr "Weiterleiten an…"
+
+#: ui/overlays.slint
+msgctxt "ForwardDialog"
+msgid "Search"
+msgstr "Suchen"
+
+#: ui/overlays.slint
+msgctxt "ImageViewer"
+msgid "Loading…"
+msgstr "Wird geladen…"
+
+#: ui/overlays.slint
+msgctxt "ImageViewer"
+msgid "Zoom out"
+msgstr "Verkleinern"
+
+#: ui/overlays.slint
+msgctxt "ImageViewer"
+msgid "Fit to window"
+msgstr "An Fenster anpassen"
+
+#: ui/overlays.slint
+msgctxt "ImageViewer"
+msgid "Zoom in"
+msgstr "Vergrößern"
+
+#: ui/overlays.slint
+msgctxt "ImageViewer"
+msgid "Save as…"
+msgstr "Speichern unter…"
+
+#: ui/overlays.slint
+msgctxt "ImageViewer"
+msgid "Close"
+msgstr "Schließen"
+
+#: ui/timeline.slint
+msgctxt "MetaRow"
+msgid "edited"
+msgstr "bearbeitet"
+
+#: ui/timeline.slint
+msgctxt "TimelineRowView"
+msgid "Message menu"
+msgstr "Nachrichtenmenü"
+
+#: ui
+msgctxt "ComposeBanner"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ui
+msgctxt "SendDialog"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ui
+msgctxt "SendDialog"
+msgid "Send"
+msgstr "Senden"
+
+#: ui
+msgctxt "ForwardDialog"
+msgid "Cancel"
+msgstr "Abbrechen"
 
 msgctxt "Errors"
 msgid "Could not find the original message. Load older messages and try again."

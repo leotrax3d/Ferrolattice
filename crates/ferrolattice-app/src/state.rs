@@ -117,6 +117,7 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
     };
     UI.with(|cell| *cell.borrow_mut() = Some(ui));
     install_callbacks(&app);
+    install_login_callbacks(&app);
     security::install_callbacks(window);
     media_actions::install(&app);
     media_actions::install_drop(window);
@@ -174,15 +175,22 @@ fn install_callbacks(app: &AppState<'_>) {
     app.on_dismiss_error(|| {
         with(|ui| ui.app(|a| a.set_error_code(0)));
     });
+}
+
+fn install_login_callbacks(app: &AppState<'_>) {
     app.on_check_server(|server| {
         with(|ui| {
-            ui.app(|a| {
-                a.set_server_checking(true);
-                a.set_error_code(0);
-            });
-            ui.send(Command::CheckHomeserver {
-                server: server.trim().to_owned(),
-            });
+            let server = server.trim();
+            if !server.is_empty() {
+                ui.app(|a| {
+                    a.set_server_checked(false);
+                    a.set_server_checking(true);
+                    a.set_server_error(0);
+                });
+                ui.send(Command::CheckHomeserver {
+                    server: server.to_owned(),
+                });
+            }
         });
     });
     app.on_login_password(|server, user, password| {
@@ -200,14 +208,16 @@ fn install_callbacks(app: &AppState<'_>) {
     });
     app.on_login_browser(|server| {
         with(|ui| {
-            ui.app(|a| {
-                a.set_login_busy(true);
-                a.set_error_code(0);
-                a.set_browser_url(SharedString::new());
-            });
-            ui.send(Command::LoginBrowser {
+            ui.start_browser_auth(Command::LoginBrowser {
                 server: server.trim().to_owned(),
                 identity_provider: None,
+            });
+        });
+    });
+    app.on_register_browser(|server| {
+        with(|ui| {
+            ui.start_browser_auth(Command::RegisterBrowser {
+                server: server.trim().to_owned(),
             });
         });
     });
@@ -235,6 +245,15 @@ impl Ui {
         {
             tracing::warn!(%error, "could not send a command");
         }
+    }
+
+    fn start_browser_auth(&self, command: Command) {
+        self.app(|a| {
+            a.set_login_busy(true);
+            a.set_error_code(0);
+            a.set_browser_url(SharedString::new());
+        });
+        self.send(command);
     }
 
     fn selected_id(&self) -> Option<String> {
@@ -389,10 +408,20 @@ impl Ui {
             }
             Event::Session(state) => self.on_session(state),
             Event::HomeserverChecked(info) => self.app(|a| {
-                a.set_server_checking(false);
-                a.set_server_checked(true);
-                a.set_supports_password(info.supports_password);
-                a.set_supports_browser(info.supports_oauth || info.supports_sso);
+                if a.get_homeserver().trim() == info.server {
+                    a.set_server_checking(false);
+                    a.set_server_checked(true);
+                    a.set_supports_password(info.supports_password);
+                    a.set_supports_browser(info.supports_oauth || info.supports_sso);
+                    a.set_supports_registration(info.supports_registration);
+                }
+            }),
+            Event::HomeserverCheckFailed { server, error } => self.app(|a| {
+                if a.get_homeserver().trim() == server {
+                    a.set_server_checking(false);
+                    a.set_server_checked(false);
+                    a.set_server_error(errors::code(error));
+                }
             }),
             Event::LoginInBrowser { url } => self.app(|a| a.set_browser_url(url.into())),
             Event::Sync(state) => {
@@ -418,6 +447,11 @@ impl Ui {
                 }
             }
             Event::AvatarLoaded { mxc_uri, path } => self.on_avatar(&mxc_uri, &path),
+            Event::Error(ferrolattice_core::UserError::BrowserUnavailable) => self.app(|a| {
+                a.set_error_code(errors::code(
+                    ferrolattice_core::UserError::BrowserUnavailable,
+                ));
+            }),
             Event::Crypto(event) => self.on_crypto(event),
             Event::MediaThumbnail { source, path } => self.on_media_thumbnail(&source, &path),
             Event::MediaFetched {
@@ -451,6 +485,12 @@ impl Ui {
     fn on_session(&mut self, state: SessionState) {
         match state {
             SessionState::LoggedOut => {
+                if let Some(window) = self.window.upgrade() {
+                    let setup = window.global::<crate::Setup>();
+                    if setup.get_active() && setup.get_step() > 1 {
+                        setup.set_step(1);
+                    }
+                }
                 self.reset_crypto();
                 self.reset_media();
                 // Drop temporary clipboard files and saved paths between accounts.
@@ -498,7 +538,6 @@ impl Ui {
         self.app(|a| {
             a.set_error_code(code);
             a.set_login_busy(false);
-            a.set_server_checking(false);
         });
         let weak = self.window.clone();
         self.error_timer.start(
