@@ -423,6 +423,18 @@ impl Backend {
                     })
                 });
             }
+            Command::LeaveRoom { room_id } => {
+                let room = get_room(&session.client, &room_id)?;
+                if session.room.as_ref().is_some_and(|r| r.room_id == room_id) {
+                    session.room = None;
+                }
+                spawn_reporting(self.events.clone(), async move {
+                    room.leave().await.map_err(|error| {
+                        tracing::warn!(%error, "leaving the room failed");
+                        CoreError::User(UserError::LeaveFailed)
+                    })
+                });
+            }
             Command::OpenRoom { room_id } => {
                 // Drop the old timelines first so two rooms are never in memory.
                 session.thread = None;

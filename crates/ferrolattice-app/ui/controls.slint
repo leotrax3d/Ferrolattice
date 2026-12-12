@@ -67,7 +67,11 @@ export component IconButton inherits Rectangle {
     width: root.button-size;
     height: root.button-size;
     border-radius: self.width / 2;
-    background: touch.has-hover && root.enabled ? Theme.divider : transparent;
+    background: touch.pressed && root.enabled ? Theme.divider.darker(0.12) : touch.has-hover && root.enabled ? Theme.divider : transparent;
+    animate background {
+        duration: Theme.motion-fast;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => {
@@ -80,6 +84,11 @@ export component IconButton inherits Rectangle {
         filled: root.filled;
         tint: root.tint;
         size: 22px;
+        opacity: !root.enabled ? 0.4 : touch.pressed ? 0.65 : 1.0;
+        animate opacity {
+            duration: Theme.motion-fast;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
     }
 
     touch := TouchArea {
@@ -100,7 +109,16 @@ export component Button inherits Rectangle {
     min-height: 40px;
     preferred-width: label.preferred-width + 2 * Theme.space-6;
     border-radius: Theme.radius-control;
-    background: !root.enabled ? Theme.divider : root.primary ? (touch.has-hover ? Theme.accent.darker(0.1) : Theme.accent) : (touch.has-hover ? Theme.divider : transparent);
+    background: !root.enabled ? Theme.divider : root.primary ? (touch.pressed ? Theme.accent.darker(0.2) : touch.has-hover ? Theme.accent.darker(0.1) : Theme.accent) : (touch.has-hover ? Theme.divider : transparent);
+    animate background {
+        duration: Theme.motion-fast;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
+    opacity: touch.pressed && root.enabled ? 0.85 : 1.0;
+    animate opacity {
+        duration: Theme.motion-fast;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
     border-width: root.primary ? 0px : 1px;
     border-color: Theme.divider;
     accessible-role: button;

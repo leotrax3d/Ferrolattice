@@ -24,6 +24,7 @@ pub fn code(error: UserError) -> i32 {
         UserError::Forbidden => 17,
         UserError::InviteFailed => 18,
         UserError::SendFailed => 19,
+        UserError::LeaveFailed => 21,
         UserError::PaginationFailed => 20,
         UserError::MediaFailed => 40,
         UserError::FileUnreadable => 41,

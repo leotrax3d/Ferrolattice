@@ -5,6 +5,7 @@ import { Theme } from "globals.slint";
 import { Icon, Icons } from "controls.slint";
 import { AppState } from "state.slint";
 import { TimelineRow } from "models.slint";
+import { EmojiGlyph } from "emoji_image.slint";
 
 export global MediaText {
     // 62500 ms -> "1:02"
@@ -391,19 +392,30 @@ export component ReactionRow inherits HorizontalLayout {
     spacing: 4px;
     for reaction in root.item.reactions: Rectangle {
         height: 24px;
-        preferred-width: chip-text.preferred-width + 14px;
+        preferred-width: (reaction.count > 1 ? 16px + 3px + (reaction.count > 9 ? 14px : 8px) : 16px) + 14px;
         border-radius: 12px;
         background: reaction.own ? Theme.accent.with-alpha(0.25) : Theme.surface;
         border-width: 1px;
         border-color: reaction.own ? Theme.accent : Theme.divider;
         accessible-role: button;
         accessible-label: "\{reaction.key} \{reaction.count}";
-        chip-text := Text {
-            text: reaction.count > 1 ? "\{reaction.key} \{reaction.count}" : reaction.key;
-            color: Theme.text-primary;
-            font-size: Theme.font-size-caption;
-            horizontal-alignment: center;
-            vertical-alignment: center;
+        HorizontalLayout {
+            padding-left: 7px;
+            padding-right: 7px;
+            spacing: 3px;
+            alignment: center;
+            EmojiGlyph {
+                emoji: reaction.key;
+                size: 16px;
+                y: (parent.height - self.height) / 2;
+            }
+
+            if reaction.count > 1: chip-text := Text {
+                text: "\{reaction.count}";
+                color: Theme.text-primary;
+                font-size: Theme.font-size-caption;
+                vertical-alignment: center;
+            }
         }
 
         TouchArea {

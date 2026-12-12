@@ -9,6 +9,7 @@ import { Composer } from "composer.slint";
 import { Errors } from "errors.slint";
 import { ShieldBadge, ShieldIcons } from "security.slint";
 import { Security } from "security_state.slint";
+import { Reveal } from "motion.slint";
 
 export component EmptyState inherits Rectangle {
     background: Theme.background;
@@ -156,7 +157,12 @@ component ChatHeader inherits Rectangle {
             icon: Icons.dots;
             filled: true;
             label: @tr("Chat menu");
-            enabled: false;
+            enabled: !AppState.invite-open;
+            clicked => {
+                AppState.popup-x = self.absolute-position.x + self.width;
+                AppState.popup-y = self.absolute-position.y + self.height;
+                AppState.popup-menu = 2;
+            }
         }
     }
 
@@ -206,18 +212,32 @@ component InvitePane inherits Rectangle {
 export component ChatView inherits Rectangle {
     in property <bool> narrow;
     background: Theme.background;
-    if !AppState.chat-open && !root.narrow: EmptyState { }
-    if AppState.chat-open: VerticalLayout {
-        ChatHeader {
-            narrow: root.narrow;
+    if !AppState.chat-open && !root.narrow: Reveal {
+        width: parent.width;
+        height: parent.height;
+        EmptyState {
+            width: parent.width;
+            height: parent.height;
         }
+    }
+    if AppState.chat-open: Reveal {
+        width: parent.width;
+        height: parent.height;
+        duration: Theme.motion-fast;
+        VerticalLayout {
+            width: parent.width;
+            height: parent.height;
+            ChatHeader {
+                narrow: root.narrow;
+            }
 
-        if AppState.invite-open: InvitePane {
-            vertical-stretch: 1;
+            if AppState.invite-open: InvitePane {
+                vertical-stretch: 1;
+            }
+            if !AppState.invite-open: Timeline {
+                vertical-stretch: 1;
+            }
+            if !AppState.invite-open: Composer { }
         }
-        if !AppState.invite-open: Timeline {
-            vertical-stretch: 1;
-        }
-        if !AppState.invite-open: Composer { }
     }
 }

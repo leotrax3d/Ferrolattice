@@ -108,3 +108,23 @@ pub fn preview(path: &Path, max: u32) -> Option<slint::SharedPixelBuffer<slint::
         picture.height(),
     ))
 }
+
+/// The user asked for less motion: `FERROLATTICE_REDUCE_MOTION=1`, or the
+/// desktop's animation setting is off (GNOME and compatible desktops).
+pub fn prefers_reduced_motion() -> bool {
+    if let Some(value) = std::env::var_os("FERROLATTICE_REDUCE_MOTION") {
+        return value != "0" && !value.is_empty();
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let output = Command::new("gsettings")
+            .args(["get", "org.gnome.desktop.interface", "enable-animations"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output();
+        if let Ok(output) = output {
+            return String::from_utf8_lossy(&output.stdout).trim() == "false";
+        }
+    }
+    false
+}

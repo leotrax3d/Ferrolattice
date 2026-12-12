@@ -51,7 +51,11 @@ component RoomItem inherits Rectangle {
     in property <bool> selected;
     callback clicked;
     height: 72px;
-    background: root.selected ? Theme.divider : touch.has-hover ? Theme.divider.with-alpha(0.5) : transparent;
+    background: root.selected ? Theme.divider : touch.pressed ? Theme.divider.with-alpha(0.8) : touch.has-hover ? Theme.divider.with-alpha(0.5) : transparent;
+    animate background {
+        duration: Theme.motion-fast;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
     accessible-role: button;
     accessible-label: root.room.name;
     accessible-action-default => {
@@ -145,6 +149,12 @@ component RoomItem inherits Rectangle {
 
 export component ChatList inherits Rectangle {
     background: Theme.sidebar;
+    function clear-search() {
+        search-input.text = "";
+        AppState.search-text = "";
+        AppState.filter-changed(AppState.filter-index, "");
+        search-input.focus();
+    }
 
     VerticalLayout {
         // Header
@@ -154,11 +164,25 @@ export component ChatList inherits Rectangle {
                 padding-left: Theme.space-3;
                 padding-right: Theme.space-2;
                 spacing: Theme.space-3;
-                Avatar {
+                // Own picture: opens the settings.
+                Rectangle {
                     y: (parent.height - self.height) / 2;
-                    size: 40px;
-                    initials: AppState.my-initials;
-                    color-index: 0;
+                    width: 40px;
+                    height: 40px;
+                    accessible-role: button;
+                    accessible-label: @tr("Settings");
+                    Avatar {
+                        size: 40px;
+                        initials: AppState.my-initials;
+                        color-index: 0;
+                    }
+
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            AppState.open-settings();
+                        }
+                    }
                 }
 
                 Text {
@@ -176,7 +200,9 @@ export component ChatList inherits Rectangle {
                     filled: true;
                     label: @tr("Menu");
                     clicked => {
-                        menu.show();
+                        AppState.popup-x = self.absolute-position.x + self.width;
+                        AppState.popup-y = self.absolute-position.y + self.height;
+                        AppState.popup-menu = 1;
                     }
                 }
             }
@@ -201,6 +227,13 @@ export component ChatList inherits Rectangle {
                     size: 18px;
                 }
 
+                TouchArea {
+                    mouse-cursor: text;
+                    clicked => {
+                        search-input.focus();
+                    }
+                }
+
                 if search-input.text == "": Text {
                     x: 42px;
                     text: @tr("Search chats");
@@ -210,7 +243,7 @@ export component ChatList inherits Rectangle {
                 }
                 search-input := TextInput {
                     x: 42px;
-                    width: parent.width - 42px - Theme.space-3;
+                    width: parent.width - 42px - 36px;
                     height: parent.height;
                     vertical-alignment: center;
                     single-line: true;
@@ -220,6 +253,37 @@ export component ChatList inherits Rectangle {
                     edited => {
                         AppState.search-text = self.text;
                         AppState.filter-changed(AppState.filter-index, self.text);
+                    }
+                    key-pressed(event) => {
+                        if event.text == Key.Escape && self.text != "" {
+                            root.clear-search();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+
+                if search-input.text != "": Rectangle {
+                    x: parent.width - self.width - Theme.space-2;
+                    y: (parent.height - self.height) / 2;
+                    width: 26px;
+                    height: 26px;
+                    border-radius: 13px;
+                    background: clear-touch.has-hover ? Theme.divider : transparent;
+                    accessible-role: button;
+                    accessible-label: @tr("Clear search");
+                    Icon {
+                        commands: Icons.close;
+                        size: 16px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+
+                    clear-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.clear-search();
+                        }
                     }
                 }
             }
@@ -332,85 +396,11 @@ export component ChatList inherits Rectangle {
                 label: @tr("Loading your chats…");
             }
             if AppState.rooms.length == 0 && !AppState.rooms-loading: Text {
-                text: @tr("No chats yet");
+                text: AppState.search-text != "" ? @tr("No chats found") : @tr("No chats yet");
                 color: Theme.text-secondary;
                 font-size: Theme.font-size-body;
                 horizontal-alignment: center;
                 vertical-alignment: center;
-            }
-        }
-    }
-
-    menu := PopupWindow {
-        x: root.width - 200px - Theme.space-2;
-        y: 52px;
-        width: 200px;
-        Rectangle {
-            background: Theme.surface;
-            border-radius: Theme.radius-control;
-            border-width: 1px;
-            border-color: Theme.divider;
-            VerticalLayout {
-                padding: Theme.space-1;
-                Rectangle {
-                    height: 40px;
-                    border-radius: Theme.radius-control;
-                    background: settings-touch.has-hover ? Theme.divider : transparent;
-                    Text {
-                        x: Theme.space-3;
-                        text: @tr("Settings");
-                        color: Theme.text-primary;
-                        font-size: Theme.font-size-body;
-                        vertical-alignment: center;
-                    }
-
-                    settings-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            Setup.settings-open = true;
-                        }
-                    }
-                }
-
-                Rectangle {
-                    height: 40px;
-                    border-radius: Theme.radius-control;
-                    background: security-touch.has-hover ? Theme.divider : transparent;
-                    Text {
-                        x: Theme.space-3;
-                        text: @tr("Security & devices");
-                        color: Theme.text-primary;
-                        font-size: Theme.font-size-body;
-                        vertical-alignment: center;
-                    }
-
-                    security-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            Security.open-settings();
-                        }
-                    }
-                }
-
-                Rectangle {
-                    height: 40px;
-                    border-radius: Theme.radius-control;
-                    background: logout-touch.has-hover ? Theme.divider : transparent;
-                    Text {
-                        x: Theme.space-3;
-                        text: @tr("Log out");
-                        color: Theme.text-primary;
-                        font-size: Theme.font-size-body;
-                        vertical-alignment: center;
-                    }
-
-                    logout-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            AppState.logout();
-                        }
-                    }
-                }
             }
         }
     }

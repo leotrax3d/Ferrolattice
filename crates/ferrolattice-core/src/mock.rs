@@ -476,7 +476,7 @@ impl Mock<'_> {
                     self.emit_set(i);
                 }
             }
-            Command::DeclineInvite { room_id } => {
+            Command::LeaveRoom { room_id } | Command::DeclineInvite { room_id } => {
                 if let Some(i) = self.room_index(&room_id) {
                     self.rooms.remove(i);
                     self.emit(Event::RoomList(vec![ListDiff::Remove { index: i }]));

@@ -8,6 +8,20 @@ export global AppState {
     // 0 starting / restoring, 1 login, 2 chats
     in-out property <int> screen: 0;
 
+    // The user prefers no animations (system setting or FERROLATTICE_REDUCE_MOTION);
+    // all `Theme.motion-*` durations become 0.
+    in-out property <bool> reduced-motion: false;
+    // Chat list menu: opens the settings page.
+    callback open-settings();
+    // Drop-down menus (rendered by Overlays): 0 closed, 1 chat list menu,
+    // 2 chat header menu, positioned with its top right corner at `popup-x/y`.
+    in-out property <int> popup-menu: 0;
+    in-out property <length> popup-x: 0px;
+    in-out property <length> popup-y: 0px;
+    in-out property <bool> leave-confirm-open: false;
+    callback leave-room();
+    callback mark-room-read();
+
     in-out property <string> my-name;
     in-out property <string> my-initials;
 
@@ -87,6 +101,24 @@ export global AppState {
     in-out property <bool> viewer-loading: false;
     in-out property <image> viewer-image;
     in-out property <string> viewer-title;
+    // Video player (overlay). The frames come from the built-in decoder.
+    in-out property <bool> video-open: false;
+    in-out property <bool> video-loading: false;
+    in-out property <bool> video-playing: false;
+    in-out property <bool> video-ended: false;
+    in-out property <bool> video-has-audio: true;
+    in-out property <bool> video-fullscreen: false;
+    in-out property <image> video-frame;
+    in-out property <string> video-title;
+    in-out property <int> video-position-ms: 0;
+    in-out property <int> video-duration-ms: 0;
+    in-out property <float> video-volume: 1.0;
+    callback video-toggle();
+    callback video-seek(int);
+    callback video-set-volume(float);
+    callback video-close();
+    callback video-save();
+    callback video-toggle-fullscreen();
     // Dialog before sending a file: preview, name, size, files still waiting.
     in-out property <bool> send-open: false;
     in-out property <bool> send-has-preview: false;

@@ -1,0 +1,327 @@
+// Built-in video player: the decoder (ferrolattice-video) pushes frames into
+// `AppState.video-frame`. Top bar and control bar overlay the picture and hide
+// after 2.5 s without mouse movement; at the default size the picture is
+// fitted between them, so they never cover it.
+
+import { Theme } from "globals.slint";
+import { Icon, IconButton, Icons } from "controls.slint";
+import { AppState } from "state.slint";
+import { Reveal } from "motion.slint";
+import { MediaText } from "message_parts.slint";
+
+global VideoIcons {
+    out property <string> volume: "M 4 9 L 8 9 L 13 5 L 13 19 L 8 15 L 4 15 Z M 16.5 9 A 4 4 0 0 1 16.5 15 M 19 6.5 A 8 8 0 0 1 19 17.5";
+    out property <string> muted: "M 4 9 L 8 9 L 13 5 L 13 19 L 8 15 L 4 15 Z M 16 9.5 L 21 14.5 M 21 9.5 L 16 14.5";
+}
+
+// Horizontal slider for position and volume: click or drag.
+component Slider inherits Rectangle {
+    // 0.0 to 1.0
+    in property <float> value;
+    callback moved(float);
+    height: 20px;
+    property <bool> dragging: false;
+    property <float> drag-value: 0.0;
+    property <float> shown: root.dragging ? root.drag-value : root.value;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 4px;
+        border-radius: 2px;
+        background: #ffffff40;
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            height: parent.height;
+            width: parent.width * clamp(root.shown, 0.0, 1.0);
+            border-radius: 2px;
+            background: #ffffff;
+        }
+    }
+
+    Rectangle {
+        x: clamp(root.shown, 0.0, 1.0) * (parent.width - self.width);
+        y: (parent.height - self.height) / 2;
+        width: root.dragging || area.has-hover ? 14px : 10px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: #ffffff;
+        animate width {
+            duration: Theme.motion-fast;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
+    }
+
+    area := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.dragging = true;
+                root.drag-value = clamp(self.mouse-x / root.width, 0.0, 1.0);
+            }
+            if e.kind == PointerEventKind.up && root.dragging {
+                root.dragging = false;
+                root.moved(clamp(self.mouse-x / root.width, 0.0, 1.0));
+            }
+        }
+        moved => {
+            if root.dragging {
+                root.drag-value = clamp(self.mouse-x / root.width, 0.0, 1.0);
+            }
+        }
+    }
+}
+
+export component VideoViewer inherits Reveal {
+    property <length> reserve: 64px;
+    property <bool> bar-visible: true;
+    property <int> idle: 0;
+    property <float> position: AppState.video-duration-ms > 0 ? AppState.video-position-ms / AppState.video-duration-ms : 0.0;
+    function wake() {
+        root.idle = 0;
+        root.bar-visible = true;
+    }
+    background: #000000f0;
+    duration: Theme.motion-medium;
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(event) => {
+            root.wake();
+            if event.text == Key.Escape {
+                if AppState.video-fullscreen {
+                    AppState.video-toggle-fullscreen();
+                } else {
+                    AppState.video-close();
+                }
+                return accept;
+            }
+            if event.text == " " {
+                AppState.video-toggle();
+                return accept;
+            }
+            if event.text == "f" {
+                AppState.video-toggle-fullscreen();
+                return accept;
+            }
+            if event.text == Key.LeftArrow {
+                AppState.video-seek(max(0, AppState.video-position-ms - 5000));
+                return accept;
+            }
+            if event.text == Key.RightArrow {
+                AppState.video-seek(min(AppState.video-duration-ms, AppState.video-position-ms + 5000));
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    // The picture, fitted between the two bars.
+    Image {
+        source: AppState.video-frame;
+        image-fit: contain;
+        x: Theme.space-4;
+        y: root.reserve;
+        width: root.width - 2 * Theme.space-4;
+        height: root.height - 2 * root.reserve;
+    }
+    if AppState.video-loading: Text {
+        text: @tr("Loading…");
+        color: #ffffff;
+        font-size: Theme.font-size-title;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        pointer-event(e) => {
+            root.wake();
+        }
+        clicked => {
+            AppState.video-toggle();
+        }
+        double-clicked => {
+            AppState.video-toggle-fullscreen();
+        }
+    }
+
+    // Big play button while paused or finished.
+    if !AppState.video-playing && !AppState.video-loading: Rectangle {
+        width: 64px;
+        height: 64px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 32px;
+        background: #00000090;
+        Icon {
+            commands: Icons.play;
+            filled: true;
+            tint: #ffffff;
+            size: 34px;
+            x: (parent.width - self.width) / 2 + 2px;
+            y: (parent.height - self.height) / 2;
+        }
+
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                AppState.video-toggle();
+            }
+        }
+    }
+
+    Timer {
+        interval: 500ms;
+        running: root.bar-visible && AppState.video-playing;
+        triggered => {
+            if !top-area.has-hover && !bottom-area.has-hover {
+                root.idle += 1;
+                if root.idle >= 5 {
+                    root.bar-visible = false;
+                }
+            }
+        }
+    }
+
+    // Top bar: title, save, fullscreen, close.
+    top := Rectangle {
+        y: 0px;
+        height: 72px;
+        background: @linear-gradient(180deg, #000000c0 0%, #00000000 100%);
+        opacity: root.bar-visible || !AppState.video-playing ? 1.0 : 0.0;
+        visible: self.opacity > 0.01;
+        animate opacity {
+            duration: Theme.motion-medium;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
+        top-area := TouchArea {
+            pointer-event(e) => {
+                root.wake();
+            }
+            HorizontalLayout {
+                height: 56px;
+                padding-left: Theme.space-4;
+                padding-right: Theme.space-2;
+                spacing: Theme.space-1;
+                Text {
+                    text: AppState.video-title;
+                    color: #ffffff;
+                    font-size: Theme.font-size-body;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.download;
+                    tint: #ffffff;
+                    label: @tr("Save as…");
+                    clicked => {
+                        AppState.video-save();
+                    }
+                }
+
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.fit;
+                    tint: #ffffff;
+                    label: AppState.video-fullscreen ? @tr("Leave full screen") : @tr("Full screen");
+                    clicked => {
+                        AppState.video-toggle-fullscreen();
+                    }
+                }
+
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.close;
+                    tint: #ffffff;
+                    label: @tr("Close");
+                    clicked => {
+                        AppState.video-close();
+                    }
+                }
+            }
+        }
+    }
+
+    // Control bar: play, position, time, volume.
+    bottom := Rectangle {
+        y: parent.height - self.height;
+        height: 72px;
+        background: @linear-gradient(0deg, #000000c0 0%, #00000000 100%);
+        opacity: root.bar-visible || !AppState.video-playing ? 1.0 : 0.0;
+        visible: self.opacity > 0.01;
+        animate opacity {
+            duration: Theme.motion-medium;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
+        bottom-area := TouchArea {
+            pointer-event(e) => {
+                root.wake();
+            }
+            HorizontalLayout {
+                y: parent.height - 56px;
+                height: 56px;
+                padding-left: Theme.space-2;
+                padding-right: Theme.space-4;
+                spacing: Theme.space-2;
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: AppState.video-playing ? Icons.pause : Icons.play;
+                    filled: !AppState.video-playing;
+                    tint: #ffffff;
+                    label: AppState.video-playing ? @tr("Pause") : @tr("Play");
+                    clicked => {
+                        AppState.video-toggle();
+                    }
+                }
+
+                Text {
+                    text: MediaText.clock(AppState.video-position-ms);
+                    color: #ffffff;
+                    font-size: Theme.font-size-caption;
+                    vertical-alignment: center;
+                    min-width: 36px;
+                }
+
+                Slider {
+                    y: (parent.height - self.height) / 2;
+                    horizontal-stretch: 1;
+                    value: root.position;
+                    moved(fraction) => {
+                        AppState.video-seek(round(fraction * AppState.video-duration-ms));
+                    }
+                }
+
+                Text {
+                    text: MediaText.clock(AppState.video-duration-ms);
+                    color: #ffffff;
+                    font-size: Theme.font-size-caption;
+                    vertical-alignment: center;
+                    min-width: 36px;
+                }
+
+                if AppState.video-has-audio: IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: AppState.video-volume > 0.0 ? VideoIcons.volume : VideoIcons.muted;
+                    tint: #ffffff;
+                    label: AppState.video-volume > 0.0 ? @tr("Mute") : @tr("Unmute");
+                    clicked => {
+                        AppState.video-set-volume(AppState.video-volume > 0.0 ? 0.0 : 1.0);
+                    }
+                }
+
+                if AppState.video-has-audio: Slider {
+                    y: (parent.height - self.height) / 2;
+                    width: 80px;
+                    value: AppState.video-volume;
+                    moved(fraction) => {
+                        AppState.video-set-volume(fraction);
+                    }
+                }
+            }
+        }
+    }
+
+    init => {
+        keys.focus();
+    }
+}

@@ -119,6 +119,8 @@ pub enum UserError {
     Forbidden,
     /// Joining or rejecting an invite failed.
     InviteFailed,
+    /// Leaving a room failed.
+    LeaveFailed,
     /// Sending a message failed.
     SendFailed,
     /// Loading older messages failed.

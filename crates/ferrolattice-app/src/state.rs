@@ -30,6 +30,7 @@ mod media_actions;
 mod security;
 mod spaces;
 mod threads;
+mod video;
 
 pub use desktop::{install as install_desktop, shutdown as shutdown_desktop};
 
@@ -59,8 +60,23 @@ struct FilterSpec {
     mode: i32,
     /// Only chats of the selected space (`None`: all chats).
     space_rooms: Option<std::collections::HashSet<String>>,
-    /// Lower-case search text.
-    query: String,
+    /// The words of the search text (folded, see `search.rs`).
+    words: Vec<String>,
+}
+
+/// Does `room` pass the chips (all / unread / groups / direct) and the search?
+fn passes_filter(room: &RoomRow, spec: &FilterSpec) -> bool {
+    let pass = match spec.mode {
+        1 => room.unread > 0,
+        2 => !room.direct,
+        3 => room.direct,
+        _ => true,
+    };
+    pass && spec
+        .space_rooms
+        .as_ref()
+        .is_none_or(|rooms| rooms.contains(room.id.as_str()))
+        && crate::search::matches(&room.name, &spec.words)
 }
 
 pub struct Ui {
@@ -80,6 +96,7 @@ pub struct Ui {
     error_timer: slint::Timer,
     crypto: security::CryptoState,
     media: media_actions::MediaState,
+    video: video::VideoState,
     desktop: Option<desktop::Desktop>,
     spaces: spaces::SpacesState,
     threads: threads::ThreadsState,
@@ -92,21 +109,8 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
     let filter = Rc::new(RefCell::new(FilterSpec::default()));
     let spec = Rc::clone(&filter);
     let filtered = Rc::new(
-        ModelRc::from(Rc::clone(&rooms.model)).filter(move |room: &RoomRow| {
-            let spec = spec.borrow();
-            let pass = match spec.mode {
-                1 => room.unread > 0,
-                2 => !room.direct,
-                3 => room.direct,
-                _ => true,
-            };
-            let pass = pass
-                && spec
-                    .space_rooms
-                    .as_ref()
-                    .is_none_or(|rooms| rooms.contains(room.id.as_str()));
-            pass && (spec.query.is_empty() || room.name.to_lowercase().contains(&spec.query))
-        }),
+        ModelRc::from(Rc::clone(&rooms.model))
+            .filter(move |room: &RoomRow| passes_filter(room, &spec.borrow())),
     );
     let timeline = ListState::<TimelineRow, TimelineMeta>::new();
 
@@ -129,6 +133,7 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
         error_timer: slint::Timer::default(),
         crypto: security::CryptoState::default(),
         media: media_actions::MediaState::default(),
+        video: video::VideoState::default(),
         desktop: None,
         spaces: spaces::SpacesState::default(),
         threads: threads::ThreadsState::new(),
@@ -142,6 +147,7 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
     threads::install_callbacks(&app);
     security::install_callbacks(window);
     media_actions::install(&app);
+    video::install(&app);
     media_actions::install_drop(window);
 }
 
@@ -157,7 +163,7 @@ fn install_callbacks(app: &AppState<'_>) {
             {
                 let mut spec = ui.filter.borrow_mut();
                 spec.mode = mode;
-                spec.query = query.to_lowercase();
+                spec.words = crate::search::words(&query);
             }
             (ui.refilter)();
         });
@@ -197,6 +203,18 @@ fn install_callbacks(app: &AppState<'_>) {
     });
     app.on_toggle_mute(|| {
         with(Ui::toggle_mute);
+    });
+    app.on_open_settings(|| {
+        let window = with(|ui| ui.window.upgrade()).flatten();
+        if let Some(window) = window {
+            window.global::<crate::Setup>().set_settings_open(true);
+        }
+    });
+    app.on_leave_room(|| {
+        with(Ui::leave_room);
+    });
+    app.on_mark_room_read(|| {
+        with(|ui| ui.mark_read());
     });
     app.on_dismiss_error(|| {
         with(|ui| ui.app(|a| a.set_error_code(0)));
@@ -422,6 +440,14 @@ impl Ui {
         let muted = !self.rooms.model.iter().any(|r| r.id == id && r.muted);
         self.app(|a| a.set_room_muted(muted));
         self.send(Command::SetMuted { room_id: id, muted });
+    }
+
+    fn leave_room(&mut self) {
+        let Some(id) = self.selected_id() else {
+            return;
+        };
+        self.close_room();
+        self.send(Command::LeaveRoom { room_id: id });
     }
 
     fn mark_read(&self) {
@@ -767,5 +793,51 @@ impl Ui {
         }
         self.thread_avatar_loaded(mxc, &image);
         self.refresh_space_avatars();
+    }
+}
+
+#[cfg(test)]
+mod filter_tests {
+    use super::*;
+
+    fn room(name: &str, unread: i32, direct: bool) -> RoomRow {
+        RoomRow {
+            name: name.into(),
+            unread,
+            direct,
+            ..RoomRow::default()
+        }
+    }
+
+    fn spec(mode: i32, query: &str) -> FilterSpec {
+        FilterSpec {
+            mode,
+            words: crate::search::words(query),
+            ..FilterSpec::default()
+        }
+    }
+
+    #[test]
+    fn search_filters_by_name() {
+        let rooms = [
+            room("Café Müller", 0, true),
+            room("Family chat", 3, false),
+            room("Book club", 0, false),
+        ];
+        let names = |spec: &FilterSpec| -> Vec<String> {
+            rooms
+                .iter()
+                .filter(|r| passes_filter(r, spec))
+                .map(|r| r.name.to_string())
+                .collect()
+        };
+        assert_eq!(names(&spec(0, "")).len(), 3);
+        assert_eq!(names(&spec(0, "MULLER")), ["Café Müller"]);
+        assert_eq!(names(&spec(0, "cafe mul")), ["Café Müller"]);
+        assert_eq!(names(&spec(0, "chat family")), ["Family chat"]);
+        assert_eq!(names(&spec(1, "")), ["Family chat"]);
+        assert_eq!(names(&spec(2, "club")), ["Book club"]);
+        assert_eq!(names(&spec(3, "club")).len(), 0);
+        assert_eq!(names(&spec(0, "zzz")).len(), 0);
     }
 }

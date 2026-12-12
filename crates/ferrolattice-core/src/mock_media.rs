@@ -28,6 +28,10 @@ pub(super) const IMAGES: [(&str, u32, u32); 4] = [
     ("mxc://mock/img2", 800, 1200),
     ("mxc://mock/img3", 1000, 1000),
 ];
+/// Source of the generated video message: a tiny synthetic H.264/AAC clip (4 s,
+/// 320 x 180, 85 KB) the built-in player can play in mock mode.
+const VIDEO_SOURCE: &str = "mxc://mock/video0";
+const VIDEO_CLIP: &[u8] = include_bytes!("../assets/mock-clip.mp4");
 const VOICE_SOURCES: usize = 3;
 const FILES: [(&str, &str, u64); 3] = [
     ("Quarterly report.pdf", "application/pdf", 2_457_600),
@@ -73,6 +77,14 @@ impl Files {
                 .ok()?;
         }
         Some((thumb, full))
+    }
+
+    fn clip(&mut self) -> Option<PathBuf> {
+        let path = self.dir().join("clip.mp4");
+        if !path.exists() {
+            std::fs::write(&path, VIDEO_CLIP).ok()?;
+        }
+        Some(path)
     }
 
     fn file(&mut self, name: &str, text: &str) -> Option<PathBuf> {
@@ -201,12 +213,12 @@ pub(super) fn sample_content(i: usize) -> Option<MessageContent> {
             }
         }
         _ => {
-            let (source, width, height) = IMAGES[i / 61 % IMAGES.len()];
-            let mut info = media_info(MediaKind::Video, "clip.mp4", source);
-            info.width = Some(width);
-            info.height = Some(height);
-            info.duration_ms = Some(42_000);
-            info.size = Some(12_582_912);
+            let mut info = media_info(MediaKind::Video, "clip.mp4", VIDEO_SOURCE);
+            info.width = Some(1280);
+            info.height = Some(720);
+            info.mime = Some("video/mp4".to_owned());
+            info.duration_ms = Some(4_000);
+            info.size = Some(VIDEO_CLIP.len() as u64);
             MessageContent::Media {
                 body: Text::new("clip.mp4"),
                 info,
@@ -287,6 +299,12 @@ impl Mock<'_> {
                     path: thumb,
                 });
             }
+        }
+        if let Some((thumb, _)) = self.files.image(1) {
+            self.emit(Event::MediaThumbnail {
+                source: VIDEO_SOURCE.to_owned(),
+                path: thumb,
+            });
         }
     }
 
@@ -619,6 +637,9 @@ impl Mock<'_> {
             });
         let path = found.and_then(|info| {
             let source = info.source.as_str();
+            if source == VIDEO_SOURCE {
+                return self.files.clip();
+            }
             match IMAGES.iter().position(|(s, _, _)| *s == source) {
                 Some(n) => self.files.image(n).map(|(_, full)| full),
                 None => self.files.file(&info.file_name, "Ferrolattice mock file\n"),

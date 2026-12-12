@@ -415,6 +415,7 @@ impl Ui {
                     purpose: MediaPurpose::View,
                 });
             }
+            2 => self.open_video(room_id, row.id.as_str(), row.file_name.clone()),
             _ => {
                 self.update_row(&row.id, |r| r.file_state = 1);
                 self.send(Command::FetchMedia {
@@ -431,7 +432,7 @@ impl Ui {
         self.save_item(row.id.to_string(), row.file_name.to_string());
     }
 
-    fn save_item(&self, item_id: String, name: String) {
+    pub(super) fn save_item(&self, item_id: String, name: String) {
         let Some(room_id) = self.open_room.clone() else {
             return;
         };
@@ -498,6 +499,10 @@ impl Ui {
             .zip(&self.timeline.meta)
             .find(|(row, _)| row.id == item_id)
             .and_then(|(_, meta)| meta.media_source.clone());
+        if matches!(purpose, MediaPurpose::Open) && self.video.is_waiting_for(item_id) {
+            self.video_fetched(path.as_deref());
+            return;
+        }
         match (purpose, path) {
             (MediaPurpose::View, path) => {
                 if self.media.viewer_item.as_deref() != Some(item_id) {
@@ -834,6 +839,7 @@ impl Ui {
 
     pub(super) fn reset_media(&mut self) {
         self.cancel_jump();
+        self.close_video();
         self.media.compose = Compose::New;
         self.media.pending.clear();
         self.media.sending = None;
