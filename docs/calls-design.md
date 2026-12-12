@@ -136,7 +136,7 @@ weiter Teil des typisierten Protokolls, nur die Nutzdaten sind geteilt.
 - **Im Anruf:** ersetzt die Chat-Spalte rechts (einspaltig: ganzes Fenster). Raster aus Kacheln (Avatar mit Initialen-Fallback, Name, Mikrofon-aus-Symbol, Sprecher-Rahmen in `Theme.accent`), Selbstansicht als Bild-in-Bild, Leiste mit Mikrofon, Kamera, Bildschirm, Geräte, Auflegen. Ein Schloss zeigt E2EE an.
 - **Minimiert:** Wer zu einem anderen Chat wechselt, sieht eine schmale Anrufleiste oben in der Chatliste (Dauer, Mikrofon, Auflegen, zurück).
 - **Geräte:** Einstellungsseite „Audio & Video“ (auch als Popup aus der Anrufleiste) mit Mikrofon samt Pegelanzeige, Lautsprecher samt Testton und Kamera samt Vorschau.
-- Alle Texte mit `@tr()`, Farben nur aus `Theme`. Layout nach den WA-Referenzen, ohne Inhalte daraus.
+- Alle Texte mit `@tr()`, Farben nur aus `Theme`. Layout nach den lokalen Design-Referenzen, ohne Inhalte daraus.
 
 ## 5. Phasen
 
