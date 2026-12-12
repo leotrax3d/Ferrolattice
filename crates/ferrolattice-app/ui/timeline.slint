@@ -4,7 +4,7 @@ import { Security } from "security_state.slint";
 
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
-import { Bubble, ChatWallpaper } from "components.slint";
+import { Bubble, ChatWallpaper, UnreadBadge } from "components.slint";
 import { PictureBlock, VoiceBlock, FileBlock, ReplyQuote, ReactionRow } from "message_parts.slint";
 import { QuickReactions } from "overlays.slint";
 import { Avatar, Icon, Icons, Spinner } from "controls.slint";
@@ -186,30 +186,80 @@ component TimelineRowView inherits Rectangle {
     if AppState.highlight-id == root.item.id && root.item.kind == 0: Rectangle {
         background: Theme.accent.with-alpha(0.18);
     }
+    property <length> swipe: 0px;
+    property <bool> swipe-start: false;
+    property <bool> wheel-replied: false;
+    wheel-reset := Timer {
+        running: false;
+        interval: 220ms;
+        triggered => {
+            self.stop();
+            root.swipe = 0px;
+            root.wheel-replied = false;
+        }
+    }
+    if root.swipe > 0px: Icon {
+        x: max(0px, root.bubble-x + root.swipe - 28px);
+        commands: Icons.reply;
+        size: 20px;
+        tint: Theme.accent;
+        opacity: min(1.0, root.swipe / 64px);
+    }
     hover := TouchArea {
+        scroll-event(e) => {
+            if root.hot && root.item.can-reply && abs(e.delta-x) > abs(e.delta-y) && e.delta-x > 0px {
+                if !root.wheel-replied {
+                    root.swipe = min(80px, root.swipe + e.delta-x);
+                    if root.swipe >= 64px {
+                        AppState.reply-to(root.index);
+                        root.wheel-replied = true;
+                    }
+                }
+                wheel-reset.restart();
+                return accept;
+            }
+            return reject;
+        }
         pointer-event(e) => {
             if root.item.kind == 0 && root.has-event && e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
                 root.pressing = true;
+                root.swipe-start = root.item.can-reply && self.pressed-x >= root.bubble-x && self.pressed-x <= root.bubble-x + root.bubble-width;
             }
             if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
                 root.pressing = false;
             }
-            if root.item.kind == 0 && e.kind == PointerEventKind.up {
-                if e.button == PointerEventButton.right ||
-                    (e.button == PointerEventButton.left &&
-                     abs(self.mouse-x - self.pressed-x) >= 64px &&
-                     abs(self.mouse-y - self.pressed-y) < 24px) {
+            if e.kind == PointerEventKind.up && root.item.kind == 0 {
+                if e.button == PointerEventButton.right {
                     root.open-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                } else if root.swipe-start && root.swipe >= 64px {
+                    AppState.reply-to(root.index);
                 }
+            }
+            if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                root.swipe-start = false;
+                root.swipe = 0px;
             }
         }
         moved => {
+            if root.swipe-start {
+                if abs(self.mouse-y - self.pressed-y) > 24px {
+                    root.swipe-start = false;
+                    root.swipe = 0px;
+                } else {
+                    root.swipe = clamp(self.mouse-x - self.pressed-x, 0px, 80px);
+                }
+            }
             if abs(self.mouse-x - self.pressed-x) > 10px || abs(self.mouse-y - self.pressed-y) > 10px {
                 root.pressing = false;
             }
         }
         col := VerticalLayout {
-            y: root.entered ? 0px : Theme.motion-distance;
+            x: root.swipe;
+            animate x {
+                duration: root.swipe > 0px ? 0ms : Theme.motion-medium;
+                easing: cubic-bezier(0.2, 0.9, 0.3, 1);
+            }
+            y: root.entered ? 0px : root.item.outgoing ? 3 * Theme.motion-distance : Theme.motion-distance;
             animate y {
                 duration: Theme.motion-medium;
                 easing: cubic-bezier(0.2, 0, 0, 1);
@@ -526,7 +576,12 @@ export component Timeline inherits Rectangle {
         }
     }
     function check-position() {
-        AppState.at-bottom = lv.content-height + lv.content-y <= lv.height + 40px;
+        let bottom = lv.content-height + lv.content-y <= lv.height + 40px;
+        if bottom && !AppState.at-bottom {
+            AppState.messages-below = 0;
+            AppState.reached-bottom();
+        }
+        AppState.at-bottom = bottom;
         if lv.content-y > -600px && !AppState.loading-older && !AppState.reached-start && lv.content-height > 0 {
             AppState.load-older();
         }
@@ -535,6 +590,7 @@ export component Timeline inherits Rectangle {
     ChatWallpaper { }
 
     lv := ListView {
+        vertical-scrollbar-policy: always-off;
         for row[i] in AppState.timeline: TimelineRowView {
             item: row;
             index: i;
@@ -561,16 +617,42 @@ export component Timeline inherits Rectangle {
     // Reaction to `scroll-token`.
     property <int> token: AppState.scroll-token;
     changed token => {
-        root.settle = 20;
+        root.settle = 3;
+        if AppState.timeline.length > 0 {
+            lv.ensure-row-visible(AppState.timeline.length - 1, ScrollBehavior.instant);
+        }
         root.to-bottom();
     }
 
     Timer {
-        interval: 60ms;
+        interval: 24ms;
         running: root.settle > 0;
         triggered => {
             root.to-bottom();
             root.settle -= 1;
+        }
+    }
+
+    if !AppState.at-bottom && root.settle == 0: Rectangle {
+        width: 44px;
+        height: 44px;
+        x: parent.width - self.width - Theme.space-4;
+        y: parent.height - self.height - Theme.space-4;
+        border-radius: 22px;
+        background: Theme.surface;
+        border-color: Theme.divider;
+        border-width: 1px;
+        accessible-role: button;
+        accessible-label: @tr("Jump to latest message");
+        accessible-action-default => { AppState.scroll-token += 1; }
+        Icon { commands: Icons.chevron-down; size: 24px; }
+        if AppState.messages-below > 0: UnreadBadge {
+            y: -10px;
+            text: AppState.messages-below > 99 ? "99+" : "" + AppState.messages-below;
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { AppState.scroll-token += 1; }
         }
     }
 

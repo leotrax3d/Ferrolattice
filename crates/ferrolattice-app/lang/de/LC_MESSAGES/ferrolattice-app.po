@@ -2642,3 +2642,7 @@ msgstr "Stummschalten"
 msgctxt "VideoViewer"
 msgid "Unmute"
 msgstr "Ton einschalten"
+
+msgctxt "Timeline"
+msgid "Jump to latest message"
+msgstr "Zur neuesten Nachricht springen"

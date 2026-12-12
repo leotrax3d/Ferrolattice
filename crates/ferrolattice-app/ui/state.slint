@@ -53,6 +53,8 @@ export global AppState {
     in-out property <bool> loading-older: false;
     in-out property <bool> reached-start: false;
     in-out property <bool> at-bottom: true;
+    in-out property <int> messages-below;
+    callback reached-bottom();
 
     // Connection and errors (a `UserError` kind, 0 = none; see `error-text` in
     // errors.slint).

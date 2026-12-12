@@ -152,6 +152,9 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
 }
 
 fn install_callbacks(app: &AppState<'_>) {
+    app.on_reached_bottom(|| {
+        with(|ui| ui.mark_read());
+    });
     app.on_room_clicked(|id| {
         with(|ui| ui.select_room(&id));
     });
@@ -320,6 +323,8 @@ impl Ui {
         self.pagination = PaginationState::Idle;
         self.group = !row.direct;
         self.app(|a| {
+            a.set_messages_below(0);
+            a.set_at_bottom(true);
             a.set_selected_room_id(id.into());
             a.set_chat_open(true);
             a.set_invite_open(row.invite);
@@ -696,11 +701,26 @@ impl Ui {
             .is_none_or(|w| w.global::<AppState>().get_at_bottom());
         let mut reset = false;
         let mut at_end = false;
+        let mut incoming = 0i32;
         let mut thread_touched = false;
         let group = self.group;
         for diff in diffs {
             thread_touched |= threads::touches_thread(&diff);
             let before = self.timeline.meta.len();
+            if !at_bottom {
+                let received = |item: &ferrolattice_core::TimelineItem| matches!(&item.kind, ferrolattice_core::TimelineItemKind::Message(m) if !m.is_own);
+                incoming = incoming.saturating_add(match &diff {
+                    ListDiff::PushBack(item) => i32::from(received(item)),
+                    ListDiff::Insert { index, value } if *index == before => {
+                        i32::from(received(value))
+                    }
+                    ListDiff::Append(items) => {
+                        i32::try_from(items.iter().filter(|item| received(item)).count())
+                            .unwrap_or(i32::MAX)
+                    }
+                    _ => 0,
+                });
+            }
             reset |= matches!(diff, ListDiff::Reset(_));
             let avatars = &self.avatars;
             let crypto = &self.crypto;
@@ -716,6 +736,15 @@ impl Ui {
             self.refresh_groups(0, self.timeline.meta.len());
         }
         self.after_room_timeline(thread_touched);
+        if reset || incoming > 0 {
+            self.app(|a| {
+                a.set_messages_below(if reset {
+                    0
+                } else {
+                    a.get_messages_below().saturating_add(incoming)
+                });
+            });
+        }
         if reset || (at_bottom && at_end) {
             self.app(|a| a.set_scroll_token(a.get_scroll_token().wrapping_add(1)));
             self.mark_read();
