@@ -27,7 +27,8 @@ export { Security, DeviceRow, SasEmojiRow } from "security_state.slint";
 export { EmojiImages } from "emoji_image.slint";
 import { Overlays } from "overlays.slint";
 import { PeopleOverlays } from "people_parts.slint";
-export { People, UserRow, MemberRow } from "people_state.slint";
+import { People, UserRow, MemberRow } from "people_state.slint";
+export { People, UserRow, MemberRow }
 
 export { RoomRow, TimelineRow, ReactionChip, EmojiRow, SpaceRow, SpaceChildRow, ThreadRow } from "models.slint";
 
@@ -147,58 +148,151 @@ export component MainWindow inherits Window {
     callback scheme-selected(int);
     callback mode-selected(int);
 
-    if root.show-theme-demo: ThemeDemo {
-        scheme-selected(i) => {
-            root.scheme-selected(i);
-        }
-        mode-selected(i) => {
-            root.mode-selected(i);
-        }
-    }
-    if !root.show-theme-demo && AppState.screen == 0: Rectangle {
-        ChatWallpaper { }
-        Icon {
-            commands: Icons.logo;
-            size: 64px;
-            line: 1.2px;
-            tint: Theme.accent;
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-        }
-        Spinner {
-            size: 28px;
-            label: @tr("Starting Ferrolattice…");
-            x: (parent.width - self.width) / 2;
-            y: parent.height / 2 + 56px;
-        }
-    }
-    if !root.show-theme-demo && Setup.active && AppState.screen != 0: SetupWizard {
-    }
-    if !root.show-theme-demo && !Setup.active && AppState.screen == 1: Flickable {
-        content-height: login.preferred-height;
-        login := VerticalLayout {
-            width: min(parent.width, 480px);
-            padding: Theme.space-6;
-            spacing: Theme.space-4;
-            alignment: start;
-            Text {
-                text: @tr("Sign in to Ferrolattice");
-                color: Theme.text-primary;
-                font-size: Theme.font-size-headline;
-                font-weight: Theme.font-weight-strong;
+    forward-focus: shortcuts;
+
+    shortcuts := FocusScope {
+        width: parent.width;
+        height: parent.height;
+        property <bool> chats-active: !root.show-theme-demo && AppState.screen == 2 && !Setup.active && !Setup.settings-open && Security.dialog == 0;
+        property <bool> chat-open: AppState.chat-open;
+        focus-on-tab-navigation: false;
+
+        changed chats-active => {
+            if self.chats-active {
+                self.focus();
             }
-            LoginPage { }
         }
+        changed chat-open => {
+            if self.chats-active {
+                self.focus();
+            }
+        }
+
+        capture-key-pressed(event) => {
+            if !self.chats-active || AppState.viewer-open || AppState.video-open || AppState.send-open || AppState.forward-open || AppState.browse-open {
+                return reject;
+            }
+            if People.confirm != 0 || People.dialog != 0 || People.info-open {
+                if event.text != Key.Escape { return reject; }
+                if People.confirm != 0 {
+                    People.confirm = 0;
+                } else if People.dialog != 0 {
+                    People.close-dialog();
+                } else {
+                    People.close-info();
+                }
+                return accept;
+            }
+            if event.text == Key.Escape && People.mention-open {
+                People.mention-dismiss();
+                return accept;
+            }
+            if event.text == Key.Escape && AppState.leave-confirm-open {
+                AppState.leave-confirm-open = false;
+                return accept;
+            }
+            if event.text == Key.Escape && AppState.popup-menu != 0 {
+                AppState.popup-menu = 0;
+                return accept;
+            }
+            if event.text == Key.Escape && (AppState.menu-open || AppState.picker-open) {
+                AppState.menu-open = false;
+                AppState.picker-open = false;
+                return accept;
+            }
+            if event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta {
+                if event.text == "k" || event.text == "K" {
+                    if self.width < 700px && AppState.chat-open {
+                        AppState.back();
+                    }
+                    AppState.focus-chat-search = true;
+                    return accept;
+                }
+                if event.text == Key.Tab || event.text == Key.Backtab {
+                    AppState.cycle-chat(event.modifiers.shift || event.text == Key.Backtab);
+                    return accept;
+                }
+            }
+            return reject;
+        }
+
+        key-pressed(event) => {
+            if event.text != Key.Escape || !self.chats-active || AppState.viewer-open || AppState.video-open || AppState.send-open || AppState.forward-open || AppState.browse-open {
+                return reject;
+            }
+            if AppState.search-text != "" {
+                AppState.search-text = "";
+                AppState.filter-changed(AppState.filter-index, "");
+                return accept;
+            }
+            if AppState.thread-panel == 2 {
+                AppState.thread-back();
+                return accept;
+            }
+            if AppState.thread-panel == 1 {
+                AppState.close-thread-panel();
+                return accept;
+            }
+            if AppState.chat-open {
+                AppState.back();
+                return accept;
+            }
+            return reject;
+        }
+
+        if root.show-theme-demo: ThemeDemo {
+            scheme-selected(i) => {
+                root.scheme-selected(i);
+            }
+            mode-selected(i) => {
+                root.mode-selected(i);
+            }
+        }
+        if !root.show-theme-demo && AppState.screen == 0: Rectangle {
+            ChatWallpaper { }
+            Icon {
+                commands: Icons.logo;
+                size: 64px;
+                line: 1.2px;
+                tint: Theme.accent;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+            }
+            Spinner {
+                size: 28px;
+                label: @tr("Starting Ferrolattice…");
+                x: (parent.width - self.width) / 2;
+                y: parent.height / 2 + 56px;
+            }
+        }
+        if !root.show-theme-demo && Setup.active && AppState.screen != 0: SetupWizard {
+        }
+        if !root.show-theme-demo && !Setup.active && AppState.screen == 1: Flickable {
+            content-height: login.preferred-height;
+            login := VerticalLayout {
+                width: min(parent.width, 480px);
+                padding: Theme.space-6;
+                spacing: Theme.space-4;
+                alignment: start;
+                Text {
+                    text: @tr("Sign in to Ferrolattice");
+                    color: Theme.text-primary;
+                    font-size: Theme.font-size-headline;
+                    font-weight: Theme.font-weight-strong;
+                }
+                LoginPage { }
+            }
+        }
+        if !root.show-theme-demo && !Setup.active && AppState.screen == 2: Chats { }
+        if !root.show-theme-demo && !Setup.active && AppState.screen == 2 && Setup.settings-open: SettingsPage { }
+        if !root.show-theme-demo && !Setup.active && AppState.screen == 2: Overlays {
+            width: parent.width;
+            height: parent.height;
+        }
+        if !root.show-theme-demo && !Setup.active && AppState.screen == 2: PeopleOverlays {
+            width: parent.width;
+            height: parent.height;
+        }
+        if !root.show-theme-demo && AppState.screen == 2: SecurityDialogs { }
     }
-    if !root.show-theme-demo && !Setup.active && AppState.screen == 2: Chats { }
-    if !root.show-theme-demo && !Setup.active && AppState.screen == 2 && Setup.settings-open: SettingsPage { }
-    if !root.show-theme-demo && !Setup.active && AppState.screen == 2: Overlays {
-        width: parent.width;
-        height: parent.height;
-    }
-    if !root.show-theme-demo && !Setup.active && AppState.screen == 2: PeopleOverlays {
-        width: parent.width;
-        height: parent.height;
-    }
-    if !root.show-theme-demo && AppState.screen == 2: SecurityDialogs { }
 }

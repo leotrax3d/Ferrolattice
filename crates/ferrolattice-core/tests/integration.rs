@@ -785,6 +785,83 @@ async fn leave_room_removes_joined_room() -> TestResult {
 
 #[tokio::test]
 #[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
+async fn chat_list_account_data_and_read_receipts() -> TestResult {
+    use matrix_sdk::ruma::events::tag::{TagInfo, TagName};
+
+    wait_for_server().await?;
+    let username = unique("chatlist");
+    let other_session = register(&username).await?;
+    let room = other_session
+        .create_room(create_room::v3::Request::new())
+        .await?;
+    let room_id = room.room_id().to_owned();
+
+    let dir = tempfile::tempdir()?;
+    let mut app = App::start(config(dir.path()))?;
+    app.login(&username).await?;
+    app.until("joined room", |app, _| app.room(&room_id).is_some())
+        .await?;
+
+    app.send(Command::SetPinned {
+        room_id: room_id.to_string(),
+        pinned: true,
+    })?;
+    app.until("pinned", |app, _| {
+        app.room(&room_id).is_some_and(|r| r.is_pinned)
+    })
+    .await?;
+    app.send(Command::SetArchived {
+        room_id: room_id.to_string(),
+        archived: true,
+    })?;
+    app.until("the archive tag and favourite coexist", |app, _| {
+        app.room(&room_id)
+            .is_some_and(|r| r.is_pinned && r.is_archived)
+    })
+    .await?;
+
+    room.remove_tag(TagName::from("u.ferrolattice.archived"))
+        .await?;
+    app.until("archive removed from another client", |app, _| {
+        app.room(&room_id)
+            .is_some_and(|r| r.is_pinned && !r.is_archived)
+    })
+    .await?;
+    room.set_tag(TagName::from("u.ferrolattice.archived"), TagInfo::default())
+        .await?;
+    app.until("archive restored from another client", |app, _| {
+        app.room(&room_id).is_some_and(|r| r.is_archived)
+    })
+    .await?;
+
+    app.send(Command::SetUnread {
+        room_id: room_id.to_string(),
+        unread: true,
+    })?;
+    app.until("marked unread without opening a timeline", |app, _| {
+        app.room(&room_id).is_some_and(|r| r.marked_unread)
+    })
+    .await?;
+    app.send(Command::MarkAsRead {
+        room_id: room_id.to_string(),
+    })?;
+    app.until("marked read without opening a timeline", |app, _| {
+        app.room(&room_id).is_some_and(|r| !r.marked_unread)
+    })
+    .await?;
+    assert_eq!(app.timeline.len(), 0);
+
+    app.send(Command::RemoveSession)?;
+    app.until("logged out", |_, e| {
+        *e == Event::Session(SessionState::LoggedOut)
+    })
+    .await?;
+    app.stop()?;
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
 #[allow(clippy::too_many_lines)]
 async fn room_order_echo_identity_pagination_and_restore() -> TestResult {
     wait_for_server().await?;

@@ -64,6 +64,26 @@ impl Drop for OpenRoom {
     }
 }
 
+/// Marks a chat read without changing which timeline the UI is viewing.
+pub(crate) async fn mark_closed_room_read(room: &Room) -> Result<(), CoreError> {
+    let timeline = room
+        .timeline_builder()
+        .with_focus(TimelineFocus::Live {
+            hide_threaded_events: true,
+        })
+        .build()
+        .await?;
+    mark_timeline_read(&timeline).await
+}
+
+async fn mark_timeline_read(timeline: &Timeline) -> Result<(), CoreError> {
+    timeline.mark_as_read(ReceiptType::Read).await?;
+    // The main-timeline receipt can be thread-scoped. The manual unread flag
+    // applies to the whole room and needs its own account data update.
+    timeline.room().set_unread_flag(false).await?;
+    Ok(())
+}
+
 /// Opens `room_id`: builds the timeline, emits the initial
 /// [`ListDiff::Reset`] and starts forwarding updates.
 #[allow(clippy::too_many_lines)]
@@ -741,8 +761,7 @@ impl RoomHandle {
 
     /// Sends a read receipt for the newest event.
     pub(crate) async fn mark_as_read(&self) -> Result<(), CoreError> {
-        self.timeline.mark_as_read(ReceiptType::Read).await?;
-        Ok(())
+        mark_timeline_read(&self.timeline).await
     }
 
     /// Sends a typing notification.

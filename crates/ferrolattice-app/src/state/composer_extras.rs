@@ -500,6 +500,9 @@ impl Ui {
         let was = row.draft;
         self.decorate_room_row(&mut row);
         if row.draft || was {
+            if let Some(visible) = self.visible_rooms.iter().position(|r| r.id == room_id) {
+                self.visible_rooms.set_row_data(visible, row.clone());
+            }
             self.rooms.model.set_row_data(index, row);
         }
     }

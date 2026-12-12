@@ -155,11 +155,14 @@ pub enum Command {
         /// [`MessageItem::transaction_id`] of the local echo.
         transaction_id: String,
     },
-    /// Send a read receipt for the newest event of the open room.
-    MarkAsRead {
-        /// The room ID; must be the open room.
-        room_id: String,
-    },
+    /// Send a read receipt for the newest event of a joined room.
+    MarkAsRead { room_id: String },
+    /// Toggle a chat's manual unread marker.
+    SetUnread { room_id: String, unread: bool },
+    /// Update the Matrix favourite tag.
+    SetPinned { room_id: String, pinned: bool },
+    /// Update the Ferrolattice archive tag.
+    SetArchived { room_id: String, archived: bool },
     /// Tell the others in the room whether the user is typing.
     SetTyping {
         /// The room ID; must be the open room.
@@ -774,6 +777,10 @@ pub struct RoomSummary {
     pub marked_unread: bool,
     /// Notifications for the room are muted.
     pub is_muted: bool,
+    /// Pinned with the Matrix favourite tag.
+    pub is_pinned: bool,
+    /// Archived with a Ferrolattice room tag stored by the homeserver.
+    pub is_archived: bool,
     /// Preview of the newest message.
     pub last_message: Option<LastMessage>,
     /// Time of the newest activity, milliseconds since the Unix epoch.

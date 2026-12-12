@@ -446,6 +446,13 @@ pub(crate) async fn room_summary(room: &Room, is_muted: bool) -> RoomSummary {
         unread_notifications: room.num_unread_notifications(),
         marked_unread: room.is_marked_unread(),
         is_muted,
+        is_pinned: room.is_favourite(),
+        is_archived: room
+            .tags()
+            .await
+            .ok()
+            .flatten()
+            .is_some_and(|tags| tags.contains_key(&crate::room_list::archive_tag())),
         last_message,
         timestamp_ms: room.latest_event_timestamp().map_or(0, millis),
     }
