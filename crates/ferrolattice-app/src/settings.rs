@@ -245,6 +245,7 @@ pub(crate) fn install(window: &MainWindow) -> Rc<RefCell<Store>> {
     let setup = window.global::<Setup>();
     let prefs = &store.preferences;
     apply_language(&setup, prefs.language);
+    setup.set_app_version(env!("CARGO_PKG_VERSION").into());
     setup.set_completed(prefs.completed || mock);
     setup.set_active(!setup.get_completed());
     setup.set_notifications(prefs.notifications);
