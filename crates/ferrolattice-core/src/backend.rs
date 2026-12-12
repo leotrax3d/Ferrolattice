@@ -622,6 +622,9 @@ impl Backend {
                 // Commit each local change in command order, even right before shutdown.
                 session.chat.run(command).await?;
             }
+            Command::Chat(ChatCommand::LoadUntil { room_id, event_id }) => {
+                open_room(session, &room_id)?.load_until(&event_id);
+            }
             Command::Chat(command) => session.chat.handle(command),
             other @ (Command::SendMedia { .. }
             | Command::StartVoiceRecording

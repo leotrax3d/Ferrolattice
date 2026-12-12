@@ -265,6 +265,21 @@ impl Chat {
                     .await?;
                 }
             }
+            ChatCommand::SearchMessages { room_id, query } => {
+                let room = self.room(&room_id)?;
+                let (hits, local_only) = crate::search::search(&room, &query).await?;
+                for hit in &hits {
+                    self.announce(hit.sender.avatar_url.as_deref()).await;
+                }
+                self.events.emit(Event::Chat(ChatEvent::MessageSearch {
+                    room_id,
+                    query,
+                    hits,
+                    local_only,
+                }));
+            }
+            // Needs the open timeline: handled by the backend loop.
+            ChatCommand::LoadUntil { .. } => {}
             ChatCommand::FetchLinkPreview { url } => {
                 let preview = self.link_preview(url.as_str()).await;
                 self.events

@@ -119,6 +119,25 @@ pub enum ChatCommand {
         /// The link (never logged).
         url: Text,
     },
+    /// Search the messages of one chat. Unencrypted chats are searched on the
+    /// homeserver; encrypted chats only among the messages stored on this
+    /// device (the server cannot read them). Answered with
+    /// [`ChatEvent::MessageSearch`].
+    SearchMessages {
+        /// The chat.
+        room_id: String,
+        /// What the user typed (never logged).
+        query: Text,
+    },
+    /// Load older messages of the open chat until `event_id` is part of its
+    /// timeline (bounded). Answered with [`ChatEvent::EventLoaded`]; the new
+    /// items arrive as ordinary timeline diffs before it.
+    LoadUntil {
+        /// The open chat.
+        room_id: String,
+        /// The message to reach.
+        event_id: String,
+    },
 }
 
 /// Details of a group to create.
@@ -199,6 +218,41 @@ pub enum ChatEvent {
         /// The card.
         preview: Option<LinkPreview>,
     },
+    /// Result of [`ChatCommand::SearchMessages`], newest first.
+    MessageSearch {
+        /// The chat.
+        room_id: String,
+        /// The query this answers; drop results of older queries.
+        query: Text,
+        /// Matching messages.
+        hits: Vec<SearchHit>,
+        /// Only messages stored on this device were searched (encrypted chat).
+        local_only: bool,
+    },
+    /// Result of [`ChatCommand::LoadUntil`].
+    EventLoaded {
+        /// The chat.
+        room_id: String,
+        /// The message asked for.
+        event_id: String,
+        /// It is part of the timeline now.
+        found: bool,
+    },
+}
+
+/// A message found by [`ChatCommand::SearchMessages`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SearchHit {
+    /// Server event ID, the target of the jump.
+    pub event_id: String,
+    /// The sender.
+    pub sender: UserRef,
+    /// The user sent it.
+    pub is_own: bool,
+    /// Milliseconds since the Unix epoch.
+    pub timestamp_ms: u64,
+    /// The message text (its `Debug` hides the content).
+    pub body: Text,
 }
 
 /// A stored draft of a chat.

@@ -99,12 +99,28 @@ fn now_ms() -> u64 {
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(0))
 }
 
+/// Picture seed of a generated person: two thirds of them have a picture.
+fn face_seed(name: &str) -> Option<u64> {
+    let hash = name
+        .bytes()
+        .fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+        })
+        >> 16;
+    (hash % 3 != 0).then_some(hash % 1800)
+}
+
 fn user(name: &str) -> UserRef {
     UserRef {
         user_id: format!("@{}:mock.invalid", name.to_lowercase().replace(' ', ".")),
         display_name: Some(name.to_owned()),
-        avatar_url: None,
+        avatar_url: face_seed(name).map(|seed| format!("mxc://mock.invalid/face{seed:x}")),
     }
+}
+
+/// The picture seed inside a generated avatar URI.
+fn seed_of(mxc: &str) -> Option<u64> {
+    u64::from_str_radix(mxc.strip_prefix("mxc://mock.invalid/face")?, 16).ok()
 }
 
 fn me() -> UserRef {
@@ -179,6 +195,12 @@ enum Later {
         room_id: String,
         root_id: String,
         user: UserRef,
+    },
+    /// A person's read receipt moves to a message of the open chat.
+    Receipt {
+        room_id: String,
+        user_id: String,
+        event_id: String,
     },
 }
 
@@ -286,7 +308,11 @@ fn make_rooms() -> Vec<MockRoom> {
         let summary = RoomSummary {
             room_id: format!("!room{i}:mock.invalid"),
             name,
-            avatar_url: None,
+            avatar_url: if group {
+                None
+            } else {
+                people[0].avatar_url.clone()
+            },
             avatar_path: None,
             is_invite,
             inviter: is_invite.then(|| people[0].clone()),
@@ -405,11 +431,7 @@ fn build_items(room: &MockRoom, room_index: usize) -> Vec<TimelineItem> {
                 content,
                 edited: text_message && i % 29 == 2,
                 send_state: SendState::Sent,
-                read_by: if own && i + 3 < n && i % 2 == 0 {
-                    vec!["@other:mock.invalid".to_owned()]
-                } else {
-                    Vec::new()
-                },
+                read_by: Vec::new(),
                 reactions: media::sample_reactions(i),
                 reply_to: media::sample_reply(i, quoted),
                 editable: own && text_message,
@@ -421,7 +443,33 @@ fn build_items(room: &MockRoom, room_index: usize) -> Vec<TimelineItem> {
             }),
         });
     }
+    seed_receipts(&mut items, &room.people);
     items
+}
+
+/// Puts each other person's read receipt on one of the newest messages (not
+/// their own), the way a server reports them: one receipt per person.
+fn seed_receipts(items: &mut [TimelineItem], people: &[UserRef]) {
+    let mut from_end = 0usize;
+    let mut slots: Vec<usize> = Vec::new();
+    for (index, item) in items.iter().enumerate().rev() {
+        if matches!(item.kind, TimelineItemKind::Message(_)) {
+            if from_end % 3 == 1 {
+                slots.push(index);
+            }
+            from_end += 1;
+        }
+        if slots.len() >= people.len() {
+            break;
+        }
+    }
+    for (person, slot) in people.iter().zip(slots) {
+        if let TimelineItemKind::Message(m) = &mut items[slot].kind
+            && m.sender.user_id != person.user_id
+        {
+            m.read_by.push(person.user_id.clone());
+        }
+    }
 }
 
 /// Sender and text of generated message `index`, for quoting it in a reply.
@@ -444,17 +492,39 @@ impl Mock<'_> {
         let _ = self.events.send(event);
     }
 
-    fn login_events(&self) {
+    fn login_events(&mut self) {
         self.emit(Event::Session(SessionState::LoggedIn(SessionInfo {
             user_id: MY_ID.to_owned(),
             device_id: "MOCKDEVICE".to_owned(),
             homeserver: "https://mock.invalid".to_owned(),
         })));
         self.emit(Event::Sync(SyncState::Running(SyncMode::SlidingSync)));
+        self.emit_faces();
         let all = self.rooms.iter().map(|r| r.summary.clone()).collect();
         self.emit(Event::RoomList(vec![ListDiff::Reset(all)]));
         self.emit(Event::Spaces(self.spaces.clone()));
         self.chat_login_events();
+    }
+
+    /// Writes the generated avatars of everybody in the rooms and announces them.
+    fn emit_faces(&mut self) {
+        let mut urls: Vec<String> = self
+            .rooms
+            .iter()
+            .flat_map(|r| r.people.iter().filter_map(|p| p.avatar_url.clone()))
+            .chain(
+                self.rooms
+                    .iter()
+                    .filter_map(|r| r.summary.avatar_url.clone()),
+            )
+            .collect();
+        urls.sort();
+        urls.dedup();
+        for mxc_uri in urls {
+            if let Some(path) = seed_of(&mxc_uri).and_then(|seed| self.files.face(seed)) {
+                self.emit(Event::AvatarLoaded { mxc_uri, path });
+            }
+        }
     }
 
     fn room_index(&self, room_id: &str) -> Option<usize> {
@@ -793,6 +863,7 @@ impl Mock<'_> {
             });
         }
         if done {
+            self.schedule_receipts(room_id, &format!("$sent-{txn}"));
             let kind = self.open.as_ref().map(|o| o.items[pos].kind.clone());
             if let Some(TimelineItemKind::Message(m)) = kind {
                 self.bump_room(room_id, m.sender, m.is_own, &m.content, state);
@@ -920,7 +991,70 @@ impl Mock<'_> {
                     root_id,
                     user,
                 } => self.thread_reply(&room_id, &root_id, user),
+                Later::Receipt {
+                    room_id,
+                    user_id,
+                    event_id,
+                } => self.move_receipt(&room_id, &user_id, &event_id),
             }
+        }
+    }
+
+    /// Moves `user_id`'s read receipt to message `event_id` of the open chat,
+    /// emitting a `Set` for every item that changed.
+    fn move_receipt(&mut self, room_id: &str, user_id: &str, event_id: &str) {
+        let Some(open) = self.open.as_mut().filter(|o| o.room_id == room_id) else {
+            return;
+        };
+        let mut diffs = Vec::new();
+        for (pos, item) in open.items.iter_mut().enumerate() {
+            let TimelineItemKind::Message(m) = &mut item.kind else {
+                continue;
+            };
+            let had = m.read_by.iter().any(|u| u == user_id);
+            let gets = m.event_id.as_deref() == Some(event_id) && m.sender.user_id != user_id;
+            if had && !gets {
+                m.read_by.retain(|u| u != user_id);
+            } else if gets && !had {
+                m.read_by.push(user_id.to_owned());
+            } else {
+                continue;
+            }
+            if pos >= open.loaded_from {
+                diffs.push(ListDiff::Set {
+                    index: pos - open.loaded_from,
+                    value: item.clone(),
+                });
+            }
+        }
+        if !diffs.is_empty() {
+            self.emit(Event::Timeline {
+                room_id: room_id.to_owned(),
+                diffs,
+            });
+        }
+    }
+
+    /// People of the open chat read the newest own message one after another.
+    fn schedule_receipts(&mut self, room_id: &str, event_id: &str) {
+        let Some(index) = self.room_index(room_id) else {
+            return;
+        };
+        let readers: Vec<String> = self.rooms[index]
+            .people
+            .iter()
+            .take(4)
+            .map(|p| p.user_id.clone())
+            .collect();
+        for (n, user_id) in readers.into_iter().enumerate() {
+            self.after(
+                2_500 + 2_000 * n as u64,
+                Later::Receipt {
+                    room_id: room_id.to_owned(),
+                    user_id,
+                    event_id: event_id.to_owned(),
+                },
+            );
         }
     }
 
@@ -971,6 +1105,7 @@ impl Mock<'_> {
 #[allow(clippy::expect_used)]
 mod tests {
     use super::*;
+    use crate::{ChatCommand, ChatEvent};
 
     #[test]
     fn big_room_has_10000_messages_and_paginates_to_the_start() {
@@ -1111,5 +1246,123 @@ mod tests {
         }
         let _ = command_tx.send(Command::Shutdown);
         thread.join().expect("mock thread ends");
+    }
+
+    fn test_mock(events: &mpsc::UnboundedSender<Event>) -> Mock<'_> {
+        Mock {
+            events,
+            rooms: make_rooms(),
+            open: None,
+            later: Vec::new(),
+            logged_in: true,
+            display_name: None,
+            picture: None,
+            files: media::Files::default(),
+            voice: media::Voice::default(),
+            spaces: threads::make_spaces(),
+            joined_extra: Vec::new(),
+            threads: threads::Threads::default(),
+            people: chat::People::default(),
+        }
+    }
+
+    #[test]
+    fn people_have_generated_pictures() {
+        let (events, mut rx) = mpsc::unbounded_channel();
+        let mut mock = test_mock(&events);
+        mock.emit_faces();
+        let mut loaded = 0;
+        while let Ok(event) = rx.try_recv() {
+            if let Event::AvatarLoaded { mxc_uri, .. } = event {
+                assert!(seed_of(&mxc_uri).is_some());
+                loaded += 1;
+            }
+        }
+        assert!(loaded > 10, "several senders have a picture, got {loaded}");
+        let (a, b) = (media::face(1), media::face(400));
+        assert_eq!(a.dimensions(), (96, 96));
+        assert_ne!(a.as_raw(), b.as_raw(), "different people look different");
+    }
+
+    #[test]
+    fn message_search_and_loading_history_up_to_a_hit() {
+        let (events, mut rx) = mpsc::unbounded_channel();
+        let mut mock = test_mock(&events);
+        let room_id = mock.rooms[0].summary.room_id.clone();
+        assert_eq!(mock.rooms[0].message_count, 10_000);
+        mock.handle(Command::OpenRoom {
+            room_id: room_id.clone(),
+        });
+        mock.handle(Command::Chat(ChatCommand::SearchMessages {
+            room_id: room_id.clone(),
+            query: Text::new("COFFEE cake"),
+        }));
+        let mut hit = None;
+        while let Ok(event) = rx.try_recv() {
+            if let Event::Chat(ChatEvent::MessageSearch { hits, query, .. }) = event {
+                assert_eq!(query.as_str(), "COFFEE cake");
+                assert!(!hits.is_empty() && hits.len() <= 100);
+                assert!(hits.windows(2).all(|w| w[0].timestamp_ms >= w[1].timestamp_ms));
+                assert!(hits.iter().all(|h| h.body.to_lowercase().contains("cake")));
+                hit = hits.last().cloned();
+            }
+        }
+        let hit = hit.expect("hits");
+        mock.handle(Command::Chat(ChatCommand::LoadUntil {
+            room_id: room_id.clone(),
+            event_id: hit.event_id.clone(),
+        }));
+        let mut items = Vec::new();
+        let mut loaded = false;
+        while let Ok(event) = rx.try_recv() {
+            match event {
+                Event::Timeline { diffs, .. } => {
+                    for diff in diffs {
+                        diff.apply(&mut items);
+                    }
+                }
+                Event::Chat(ChatEvent::EventLoaded { found, .. }) => loaded = found,
+                _ => {}
+            }
+        }
+        assert!(loaded);
+        assert!(items.iter().any(|i| matches!(
+            &i.kind,
+            TimelineItemKind::Message(m) if m.event_id.as_deref() == Some(hit.event_id.as_str())
+        )));
+    }
+
+    #[test]
+    fn read_receipts_move_to_the_newest_message() {
+        let (events, mut rx) = mpsc::unbounded_channel();
+        let mut mock = test_mock(&events);
+        let room_id = mock.rooms[0].summary.room_id.clone();
+        mock.handle(Command::OpenRoom {
+            room_id: room_id.clone(),
+        });
+        mock.send_text(&room_id, &Text::new("hello"));
+        while rx.try_recv().is_ok() {}
+        mock.update_echo(&room_id, "txn1", SendState::Sent, true);
+        // Three or more receipts are scheduled after the message was sent.
+        let receipts = mock
+            .later
+            .iter()
+            .filter(|(_, l)| matches!(l, Later::Receipt { .. }))
+            .count();
+        assert!(receipts >= 3);
+        let reader = mock.rooms[0].people[0].user_id.clone();
+        mock.move_receipt(&room_id, &reader, "$sent-txn1");
+        let open = mock.open.as_ref().expect("open");
+        let holders: Vec<_> = open
+            .items
+            .iter()
+            .filter_map(|i| match &i.kind {
+                TimelineItemKind::Message(m) if m.read_by.contains(&reader) => {
+                    m.event_id.clone()
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(holders, ["$sent-txn1"], "one receipt per person");
     }
 }

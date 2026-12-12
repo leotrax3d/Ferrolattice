@@ -79,6 +79,15 @@ impl Files {
         Some((thumb, full))
     }
 
+    /// Writes (once) and returns the generated avatar picture `seed`.
+    pub(super) fn face(&mut self, seed: u64) -> Option<PathBuf> {
+        let path = self.dir().join(format!("face{seed:x}.png"));
+        if !path.exists() {
+            face(seed).save(&path).ok()?;
+        }
+        Some(path)
+    }
+
     fn clip(&mut self) -> Option<PathBuf> {
         let path = self.dir().join("clip.mp4");
         if !path.exists() {
@@ -125,6 +134,48 @@ fn picture(n: usize, width: u32, height: u32) -> image::DynamicImage {
         *pixel = image::Rgb(rgb);
     }
     image::DynamicImage::ImageRgb8(buffer)
+}
+
+/// A simple non-photographic avatar: a colored square with one shape in a
+/// lighter tone (circle, diamond, triangle, stripes or a ring), by `seed`.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss
+)]
+pub(super) fn face(seed: u64) -> image::RgbImage {
+    const SIZE: u32 = 96;
+    let hue = (seed % 360) as f32;
+    let tone = |offset: f32, light: f32| {
+        let angle = (hue + offset).to_radians();
+        let channel = |shift: f32| {
+            let v = 0.5 + 0.5 * (angle + shift).sin();
+            (light * 255.0 * (0.45 + 0.55 * v)) as u8
+        };
+        image::Rgb([channel(0.0), channel(2.1), channel(4.2)])
+    };
+    let background = tone(0.0, 0.62);
+    let accent = tone(150.0, 1.0);
+    let shape = (seed / 360) % 5;
+    let mut buffer = image::RgbImage::from_pixel(SIZE, SIZE, background);
+    let half = SIZE as f32 / 2.0;
+    for (x, y, pixel) in buffer.enumerate_pixels_mut() {
+        let (dx, dy) = (x as f32 - half, y as f32 - half);
+        let inside = match shape {
+            0 => dx * dx + dy * dy < 26.0 * 26.0,
+            1 => dx.abs() + dy.abs() < 32.0,
+            2 => dy > -24.0 && dy < 26.0 && dx.abs() < (dy + 24.0) * 0.6,
+            3 => (x / 12) % 2 == 0,
+            _ => {
+                let d = (dx * dx + dy * dy).sqrt();
+                d > 16.0 && d < 30.0
+            }
+        };
+        if inside {
+            *pixel = accent;
+        }
+    }
+    buffer
 }
 
 /// Loudness bars for a fake voice message.

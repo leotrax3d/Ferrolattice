@@ -6,8 +6,8 @@ use std::collections::HashMap;
 
 use super::{Event, ListDiff, Mock, MockRoom, RoomSummary, Text, UserRef, data, me, now_ms, user};
 use crate::{
-    ChatCommand, ChatEvent, Draft, LinkPreview, Member, MemberRole, NewGroup, RoomDetails,
-    UserError,
+    ChatCommand, ChatEvent, Draft, LinkPreview, MessageContent, Member, MemberRole, NewGroup,
+    PaginationState, RoomDetails, SearchHit, TimelineItemKind, UserError,
 };
 
 /// People state of the mock.
@@ -67,6 +67,89 @@ impl Mock<'_> {
         self.emit_ignored();
     }
 
+    /// Searches the generated (and sent) messages of a chat.
+    fn search_messages(&mut self, room_id: &str, query: Text) {
+        let Some(index) = self.room_index(room_id) else {
+            return;
+        };
+        let items = match &self.open {
+            Some(open) if open.room_id == room_id => open.items.clone(),
+            _ => super::build_items(&self.rooms[index], index),
+        };
+        let mut hits: Vec<SearchHit> = items
+            .iter()
+            .rev()
+            .filter_map(|item| match &item.kind {
+                TimelineItemKind::Message(m) => match (&m.content, &m.event_id) {
+                    (MessageContent::Text { body, .. }, Some(event_id))
+                        if crate::search::matches(body.as_str(), query.as_str()) =>
+                    {
+                        Some(SearchHit {
+                            event_id: event_id.clone(),
+                            sender: m.sender.clone(),
+                            is_own: m.is_own,
+                            timestamp_ms: m.timestamp_ms,
+                            body: body.clone(),
+                        })
+                    }
+                    _ => None,
+                },
+                _ => None,
+            })
+            .take(crate::search::MAX_HITS)
+            .collect();
+        hits.sort_by_key(|hit| std::cmp::Reverse(hit.timestamp_ms));
+        let local_only = self.rooms[index].summary.is_encrypted == Some(true);
+        self.emit_chat(ChatEvent::MessageSearch {
+            room_id: room_id.to_owned(),
+            query,
+            hits,
+            local_only,
+        });
+    }
+
+    /// Delivers the older items down to `event_id` (all at once).
+    fn load_until(&mut self, room_id: &str, event_id: &str) {
+        let Some(open) = self.open.as_mut().filter(|o| o.room_id == room_id) else {
+            return;
+        };
+        let position = open.items.iter().position(|i| {
+            matches!(&i.kind, TimelineItemKind::Message(m) if m.event_id.as_deref() == Some(event_id))
+        });
+        let found = position.is_some();
+        let mut diffs = Vec::new();
+        if let Some(pos) = position.filter(|pos| *pos < open.loaded_from) {
+            diffs = open.items[pos..open.loaded_from]
+                .iter()
+                .rev()
+                .cloned()
+                .map(ListDiff::PushFront)
+                .collect();
+            open.loaded_from = pos;
+        }
+        let state = if open.loaded_from == 0 {
+            PaginationState::ReachedStart
+        } else {
+            PaginationState::Idle
+        };
+        let room_id = room_id.to_owned();
+        if !diffs.is_empty() {
+            self.emit(Event::Timeline {
+                room_id: room_id.clone(),
+                diffs,
+            });
+        }
+        self.emit(Event::Pagination {
+            room_id: room_id.clone(),
+            state,
+        });
+        self.emit_chat(ChatEvent::EventLoaded {
+            room_id,
+            event_id: event_id.to_owned(),
+            found,
+        });
+    }
+
     fn emit_chat(&self, event: ChatEvent) {
         self.emit(Event::Chat(event));
     }
@@ -101,6 +184,10 @@ impl Mock<'_> {
                 }
                 self.emit_chat(ChatEvent::UserSearch { query, users });
             }
+            ChatCommand::SearchMessages { room_id, query } => {
+                self.search_messages(&room_id, query);
+            }
+            ChatCommand::LoadUntil { room_id, event_id } => self.load_until(&room_id, &event_id),
             ChatCommand::StartDirectChat { user_id } => self.start_direct(&user_id),
             ChatCommand::CreateGroup(group) => self.create_group(group),
             ChatCommand::InviteUsers { room_id, user_ids } => {

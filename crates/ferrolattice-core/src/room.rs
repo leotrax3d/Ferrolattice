@@ -33,7 +33,7 @@ use matrix_sdk_ui::{
 };
 
 use crate::{
-    CoreError, Event, ListDiff, MediaKind, MediaPurpose, PaginationState, Text, ThreadEntry,
+    ChatEvent, CoreError, Event, ListDiff, MediaKind, MediaPurpose, PaginationState, Text, ThreadEntry,
     TimelineItem, TimelineItemKind, UserError, UserRef,
     avatars::Avatars,
     backend::{EventSink, Task},
@@ -63,6 +63,10 @@ impl Drop for OpenRoom {
         }
     }
 }
+
+/// Pages `OpenRoom::load_until` loads at most, and events per page.
+const LOAD_UNTIL_PAGES: u32 = 60;
+const LOAD_UNTIL_PAGE_SIZE: u16 = 50;
 
 /// Marks a chat read without changing which timeline the UI is viewing.
 pub(crate) async fn mark_closed_room_read(room: &Room) -> Result<(), CoreError> {
@@ -264,6 +268,62 @@ impl OpenRoom {
                     errors.emit(Event::Error(UserError::PaginationFailed));
                 }
             }
+        });
+    }
+
+    /// Back-paginates until the message `event_id` is part of the timeline
+    /// (at most [`LOAD_UNTIL_PAGES`] pages), then reports it with
+    /// [`ChatEvent::EventLoaded`]. Waits for a running pagination first.
+    pub(crate) fn load_until(&self, event_id: &str) {
+        let timeline = self.timeline.clone();
+        let paginating = self.paginating.clone();
+        let events = self.events.clone();
+        let room_id = self.room_id.to_string();
+        let event_id = event_id.to_owned();
+        tokio::spawn(async move {
+            let mut waited = 0;
+            while paginating.swap(true, Ordering::AcqRel) {
+                waited += 1;
+                if waited > 100 {
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            }
+            events.emit(Event::Pagination {
+                room_id: room_id.clone(),
+                state: PaginationState::Loading,
+            });
+            let mut state = PaginationState::Idle;
+            let mut found = false;
+            for _ in 0..=LOAD_UNTIL_PAGES {
+                let items = timeline.items().await;
+                found = items.iter().any(|item| {
+                    item.as_event()
+                        .and_then(|e| e.event_id())
+                        .is_some_and(|id| id.as_str() == event_id)
+                });
+                if found || state == PaginationState::ReachedStart {
+                    break;
+                }
+                match timeline.paginate_backwards(LOAD_UNTIL_PAGE_SIZE).await {
+                    Ok(true) => state = PaginationState::ReachedStart,
+                    Ok(false) => {}
+                    Err(error) => {
+                        tracing::warn!(%error, "loading history failed");
+                        break;
+                    }
+                }
+            }
+            paginating.store(false, Ordering::Release);
+            events.emit(Event::Pagination {
+                room_id: room_id.clone(),
+                state,
+            });
+            events.emit(Event::Chat(ChatEvent::EventLoaded {
+                room_id,
+                event_id,
+                found,
+            }));
         });
     }
 

@@ -141,6 +141,8 @@ pub enum UserError {
     UserNotFound,
     /// The user directory could not be searched.
     UserSearchFailed,
+    /// Searching the messages of a chat failed.
+    SearchFailed,
     /// A new chat or group could not be created.
     ChatCreateFailed,
     /// A change to the chat (name, description, picture, members) failed.
