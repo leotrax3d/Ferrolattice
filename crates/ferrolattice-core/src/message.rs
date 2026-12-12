@@ -12,8 +12,10 @@ pub use crate::text::{Secret, Text};
 
 mod chat;
 mod crypto;
+mod qr;
 pub use chat::*;
 pub use crypto::*;
+pub use qr::*;
 
 /// A single edit to the signed-in user's public Matrix profile.
 #[derive(Clone, PartialEq, Eq)]
@@ -74,6 +76,15 @@ pub enum Command {
     },
     /// Create an account on a homeserver offering OAuth account creation, then sign in.
     RegisterBrowser {
+        /// Same forms as in [`Command::CheckHomeserver`].
+        server: String,
+    },
+    /// Sign in by showing a QR code that a signed-in device scans
+    /// ([`QrFlow::SignIn`]; see [`QrCommand`]). Only for servers with
+    /// [`HomeserverInfo::supports_qr_login`]. Progress arrives as
+    /// [`Event::Qr`], the result as [`Event::Session`]. [`Command::CancelLogin`]
+    /// aborts it.
+    LoginQr {
         /// Same forms as in [`Command::CheckHomeserver`].
         server: String,
     },
@@ -174,6 +185,8 @@ pub enum Command {
 
     /// End-to-end encryption: verification, recovery key, devices.
     Crypto(CryptoCommand),
+    /// QR code sign-in and device linking after the flow was started.
+    Qr(QrCommand),
     // ---- Media, reactions, replies (Prompt 5) ----
     /// Upload a file (image, video, audio or any other file) to the open
     /// room. Encrypted rooms get an encrypted upload. The message shows up
@@ -452,6 +465,8 @@ pub enum Event {
 
     /// End-to-end encryption: status, verification, recovery key, devices.
     Crypto(CryptoEvent),
+    /// Progress of QR code sign-in or device linking.
+    Qr(QrEvent),
     // ---- Media (Prompt 5) ----
     /// A thumbnail of an image or video was written to the disk cache. Applies
     /// to every message whose [`MediaInfo::source`] equals `source`.
@@ -607,6 +622,8 @@ pub struct HomeserverInfo {
     pub supports_sso: bool,
     /// Legacy SSO identity providers (may be empty even if SSO works).
     pub identity_providers: Vec<IdentityProvider>,
+    /// QR code sign-in and device linking work (OAuth 2.0 plus MSC4108).
+    pub supports_qr_login: bool,
     /// The server supports sliding sync; otherwise the slower classic sync is used.
     pub supports_sliding_sync: bool,
 }

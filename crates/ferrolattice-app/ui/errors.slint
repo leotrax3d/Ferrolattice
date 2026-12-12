@@ -102,6 +102,24 @@ export global Errors {
         if code == 54 {
             return @tr("The search did not work. Please try again.");
         }
+        if code == 60 {
+            return @tr("This server or the other device does not support signing in with a QR code.");
+        }
+        if code == 61 {
+            return @tr("The QR code has expired. Please start again.");
+        }
+        if code == 62 {
+            return @tr("The two digits do not match. Please start again and enter the digits shown on the other device.");
+        }
+        if code == 63 {
+            return @tr("The other device cancelled or did not allow the sign-in.");
+        }
+        if code == 64 {
+            return @tr("To link a new device, first set up the message backup with a recovery key in Security & devices.");
+        }
+        if code == 65 {
+            return @tr("The new device was signed in, but the encryption keys could not be transferred. Please sign in again.");
+        }
         return @tr("Something went wrong. Please try again.");
     }
 }

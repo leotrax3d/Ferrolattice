@@ -3558,3 +3558,194 @@ msgstr "Abbrechen"
 msgctxt "PollDialog"
 msgid "Send"
 msgstr "Senden"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Sign in with QR code"
+msgstr "Mit QR-Code anmelden"
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Link a new device"
+msgstr "Neues Gerät verknüpfen"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "Sign in with QR code"
+msgstr "Mit QR-Code anmelden"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "Link a new device"
+msgstr "Neues Gerät verknüpfen"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "Preparing the QR code…"
+msgstr "QR-Code wird vorbereitet …"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid ""
+"On a device where you are already signed in, open the Matrix app, look for "
+"the option to link a new device, and scan this code."
+msgstr ""
+"Öffne auf einem Gerät, auf dem du schon angemeldet bist, die Matrix-App, "
+"wähle dort die Option zum Verknüpfen eines neuen Geräts und scanne diesen "
+"Code."
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "On the new device, choose to sign in with a QR code and scan this code."
+msgstr ""
+"Wähle auf dem neuen Gerät die Anmeldung per QR-Code und scanne diesen Code."
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "QR code to scan with your other device"
+msgstr "QR-Code zum Scannen mit deinem anderen Gerät"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "Waiting for the other device…"
+msgstr "Warte auf das andere Gerät …"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid ""
+"The code was scanned. The other device now shows a number with two digits. "
+"Enter it here to make sure both devices belong together."
+msgstr ""
+"Der Code wurde gescannt. Das andere Gerät zeigt jetzt eine zweistellige "
+"Zahl. Gib sie hier ein, damit sicher ist, dass beide Geräte zusammengehören."
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "Two digits"
+msgstr "Zwei Ziffern"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "Please enter the two digits shown on the other device."
+msgstr "Bitte gib die zwei Ziffern ein, die das andere Gerät anzeigt."
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "Checking…"
+msgstr "Wird geprüft …"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid ""
+"Now confirm the sign-in on your other device. Check that it shows this code:"
+msgstr ""
+"Bestätige jetzt die Anmeldung auf deinem anderen Gerät. Prüfe, ob dort "
+"dieser Code angezeigt wird:"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "Waiting for your confirmation…"
+msgstr "Warte auf deine Bestätigung …"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid ""
+"Your browser opened a page to approve the new device. Check that the code "
+"there matches the one on the new device, approve it, then come back here."
+msgstr ""
+"In deinem Browser hat sich eine Seite zum Freigeben des neuen Geräts "
+"geöffnet. Prüfe, ob der Code dort mit dem auf dem neuen Gerät übereinstimmt, "
+"gib es frei und komm dann hierher zurück."
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "If the page did not open, copy this link:"
+msgstr "Falls sich die Seite nicht geöffnet hat, kopiere diesen Link:"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "I approved it"
+msgstr "Ich habe es freigegeben"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "Transferring your encryption keys…"
+msgstr "Deine Verschlüsselungsschlüssel werden übertragen …"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid ""
+"This makes the new device confirmed, so it can read your encrypted messages."
+msgstr ""
+"So wird das neue Gerät bestätigt und kann deine verschlüsselten Nachrichten "
+"lesen."
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "Signed in. Your encryption keys have been transferred."
+msgstr "Angemeldet. Deine Verschlüsselungsschlüssel wurden übertragen."
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "The new device is signed in and confirmed."
+msgstr "Das neue Gerät ist angemeldet und bestätigt."
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "Try again"
+msgstr "Noch einmal versuchen"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "Close"
+msgstr "Schließen"
+
+#: ui/qr.slint
+msgctxt "QrPanel"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ui/*.slint
+msgctxt "Errors"
+msgid ""
+"This server or the other device does not support signing in with a QR code."
+msgstr ""
+"Dieser Server oder das andere Gerät unterstützt die Anmeldung per QR-Code "
+"nicht."
+
+#: ui/*.slint
+msgctxt "Errors"
+msgid "The QR code has expired. Please start again."
+msgstr "Der QR-Code ist abgelaufen. Bitte starte noch einmal von vorn."
+
+#: ui/*.slint
+msgctxt "Errors"
+msgid ""
+"The two digits do not match. Please start again and enter the digits shown "
+"on the other device."
+msgstr ""
+"Die zwei Ziffern stimmen nicht überein. Bitte starte noch einmal und gib die "
+"Ziffern ein, die das andere Gerät anzeigt."
+
+#: ui/*.slint
+msgctxt "Errors"
+msgid "The other device cancelled or did not allow the sign-in."
+msgstr "Das andere Gerät hat abgebrochen oder die Anmeldung nicht erlaubt."
+
+#: ui/*.slint
+msgctxt "Errors"
+msgid ""
+"To link a new device, first set up the message backup with a recovery key in "
+"Security & devices."
+msgstr ""
+"Um ein neues Gerät zu verknüpfen, richte zuerst unter „Sicherheit & Geräte“ "
+"die Nachrichtensicherung mit einem Wiederherstellungsschlüssel ein."
+
+#: ui/*.slint
+msgctxt "Errors"
+msgid ""
+"The new device was signed in, but the encryption keys could not be "
+"transferred. Please sign in again."
+msgstr ""
+"Das neue Gerät wurde angemeldet, aber die Verschlüsselungsschlüssel konnten "
+"nicht übertragen werden. Bitte melde dich noch einmal an."

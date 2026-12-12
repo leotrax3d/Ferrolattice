@@ -24,6 +24,7 @@ mod message;
 mod mock;
 mod notifications;
 mod profile;
+mod qr;
 mod room;
 mod room_list;
 mod search;

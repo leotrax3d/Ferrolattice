@@ -147,6 +147,18 @@ pub enum UserError {
     ChatCreateFailed,
     /// A change to the chat (name, description, picture, members) failed.
     ChatChangeFailed,
+    /// The server (or the other device) cannot do QR code sign-in.
+    QrUnsupported,
+    /// The QR code or the sign-in request expired.
+    QrExpired,
+    /// The check code does not match.
+    QrWrongCode,
+    /// The other device declined or cancelled.
+    QrDeclined,
+    /// Linking needs key backup or a recovery key on this device first.
+    QrNoBackup,
+    /// Signing in worked, but the encryption keys could not be transferred.
+    QrSecretsFailed,
     /// Anything else; details are in the log.
     Unknown,
 }
@@ -212,7 +224,7 @@ fn matrix_error(error: &matrix_sdk::Error) -> UserError {
     }
 }
 
-fn http_error(error: &HttpError) -> UserError {
+pub(crate) fn http_error(error: &HttpError) -> UserError {
     if let Some(kind) = error.client_api_error_kind() {
         return error_kind(kind);
     }

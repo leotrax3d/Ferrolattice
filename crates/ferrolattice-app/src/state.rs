@@ -33,6 +33,7 @@ mod media_actions;
 mod people;
 mod polls;
 mod profile;
+mod qr;
 mod search;
 mod security;
 mod spaces;
@@ -146,6 +147,7 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
     search::install_callbacks(&app);
     polls::install_callbacks(&app);
     security::install_callbacks(window);
+    qr::install_callbacks(window);
     people::install(window);
     media_actions::install(&app);
     media_actions::install_drop(window);
@@ -279,6 +281,12 @@ impl Ui {
         {
             tracing::warn!(%error, "could not send a command");
         }
+    }
+
+    fn app_homeserver_is(&self, server: &str) -> bool {
+        self.window
+            .upgrade()
+            .is_some_and(|w| w.global::<AppState>().get_homeserver().trim() == server)
     }
 
     fn start_browser_auth(&self, command: Command) {
@@ -484,15 +492,20 @@ impl Ui {
                 }
             }
             Event::Session(state) => self.on_session(state),
-            Event::HomeserverChecked(info) => self.app(|a| {
-                if a.get_homeserver().trim() == info.server {
-                    a.set_server_checking(false);
-                    a.set_server_checked(true);
-                    a.set_supports_password(info.supports_password);
-                    a.set_supports_browser(info.supports_oauth || info.supports_sso);
-                    a.set_supports_registration(info.supports_registration);
+            Event::HomeserverChecked(info) => {
+                self.app(|a| {
+                    if a.get_homeserver().trim() == info.server {
+                        a.set_server_checking(false);
+                        a.set_server_checked(true);
+                        a.set_supports_password(info.supports_password);
+                        a.set_supports_browser(info.supports_oauth || info.supports_sso);
+                        a.set_supports_registration(info.supports_registration);
+                    }
+                });
+                if self.app_homeserver_is(&info.server) {
+                    self.qr(|q| q.set_login_available(info.supports_qr_login));
                 }
-            }),
+            }
             Event::HomeserverCheckFailed { server, error } => self.app(|a| {
                 if a.get_homeserver().trim() == server {
                     a.set_server_checking(false);
@@ -558,6 +571,7 @@ impl Ui {
             } => self.on_thread_timeline(&room_id, &root_id, diffs),
             Event::ThreadList { room_id, threads } => self.on_thread_list(&room_id, &threads),
             Event::Crypto(event) => self.on_crypto(event),
+            Event::Qr(event) => self.on_qr(event),
             Event::MediaThumbnail { source, path } => self.on_media_thumbnail(&source, &path),
             Event::MediaFetched {
                 item_id,
@@ -597,6 +611,7 @@ impl Ui {
     fn on_session(&mut self, state: SessionState) {
         match state {
             SessionState::LoggedOut => {
+                self.qr_sign_in_ended();
                 if let Some(window) = self.window.upgrade() {
                     let setup = window.global::<crate::Setup>();
                     if setup.get_active() && setup.get_step() > 1 {
@@ -645,6 +660,7 @@ impl Ui {
                 a.set_login_busy(true);
             }),
             SessionState::LoggedIn(info) => {
+                self.qr_sign_in_ended();
                 self.account = Some(info.user_id.clone());
                 self.change_profile(ferrolattice_core::ProfileAction::Load);
                 let name = info

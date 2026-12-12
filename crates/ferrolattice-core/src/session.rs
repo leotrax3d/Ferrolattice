@@ -229,6 +229,14 @@ pub(crate) async fn check_homeserver(server: &str) -> Result<HomeserverInfo, Cor
     let supports_registration = oauth
         .as_ref()
         .is_some_and(|metadata| metadata.prompt_values_supported.contains(&Prompt::Create));
+    // MSC4108 rendezvous plus the OAuth device grant.
+    let supports_qr_login = oauth
+        .as_ref()
+        .is_some_and(|metadata| metadata.device_authorization_endpoint.is_some())
+        && client
+            .unstable_features()
+            .await
+            .is_ok_and(|features| features.iter().any(|f| f.as_str() == "org.matrix.msc4108"));
     let supports_sliding_sync = !client.available_sliding_sync_versions().await.is_empty();
 
     Ok(HomeserverInfo {
@@ -239,6 +247,7 @@ pub(crate) async fn check_homeserver(server: &str) -> Result<HomeserverInfo, Cor
         supports_registration,
         supports_sso,
         identity_providers,
+        supports_qr_login,
         supports_sliding_sync,
     })
 }

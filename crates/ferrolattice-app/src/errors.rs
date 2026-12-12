@@ -37,6 +37,12 @@ pub fn code(error: UserError) -> i32 {
         UserError::UserSearchFailed => 52,
         UserError::ChatChangeFailed => 53,
         UserError::SearchFailed => 54,
+        UserError::QrUnsupported => 60,
+        UserError::QrExpired => 61,
+        UserError::QrWrongCode => 62,
+        UserError::QrDeclined => 63,
+        UserError::QrNoBackup => 64,
+        UserError::QrSecretsFailed => 65,
         // `UserError` is non-exhaustive: new kinds show the generic text.
         _ => 99,
     }

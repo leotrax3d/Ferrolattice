@@ -7,6 +7,7 @@ import { Avatar, BusyLine, Button, Icon, IconButton, Icons, TextField } from "co
 import { People } from "people_state.slint";
 import { Setup } from "setup_state.slint";
 import { Security, SasEmojiRow, DeviceRow } from "security_state.slint";
+import { Qr, QrPanel } from "qr.slint";
 
 export global ShieldIcons {
     out property <string> shield: "M 12 2.5 L 20 5.5 L 20 11 C 20 16 16.5 19.8 12 21.5 C 7.5 19.8 4 16 4 11 L 4 5.5 Z";
@@ -830,6 +831,17 @@ component SettingsCard inherits VerticalLayout {
                 device: device;
             }
 
+            HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: @tr("Link a new device");
+                    primary: false;
+                    clicked => {
+                        Qr.start-link();
+                    }
+                }
+            }
+
             if Security.devices.length > 1: HorizontalLayout {
                 alignment: start;
                 Button {
@@ -912,6 +924,9 @@ export component SecurityDialogs inherits Rectangle {
             if Security.dialog == 6: PersonCard { }
             if Security.dialog == 7: SettingsCard { }
             if Security.dialog == 8: PasswordCard { }
+            if Security.dialog == 9: QrPanel {
+                close => { Security.close-dialog(); }
+            }
         }
     }
 }

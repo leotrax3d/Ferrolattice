@@ -234,6 +234,8 @@ struct Session {
     profile_task: Option<Task>,
     crypto: crate::crypto::Crypto,
     chat: crate::chat::Chat,
+    /// The running "link a new device" flow.
+    qr_link: Option<Task>,
     tasks: Vec<Task>,
 }
 
@@ -263,6 +265,8 @@ struct Backend {
     events: EventSink,
     internal: mpsc::UnboundedSender<Internal>,
     login: Option<Task>,
+    /// Answers of the running QR flow (sign-in or device linking).
+    qr: crate::qr::Controls,
     session: Option<Session>,
 }
 
@@ -279,6 +283,7 @@ async fn run(
         events,
         internal: internal_tx,
         login: None,
+        qr: crate::qr::Controls::default(),
         session: None,
     };
 
@@ -382,6 +387,8 @@ impl Backend {
                 identity_provider,
             } => self.start_login(server, LoginKind::Browser { identity_provider }),
             Command::RegisterBrowser { server } => self.start_login(server, LoginKind::Register),
+            Command::LoginQr { server } => self.start_login(server, LoginKind::Qr),
+            Command::Qr(command) => self.handle_qr(command),
             Command::CancelLogin => {
                 if self.login.take().is_some() && self.session.is_none() {
                     self.events.emit(Event::Session(SessionState::LoggedOut));
@@ -648,6 +655,8 @@ impl Backend {
             | Command::LoginPassword { .. }
             | Command::LoginBrowser { .. }
             | Command::RegisterBrowser { .. }
+            | Command::LoginQr { .. }
+            | Command::Qr(_)
             | Command::CancelLogin
             | Command::Logout
             | Command::RemoveSession => {}
@@ -816,6 +825,40 @@ impl Backend {
         Ok(())
     }
 
+    fn handle_qr(&mut self, command: crate::QrCommand) {
+        use crate::QrCommand;
+        match command {
+            QrCommand::LinkDevice => {
+                let Some(session) = self.session.as_mut() else {
+                    self.events.emit(Event::Error(UserError::NotLoggedIn));
+                    return;
+                };
+                let (client, events, controls) =
+                    (session.client.clone(), self.events.clone(), self.qr.clone());
+                session.qr_link = Some(Task::spawn(async move {
+                    if let Err(error) =
+                        crate::qr::link_device(client, events.clone(), controls).await
+                    {
+                        events.emit(Event::Qr(crate::QrEvent {
+                            flow: crate::QrFlow::LinkDevice,
+                            step: crate::QrStep::Failed(error.user_error()),
+                        }));
+                    }
+                }));
+            }
+            QrCommand::SubmitCheckCode { code } => self.qr.submit_check_code(code),
+            QrCommand::ConfirmApproval => self.qr.confirm_approval(),
+            QrCommand::Cancel => {
+                if let Some(session) = self.session.as_mut() {
+                    session.qr_link = None;
+                } else if self.login.take().is_some() {
+                    self.events.emit(Event::Session(SessionState::LoggedOut));
+                }
+                self.qr.clear();
+            }
+        }
+    }
+
     fn start_login(&mut self, server: String, kind: LoginKind) {
         if self.session.is_some() || self.login.is_some() {
             self.events.emit(Event::Error(UserError::AlreadyLoggedIn));
@@ -825,6 +868,7 @@ impl Backend {
         let config = self.config.clone();
         let events = self.events.clone();
         let internal = self.internal.clone();
+        let controls = self.qr.clone();
         self.login = Some(Task::spawn(async move {
             let message = match session::create_store(&config).await {
                 Err(error) => Internal::LoginFailed {
@@ -847,6 +891,11 @@ impl Backend {
                             }
                             LoginKind::Register => {
                                 session::register_browser(&client, &events).await?;
+                            }
+                            LoginKind::Qr => {
+                                crate::qr::sign_in(&client, &events, &controls).await?;
+                                // The server may differ from the one typed in.
+                                session::select_sync_version(&client).await;
                             }
                             LoginKind::Browser { identity_provider } => {
                                 session::login_browser(
@@ -1013,6 +1062,7 @@ impl Backend {
             thread: None,
             crypto,
             chat,
+            qr_link: None,
             tasks,
         });
     }
@@ -1089,6 +1139,7 @@ enum LoginKind {
         identity_provider: Option<String>,
     },
     Register,
+    Qr,
 }
 
 fn get_room(client: &Client, room_id: &str) -> Result<matrix_sdk::Room, CoreError> {
