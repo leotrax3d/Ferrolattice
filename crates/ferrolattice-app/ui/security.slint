@@ -4,6 +4,7 @@
 
 import { Theme } from "globals.slint";
 import { Button, Icon, IconButton, Icons, TextField } from "controls.slint";
+import { Setup } from "setup_state.slint";
 import { Security, EmojiRow, DeviceRow } from "security_state.slint";
 
 export global ShieldIcons {
@@ -211,7 +212,7 @@ component Body inherits Text {
     wrap: word-wrap;
 }
 
-component Failure inherits Text {
+export component Failure inherits Text {
     text: SecurityTexts.failure(Security.failure);
     visible: Security.failure != 0;
     height: Security.failure != 0 ? self.preferred-height : 0px;
@@ -689,6 +690,15 @@ component SettingsCard inherits VerticalLayout {
         content := VerticalLayout {
             width: parent.width;
             spacing: Theme.space-3;
+            Button {
+                text: @tr("Open setup wizard");
+                primary: false;
+                clicked => {
+                    Security.close-dialog();
+                    Setup.open();
+                }
+            }
+
             Text {
                 text: @tr("This device");
                 color: Theme.text-primary;

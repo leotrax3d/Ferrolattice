@@ -85,7 +85,9 @@ export component Button inherits Rectangle {
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => {
-        root.clicked();
+        if root.enabled {
+            root.clicked();
+        }
     }
     label := Text {
         text: root.text;

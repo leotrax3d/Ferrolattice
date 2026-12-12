@@ -8,6 +8,7 @@ mod convert;
 mod errors;
 mod format;
 mod lists;
+mod settings;
 mod state;
 mod theme;
 mod wallpaper;
@@ -26,7 +27,11 @@ fn main() -> anyhow::Result<()> {
 
     // `--theme-demo` shows the page with all design tokens (see CLAUDE.md).
     window.set_show_theme_demo(std::env::args().any(|a| a == "--theme-demo"));
-    let _theme_timer = theme::init(&window);
+    let preferences = settings::install(&window);
+    let _theme_timer = theme::init(&window, preferences);
+    if window.get_show_theme_demo() {
+        return window.run().context("the theme demo event loop failed");
+    }
 
     let (backend, events) = ferrolattice_core::spawn().context("could not start the backend")?;
     let bridge = bridge::spawn(events)?;

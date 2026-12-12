@@ -25,3 +25,6 @@ pub use backend::{BackendHandle, EventReceiver, spawn, spawn_with};
 pub use config::{BackendConfig, MemorySecrets, SecretStorage};
 pub use error::{CoreError, UserError};
 pub use message::*;
+
+/// Whether [`spawn`] uses the synthetic backend with no persistent session.
+pub const MOCK_BACKEND_ENABLED: bool = cfg!(feature = "mock");

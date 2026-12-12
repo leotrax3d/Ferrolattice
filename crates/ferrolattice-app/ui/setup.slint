@@ -1,0 +1,358 @@
+import { Theme, ChatPalette } from "globals.slint";
+import { Button, Icon, Icons } from "controls.slint";
+import { ChipButton } from "components.slint";
+import { LoginPage } from "login.slint";
+import { AppState } from "state.slint";
+import { Security } from "security_state.slint";
+import { Failure } from "security.slint";
+import { Setup } from "setup_state.slint";
+
+component SetupHeading inherits Text {
+    color: Theme.text-primary;
+    font-size: Theme.font-size-headline;
+    font-weight: Theme.font-weight-strong;
+    wrap: word-wrap;
+}
+
+component SetupBody inherits Text {
+    color: Theme.text-secondary;
+    font-size: Theme.font-size-body;
+    wrap: word-wrap;
+}
+
+component WelcomeStep inherits VerticalLayout {
+    spacing: Theme.space-4;
+
+    Icon {
+        commands: Icons.logo;
+        size: 52px;
+        line: 1.2px;
+        tint: Theme.accent;
+    }
+
+    SetupBody { text: @tr("Choose the language you want to use in Ferrolattice."); }
+
+    HorizontalLayout {
+        spacing: Theme.space-2;
+        alignment: start;
+        ChipButton {
+            text: @tr("English");
+            selected: !Setup.german;
+            clicked => { Setup.language-selected(false); }
+        }
+        ChipButton {
+            text: @tr("Deutsch");
+            selected: Setup.german;
+            clicked => { Setup.language-selected(true); }
+        }
+    }
+}
+
+component MiniBubble inherits Rectangle {
+    in property <string> message;
+    in property <color> text-color;
+    border-radius: Theme.radius-control;
+    HorizontalLayout {
+        padding-left: Theme.space-2;
+        padding-right: Theme.space-2;
+        padding-top: Theme.space-1;
+        padding-bottom: Theme.space-1;
+        Text {
+            text: root.message;
+            color: root.text-color;
+            font-size: Theme.font-size-caption;
+        }
+    }
+}
+
+component SchemeTile inherits Rectangle {
+    in property <ChatPalette> palette;
+    in property <bool> selected;
+    callback choose();
+
+    border-width: root.selected ? 2px : 1px;
+    border-color: root.selected ? Theme.accent : Theme.divider;
+    border-radius: Theme.radius-control;
+    background: Theme.background;
+
+    VerticalLayout {
+        padding: Theme.space-2;
+        spacing: Theme.space-2;
+        Rectangle {
+            background: root.palette.background;
+            border-radius: Theme.radius-control;
+            VerticalLayout {
+                padding: Theme.space-1;
+                spacing: Theme.space-1;
+                HorizontalLayout {
+                    alignment: start;
+                    MiniBubble {
+                        background: root.palette.incoming;
+                        text-color: root.palette.text-color;
+                        message: @tr("Are you free?");
+                    }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    MiniBubble {
+                        background: root.palette.outgoing;
+                        text-color: root.palette.text-color;
+                        message: @tr("Yes!");
+                    }
+                }
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.choose(); }
+            }
+        }
+        ChipButton {
+            text: root.palette.scheme-id == "rust" ? @tr("Rust & Copper")
+                : root.palette.scheme-id == "petrol" ? @tr("Petrol")
+                : root.palette.scheme-id == "violet" ? @tr("Violet")
+                : root.palette.scheme-id == "blue" ? @tr("Blue")
+                : root.palette.scheme-id == "forest" ? @tr("Forest Green")
+                : @tr("Graphite");
+            selected: root.selected;
+            clicked => { root.choose(); }
+        }
+    }
+}
+
+component AppearanceStep inherits VerticalLayout {
+    callback scheme-selected(int);
+    callback mode-selected(int);
+    in property <int> columns: 3;
+    spacing: Theme.space-3;
+    HorizontalLayout {
+        spacing: Theme.space-2;
+        alignment: start;
+        ChipButton {
+            text: @tr("System");
+            selected: Theme.mode-index == 0;
+            clicked => { root.mode-selected(0); }
+        }
+        ChipButton {
+            text: @tr("Light");
+            selected: Theme.mode-index == 1;
+            clicked => { root.mode-selected(1); }
+        }
+        ChipButton {
+            text: @tr("Dark");
+            selected: Theme.mode-index == 2;
+            clicked => { root.mode-selected(2); }
+        }
+    }
+    GridLayout {
+        spacing: Theme.space-2;
+        for palette[i] in Theme.chat-palettes: SchemeTile {
+            row: floor(i / root.columns);
+            col: mod(i, root.columns);
+            palette: palette;
+            selected: Theme.scheme-index == i;
+            choose => { root.scheme-selected(i); }
+        }
+    }
+}
+
+component SecurityStep inherits VerticalLayout {
+    spacing: Theme.space-3;
+
+    SetupBody {
+        text: Security.session-state == 1 ? @tr("This session is verified.")
+            : Security.session-state == 2 ? @tr("Verify this session to access your encrypted messages.")
+            : @tr("Checking this session…");
+    }
+    if Security.session-state == 2: Button {
+        text: @tr("Verify this session");
+        enabled: !Security.busy;
+        clicked => { Security.verify-session(); }
+    }
+
+    SetupBody {
+        text: Security.recovery-state == 1 ? @tr("Encrypted message backup is set up.")
+            : Security.recovery-state == 3 ? @tr("Enter your recovery key to use your existing backup on this device.")
+            : Security.recovery-state == 2 ? @tr("Set up an encrypted message backup so you can recover your chats on a new device.")
+            : @tr("Checking encrypted message backup…");
+    }
+    if Security.recovery-state == 2: Button {
+        text: @tr("Set up key backup");
+        enabled: !Security.busy;
+        clicked => { Security.enable-recovery(); }
+    }
+    if Security.recovery-state == 3: Button {
+        text: @tr("Enter recovery key");
+        enabled: !Security.busy;
+        clicked => { Security.show-recovery-input(); }
+    }
+    if Security.busy: SetupBody { text: @tr("Setting up your backup…"); }
+    Failure { }
+}
+
+component OptionRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback changed();
+
+    spacing: Theme.space-4;
+    alignment: space-between;
+    SetupBody {
+        text: root.label;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+    Button {
+        text: root.checked ? @tr("On") : @tr("Off");
+        primary: root.checked;
+        enabled: root.enabled;
+        min-width: 62px;
+        accessible-label: root.checked ? @tr("{}: On", root.label) : @tr("{}: Off", root.label);
+        clicked => { root.changed(); }
+    }
+}
+
+component NotificationStep inherits VerticalLayout {
+    spacing: Theme.space-3;
+    OptionRow {
+        label: @tr("Desktop notifications");
+        checked: Setup.notifications;
+        changed => {
+            Setup.notifications = !Setup.notifications;
+            Setup.options-changed();
+        }
+    }
+    OptionRow {
+        label: @tr("Notification sound");
+        checked: Setup.sound;
+        enabled: Setup.notifications;
+        changed => {
+            Setup.sound = !Setup.sound;
+            Setup.options-changed();
+        }
+    }
+    OptionRow {
+        label: @tr("Show message text in notifications");
+        checked: Setup.preview;
+        enabled: Setup.notifications;
+        changed => {
+            Setup.preview = !Setup.preview;
+            Setup.options-changed();
+        }
+    }
+    OptionRow {
+        label: @tr("Start minimized in the tray when you sign in to your computer");
+        checked: Setup.autostart;
+        changed => {
+            Setup.autostart = !Setup.autostart;
+            Setup.options-changed();
+        }
+    }
+}
+
+export component SetupWizard inherits Rectangle {
+    callback scheme-selected(int);
+    callback mode-selected(int);
+    property <bool> ready-to-leave: !AppState.login-busy && Security.dialog == 0 && !Security.busy;
+    min-width: 0px;
+
+    Rectangle {
+        width: min(parent.width - 2 * Theme.space-4, 640px);
+        height: min(parent.height - 2 * Theme.space-4, 610px);
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.divider;
+        border-radius: Theme.radius-bubble;
+
+        VerticalLayout {
+            padding: parent.width < 420px ? Theme.space-4 : Theme.space-6;
+            spacing: Theme.space-4;
+
+            HorizontalLayout {
+                spacing: Theme.space-2;
+                alignment: center;
+                accessible-role: text;
+                accessible-label: @tr("Step {} of 6", Setup.step + 1);
+                for i in 6: Rectangle {
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: i == Setup.step ? Theme.accent : i < Setup.step ? Theme.text-secondary : Theme.divider;
+                }
+            }
+
+            SetupHeading {
+                text: Setup.step == 0 ? @tr("Welcome to Ferrolattice")
+                    : Setup.step == 1 ? @tr("Connect your Matrix account")
+                    : Setup.step == 2 ? @tr("Appearance")
+                    : Setup.step == 3 ? @tr("Security")
+                    : Setup.step == 4 ? @tr("Notifications and startup")
+                    : @tr("You’re ready to chat");
+            }
+
+            scroll := Flickable {
+                vertical-stretch: 1;
+                content-height: body.preferred-height;
+                changed content-height => { self.content-y = 0px; }
+                body := VerticalLayout {
+                    width: scroll.width;
+                    alignment: start;
+                    if Setup.step == 0: WelcomeStep { }
+                    if Setup.step == 1 && AppState.screen != 2: LoginPage { }
+                    if Setup.step == 1 && AppState.screen == 2: SetupBody {
+                        text: @tr("You are signed in as {}.", AppState.my-name);
+                    }
+                    if Setup.step == 2: AppearanceStep {
+                        columns: root.width < 525px ? 2 : 3;
+                        scheme-selected(i) => { root.scheme-selected(i); }
+                        mode-selected(i) => { root.mode-selected(i); }
+                    }
+                    if Setup.step == 3: SecurityStep { }
+                    if Setup.step == 4: NotificationStep { }
+                    if Setup.step == 5: SetupBody {
+                        text: @tr("You can reopen the setup wizard from Settings at any time.");
+                    }
+                }
+            }
+
+            if Setup.save-failed: SetupBody {
+                text: @tr("Could not save your settings. Try again when your settings folder is writable.");
+                color: Theme.accent;
+            }
+
+            HorizontalLayout {
+                alignment: space-between;
+                spacing: Theme.space-2;
+                Button {
+                    text: @tr("Back");
+                    primary: false;
+                    enabled: Setup.step > 0 && root.ready-to-leave;
+                    clicked => { Setup.step -= 1; }
+                }
+                if Setup.completed: Button {
+                    text: @tr("Close");
+                    primary: false;
+                    enabled: root.ready-to-leave;
+                    clicked => { Setup.active = false; }
+                }
+                if Setup.step != 1 && Setup.step < 5: Button {
+                    text: @tr("Skip");
+                    primary: false;
+                    enabled: root.ready-to-leave;
+                    clicked => { Setup.step += 1; }
+                }
+                Button {
+                    text: Setup.step == 5 ? @tr("Finish") : @tr("Next");
+                    enabled: root.ready-to-leave && (Setup.step != 1 || AppState.screen == 2);
+                    clicked => {
+                        if Setup.step == 5 {
+                            Setup.finish();
+                        } else {
+                            Setup.step += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -47,8 +47,11 @@ export global AppState {
     in-out property <bool> login-busy: false;
     in-out property <bool> server-checked: false;
     in-out property <bool> server-checking: false;
-    in-out property <bool> supports-password: true;
-    in-out property <bool> supports-browser: true;
+    in-out property <string> homeserver: "matrix.org";
+    in-out property <int> server-error;
+    in-out property <bool> supports-password;
+    in-out property <bool> supports-browser;
+    in-out property <bool> supports-registration;
     in-out property <string> browser-url;
 
     callback room-clicked(string);
@@ -65,5 +68,6 @@ export global AppState {
     callback check-server(string);
     callback login-password(string, string, string);
     callback login-browser(string);
+    callback register-browser(string);
     callback cancel-login();
 }

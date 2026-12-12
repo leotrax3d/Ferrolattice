@@ -391,12 +391,15 @@ impl Mock<'_> {
                     server,
                     supports_password: true,
                     supports_oauth: true,
+                    supports_registration: true,
                     supports_sso: false,
                     identity_providers: Vec::new(),
                     supports_sliding_sync: true,
                 }));
             }
-            Command::LoginPassword { .. } | Command::LoginBrowser { .. } => {
+            Command::LoginPassword { .. }
+            | Command::LoginBrowser { .. }
+            | Command::RegisterBrowser { .. } => {
                 self.emit(Event::Session(SessionState::LoggingIn));
                 self.logged_in = true;
                 self.login_events();

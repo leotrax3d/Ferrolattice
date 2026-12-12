@@ -12,6 +12,14 @@ export struct Swatch {
     hex: string,
 }
 
+export struct ChatPalette {
+    scheme-id: string,
+    background: color,
+    incoming: color,
+    outgoing: color,
+    text-color: color,
+}
+
 export global Theme {
     // ---- Colors (semantic tokens) ----
     in-out property <color> background: #f6efea;
@@ -63,4 +71,5 @@ export global Theme {
     in-out property <int> scheme-index;
     in-out property <int> mode-index;
     in-out property <[Swatch]> swatches;
+    in-out property <[ChatPalette]> chat-palettes;
 }
