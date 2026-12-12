@@ -1,0 +1,26 @@
+[package]
+name = "ferrolattice-video"
+description = "Ferrolattice video player: MP4 (H.264 + AAC) decoding with audio-clock sync (no UI code)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+cpal.workspace = true
+# BSD-2 H.264 decoder, compiled from the Cisco OpenH264 sources (needs only a C++ compiler).
+openh264 = { version = "0.9.10", default-features = false, features = ["source"] }
+# MP4 demuxer (reads lazily from the file).
+mp4 = "0.14.0"
+# AAC-LC decoder (pure Rust), used without the container code of symphonia.
+symphonia-codec-aac = "0.5.5"
+symphonia-core = "0.5.5"
+tracing.workspace = true
+
+[dev-dependencies]
+
+[lints]
+workspace = true

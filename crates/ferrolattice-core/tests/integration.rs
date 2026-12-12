@@ -741,6 +741,49 @@ async fn decline_invite_removes_room() -> TestResult {
 
 #[tokio::test]
 #[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
+async fn leave_room_removes_joined_room() -> TestResult {
+    wait_for_server().await?;
+    let alice = register(&unique("alice")).await?;
+    let bob_name = unique("bob");
+    let bob = register(&bob_name).await?;
+    let bob_id = bob.user_id().ok_or("no bob id")?.to_owned();
+    drop(bob);
+
+    let dir = tempfile::tempdir()?;
+    let mut app = App::start(config(dir.path()))?;
+    app.login(&bob_name).await?;
+
+    let room = alice.create_room(create_room::v3::Request::new()).await?;
+    let room_id = room.room_id().to_owned();
+    room.invite_user_by_id(&bob_id).await?;
+    app.until("invite", |app, _| {
+        app.room(&room_id).is_some_and(|r| r.is_invite)
+    })
+    .await?;
+    app.send(Command::AcceptInvite {
+        room_id: room_id.to_string(),
+    })?;
+    app.until("joined", |app, _| {
+        app.room(&room_id).is_some_and(|r| !r.is_invite)
+    })
+    .await?;
+    app.send(Command::LeaveRoom {
+        room_id: room_id.to_string(),
+    })?;
+    app.until("room gone", |app, _| app.room(&room_id).is_none())
+        .await?;
+
+    app.send(Command::RemoveSession)?;
+    app.until("logged out", |_, e| {
+        *e == Event::Session(SessionState::LoggedOut)
+    })
+    .await?;
+    app.stop()?;
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
 #[allow(clippy::too_many_lines)]
 async fn room_order_echo_identity_pagination_and_restore() -> TestResult {
     wait_for_server().await?;

@@ -73,6 +73,12 @@ pub enum Command {
         /// The room ID.
         room_id: String,
     },
+    /// Leave a room the user has joined. The room disappears from the room
+    /// list; on failure [`UserError::LeaveFailed`] is reported.
+    LeaveRoom {
+        /// The room ID.
+        room_id: String,
+    },
 
     /// Open a room's timeline. Only one room is open at a time; opening a
     /// room closes the previous one. Answered with [`Event::Timeline`]
