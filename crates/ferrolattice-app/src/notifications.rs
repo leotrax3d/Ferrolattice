@@ -161,7 +161,7 @@ mod native {
     use super::{Action, Actions, Alert, AtomicU64, Ordering, Request, Requests, markup};
 
     const APP_NAME: &str = "Ferrolattice";
-    const APP_ID: &str = "org.ferrolattice.Ferrolattice";
+    const APP_ID: &str = "io.github.leotrax3d.Ferrolattice";
 
     enum Protocol {
         Freedesktop { markup: bool, replies: bool },

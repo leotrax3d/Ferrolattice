@@ -26,7 +26,7 @@ use slint::ComponentHandle as _;
 slint::include_modules!();
 
 /// Application ID: Wayland `app_id`, X11 class, `.desktop` file name, icon name.
-const APP_ID: &str = "org.ferrolattice.Ferrolattice";
+const APP_ID: &str = "io.github.leotrax3d.Ferrolattice";
 
 fn main() -> anyhow::Result<()> {
     init_logging();
@@ -49,7 +49,7 @@ fn main() -> anyhow::Result<()> {
     // `invoke_from_event_loop` in the event bridge relies on.
     let window = MainWindow::new().context("could not create the main window")?;
     // On Wayland the compositor finds the icon through this ID and the
-    // installed `org.ferrolattice.Ferrolattice.desktop` file (X11: WM_CLASS).
+    // installed `io.github.leotrax3d.Ferrolattice.desktop` file (X11: WM_CLASS).
     if let Err(error) = slint::set_xdg_app_id(APP_ID) {
         tracing::debug!(%error, "could not set the application ID");
     }

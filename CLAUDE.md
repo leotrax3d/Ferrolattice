@@ -64,14 +64,14 @@ UI and backend communicate **only** through typed Commands/Events over mpsc chan
 - **Custom scheme:** `ferrolattice_theme::CustomScheme` (accent + optional bubble/background overrides) derives all tokens from the accent's hue/saturation and nudges colors until WCAG AA holds (tests with extreme inputs). Stored in `preferences.json` (`scheme: "custom"`, `custom`, `wallpaper`, `wallpaper_strength`, `start_minimized`). Slint color pickers use HSV sliders (`Colors.hsv`), the one place with non-theme colors.
 - **Wallpaper** (`src/wallpaper.rs`): doodles (own line motifs: crystals, leaves, bubbles, sparkles, plane...), lattice, gradient (Slint gradient from `Theme.chat-gradient-*`), plain. Doodle/lattice tiles are rendered at the window scale factor (polled every second) and drawn by `ChatWallpaper` as a grid of `Image`s at logical tile size (Slint's own tiling would enlarge hi-res tiles).
 - **Loading:** use `Spinner`/`BusyLine`/`ChatListSkeleton` from `controls.slint` instead of status texts; the text goes into `accessible-label`/`-description`. `Switch`/`SwitchRow` are the only on/off controls (fixed 44x24).
-- **App icon / app ID:** ID `org.ferrolattice.Ferrolattice` (`slint::set_xdg_app_id` in `main.rs`: Wayland `app_id`, X11 class). Sources in `assets/icons/` (SVG, PNG 16-512, `.ico`), desktop entry `assets/org.ferrolattice.Ferrolattice.desktop`. The window `icon` is set in `main.slint`, the tray uses `ferrolattice-32.png`. **On Wayland the compositor ignores window icons**: it takes the icon from the installed `.desktop` file (matching app ID) plus the icon theme. To test locally:
+- **App icon / app ID:** ID `io.github.leotrax3d.Ferrolattice` (`slint::set_xdg_app_id` in `main.rs`: Wayland `app_id`, X11 class). Sources in `assets/icons/` (SVG, PNG 16-512, `.ico`), desktop entry `assets/io.github.leotrax3d.Ferrolattice.desktop`. The window `icon` is set in `main.slint`, the tray uses `ferrolattice-32.png`. **On Wayland the compositor ignores window icons**: it takes the icon from the installed `.desktop` file (matching app ID) plus the icon theme. To test locally:
   ```sh
-  install -Dm644 assets/org.ferrolattice.Ferrolattice.desktop ~/.local/share/applications/org.ferrolattice.Ferrolattice.desktop
-  for s in 16 24 32 48 64 128 256 512; do install -Dm644 assets/icons/ferrolattice-$s.png ~/.local/share/icons/hicolor/${s}x${s}/apps/org.ferrolattice.Ferrolattice.png; done
-  install -Dm644 assets/icons/org.ferrolattice.Ferrolattice.svg ~/.local/share/icons/hicolor/scalable/apps/org.ferrolattice.Ferrolattice.svg
+  install -Dm644 assets/io.github.leotrax3d.Ferrolattice.desktop ~/.local/share/applications/io.github.leotrax3d.Ferrolattice.desktop
+  for s in 16 24 32 48 64 128 256 512; do install -Dm644 assets/icons/ferrolattice-$s.png ~/.local/share/icons/hicolor/${s}x${s}/apps/io.github.leotrax3d.Ferrolattice.png; done
+  install -Dm644 assets/icons/io.github.leotrax3d.Ferrolattice.svg ~/.local/share/icons/hicolor/scalable/apps/io.github.leotrax3d.Ferrolattice.svg
   gtk-update-icon-cache -f ~/.local/share/icons/hicolor 2>/dev/null; update-desktop-database ~/.local/share/applications 2>/dev/null
   ```
-  Put `ferrolattice` on `PATH` (or edit `Exec=`), restart the app. The autostart entry (`~/.config/autostart/org.ferrolattice.Ferrolattice.desktop`) uses the same ID.
+  Put `ferrolattice` on `PATH` (or edit `Exec=`), restart the app. The autostart entry (`~/.config/autostart/io.github.leotrax3d.Ferrolattice.desktop`) uses the same ID.
 
 ### First run
 

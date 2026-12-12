@@ -74,7 +74,7 @@ fn desktop_file(
         io::{ErrorKind, Write as _},
     };
     let dir = config.join("autostart");
-    let path = dir.join("org.ferrolattice.Ferrolattice.desktop");
+    let path = dir.join("io.github.leotrax3d.Ferrolattice.desktop");
     if !enabled {
         return match fs::remove_file(path) {
             Err(e) if e.kind() != ErrorKind::NotFound => Err(e.into()),
@@ -101,7 +101,7 @@ fn desktop_file(
     let flag = if minimized { " --minimized" } else { "" };
     writeln!(
         tmp,
-        "[Desktop Entry]\nType=Application\nName=Ferrolattice\nExec=\"{arg}\"{flag}\nIcon=org.ferrolattice.Ferrolattice\nStartupWMClass=org.ferrolattice.Ferrolattice\nTerminal=false"
+        "[Desktop Entry]\nType=Application\nName=Ferrolattice\nExec=\"{arg}\"{flag}\nIcon=io.github.leotrax3d.Ferrolattice\nStartupWMClass=io.github.leotrax3d.Ferrolattice\nTerminal=false"
     )?;
     tmp.persist(path)?;
     Ok(())
@@ -116,7 +116,7 @@ mod tests {
         let dir = tempfile::tempdir()?;
         let path = dir
             .path()
-            .join("autostart/org.ferrolattice.Ferrolattice.desktop");
+            .join("autostart/io.github.leotrax3d.Ferrolattice.desktop");
         desktop_file(dir.path(), "/opt/Chat %u/$app", true, true)?;
         let data = std::fs::read_to_string(&path)?;
         assert!(data.contains(r#"Exec="/opt/Chat %%u/\\$app" --minimized"#));
