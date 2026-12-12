@@ -5,6 +5,9 @@
 
 // The backend must never panic on bad input or I/O; return `CoreError` instead.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+// Needed by older rustc releases (e.g. the Flatpak SDK extension): the async
+// backend future is deeply nested.
+#![recursion_limit = "256"]
 
 mod audio;
 mod avatars;
