@@ -159,6 +159,7 @@ impl Ui {
         body: Text,
         avatar: Option<PathBuf>,
         sound: bool,
+        mentions_me: bool,
     ) {
         let Some(window) = self.window.upgrade() else {
             return;
@@ -183,7 +184,11 @@ impl Ui {
             };
             desktop.notices.show(
                 room_id,
-                sender.into_string(),
+                if mentions_me {
+                    format!("{} · {}", setup.get_mention_alert(), sender.as_str())
+                } else {
+                    sender.into_string()
+                },
                 preview,
                 avatar,
                 sound && setup.get_sound(),

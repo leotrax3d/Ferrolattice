@@ -37,8 +37,9 @@ pub(crate) async fn listen(client: &Client, avatars: Avatars, events: EventSink)
                 && u64::from(MilliSecondsSinceUnixEpoch::now().as_secs())
                     .saturating_sub(u64::from(event.origin_server_ts().as_secs())) <= 60
                 && room.state() == RoomState::Joined
-                && let Some(message) = incoming(&event, room.own_user_id(), since)
+                && let Some(mut message) = incoming(&event, room.own_user_id(), since)
             {
+                message.mentions_me |= notice.actions.iter().any(Action::is_highlight);
                 let sound = notice.actions.iter().any(|a| a.sound().is_some());
                 let _ = tx.try_send((room, message, sound));
             }
@@ -73,6 +74,7 @@ pub(crate) async fn listen(client: &Client, avatars: Avatars, events: EventSink)
                 room_id: room.room_id().to_string(),
                 sender: Text::new(sender),
                 body: message.body,
+                mentions_me: message.mentions_me,
                 avatar,
                 sound,
             });
@@ -84,6 +86,7 @@ struct Incoming {
     id: OwnedEventId,
     sender: OwnedUserId,
     body: Text,
+    mentions_me: bool,
 }
 
 fn incoming(
@@ -97,7 +100,7 @@ fn incoming(
     let AnySyncTimelineEvent::MessageLike(event) = event else {
         return None;
     };
-    let body = match event {
+    let (body, mentions_me) = match event {
         AnySyncMessageLikeEvent::RoomMessage(message) => {
             let content = &message.as_original()?.content;
             if matches!(content.relates_to, Some(Relation::Replacement(_)))
@@ -105,10 +108,16 @@ fn incoming(
             {
                 return None;
             }
-            Text::new(content.body().chars().take(512).collect::<String>())
+            (
+                Text::new(content.body().chars().take(512).collect::<String>()),
+                content
+                    .mentions
+                    .as_ref()
+                    .is_some_and(|m| m.user_ids.contains(me)),
+            )
         }
         AnySyncMessageLikeEvent::RoomEncrypted(message) if message.as_original().is_some() => {
-            Text::default()
+            (Text::default(), false)
         }
         _ => return None,
     };
@@ -116,6 +125,7 @@ fn incoming(
         id: event.event_id().to_owned(),
         sender: event.sender().to_owned(),
         body,
+        mentions_me,
     })
 }
 
@@ -183,6 +193,7 @@ mod tests {
             body: Text::new("hidden message"),
             avatar: None,
             sound: true,
+            mentions_me: true,
         };
         assert!(!format!("{event:?}").contains("hidden"));
     }

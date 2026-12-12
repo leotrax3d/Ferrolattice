@@ -682,6 +682,16 @@ async fn desktop_push_rules_and_quick_reply() -> TestResult {
     );
     assert!(!format!("{notice:?}").contains("loud"));
 
+    room.send(RoomMessageEventContent::text_plain("ping").add_mentions(
+        matrix_sdk::ruma::events::Mentions::with_user_ids([alice_id.clone()]),
+    ))
+    .await?;
+    app.until("mention alert", |_, event| {
+        matches!(event, Event::Notification { room_id, mentions_me: true, body, .. }
+            if room_id == id.as_str() && body.as_str() == "ping")
+    })
+    .await?;
+
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     bob.add_event_handler(move |event: OriginalSyncRoomMessageEvent| {
         let tx = tx.clone();

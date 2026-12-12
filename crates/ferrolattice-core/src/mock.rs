@@ -839,6 +839,7 @@ impl Mock<'_> {
                             .as_str(),
                     ),
                     body: body.clone(),
+                    mentions_me: false,
                     avatar: None,
                     sound: true,
                 });

@@ -1941,6 +1941,10 @@ msgid "Reply"
 msgstr "Antworten"
 
 msgctxt "Setup"
+msgid "You were mentioned"
+msgstr "Du wurdest erwähnt"
+
+msgctxt "Setup"
 msgid "New message"
 msgstr "Neue Nachricht"
 

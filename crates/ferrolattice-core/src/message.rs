@@ -378,6 +378,8 @@ pub enum Event {
         body: Text,
         /// Cached sender avatar, if available.
         avatar: Option<PathBuf>,
+        /// An explicit mention or highlight requested by a push rule.
+        mentions_me: bool,
         /// The matching rule requests a sound.
         sound: bool,
     },

@@ -565,7 +565,8 @@ impl Ui {
                 body,
                 avatar,
                 sound,
-            } => self.notify(room_id, sender, body, avatar, sound),
+                mentions_me,
+            } => self.notify(room_id, sender, body, avatar, sound, mentions_me),
             Event::Spaces(spaces) => self.on_spaces(spaces),
             Event::SpaceChildren {
                 space_id,
