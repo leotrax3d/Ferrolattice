@@ -1,0 +1,30 @@
+# Maintainer: leotrax3d
+# Repackages the prebuilt Linux tarball of a GitHub release.
+pkgname=ferrolattice-bin
+_name=ferrolattice
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Lightweight Matrix chat client written in Rust (Slint UI), prebuilt binary'
+arch=('x86_64')
+url='https://github.com/leotrax3d/Ferrolattice'
+license=('MIT' 'Apache-2.0')
+depends=('libxkbcommon' 'fontconfig' 'freetype2' 'alsa-lib' 'dbus' 'gcc-libs' 'glibc')
+optdepends=('gnome-keyring: store the database key and login (needs a Secret Service provider)'
+            'kwallet: alternative Secret Service provider'
+            'xdg-desktop-portal: file dialogs and notifications in sandboxes'
+            'wayland: run natively on Wayland'
+            'libx11: run on X11')
+provides=("$_name=$pkgver")
+conflicts=("$_name")
+options=('!strip')
+source=("$_name-$pkgver-x86_64-linux.tar.gz::$url/releases/download/v$pkgver/$_name-$pkgver-x86_64-linux.tar.gz")
+# Replace with the checksum from the release's SHA256SUMS (updpkgsums).
+sha256sums=('SKIP')
+
+package() {
+  cd "$_name-$pkgver-x86_64-linux"
+  cp -a usr "$pkgdir/usr"
+  install -d "$pkgdir/usr/share/licenses/$pkgname"
+  mv "$pkgdir"/usr/share/doc/ferrolattice/LICENSE-* "$pkgdir"/usr/share/doc/ferrolattice/THIRD-PARTY-LICENSES.html \
+    "$pkgdir/usr/share/licenses/$pkgname/"
+}

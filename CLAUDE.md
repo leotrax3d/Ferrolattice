@@ -153,7 +153,7 @@ FERROLATTICE_TEST_HOMESERVER=http://localhost:6167 \
 docker compose -f docker/compose.yml down
 ```
 
-Release profile (in root `Cargo.toml`): `lto = "fat"`, `codegen-units = 1`, `strip = true`, `opt-level = 3`. Release builds on Windows use the GUI subsystem (no console window); debug builds keep the console for logs. Packaging targets (Prompt 10): Windows .msi (cargo-wix) and portable .exe; Linux AppImage, .deb (cargo-deb), Flatpak (portals instead of broad permissions), AUR PKGBUILDs.
+Release profile (in root `Cargo.toml`): `lto = "fat"`, `codegen-units = 1`, `strip = true`, `opt-level = 3`. Release builds on Windows use the GUI subsystem (no console window); debug builds keep the console for logs. Packaging (Prompt 10, details in `packaging/README.md`): Linux tar.gz (`packaging/linux/make-tarball.sh`), AppImage (`make-appimage.sh`, needs appimagetool), .deb (`[package.metadata.deb]` in the app's `Cargo.toml`, `cargo deb -p ferrolattice-app --no-build`), Flatpak (`packaging/flatpak/`, portals instead of broad permissions; regenerate `cargo-sources.json` after every `Cargo.lock` change), AUR PKGBUILDs (`packaging/aur/ferrolattice`, `ferrolattice-bin`; checksums `SKIP` until a release exists). Windows: .msi via cargo-wix (`crates/ferrolattice-app/wix/main.wxs`, fixed UpgradeCode/GUIDs, never change them) and portable zip (`packaging/windows/make-portable.ps1`); both compile-checked only. `.github/workflows/release.yml` (tags `v*`, manual) builds everything and creates a **draft** release with SHA256SUMS; nothing is published automatically. Keep the version in the root `Cargo.toml`, the AppStream `<release>` and `THIRD-PARTY-LICENSES.html` current before tagging.
 
 ### Build prerequisites
 
