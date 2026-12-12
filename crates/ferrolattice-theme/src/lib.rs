@@ -19,6 +19,10 @@
 //! # ... see `Palette` for all keys
 //! ```
 
+mod custom;
+
+pub use custom::{CUSTOM_SCHEME_ID, CustomScheme};
+
 use std::sync::OnceLock;
 
 use serde::Deserialize;
