@@ -35,7 +35,6 @@ mod profile;
 mod security;
 mod spaces;
 mod threads;
-mod video;
 
 pub use desktop::{install as install_desktop, shutdown as shutdown_desktop};
 
@@ -86,7 +85,6 @@ pub struct Ui {
     error_timer: slint::Timer,
     crypto: security::CryptoState,
     media: media_actions::MediaState,
-    video: video::VideoState,
     desktop: Option<desktop::Desktop>,
     spaces: spaces::SpacesState,
     threads: threads::ThreadsState,
@@ -123,7 +121,6 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
         error_timer: slint::Timer::default(),
         crypto: security::CryptoState::default(),
         media: media_actions::MediaState::default(),
-        video: video::VideoState::default(),
         desktop: None,
         spaces: spaces::SpacesState::default(),
         threads: threads::ThreadsState::new(),
@@ -142,7 +139,6 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
     security::install_callbacks(window);
     people::install(window);
     media_actions::install(&app);
-    video::install(&app);
     media_actions::install_drop(window);
 }
 

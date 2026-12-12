@@ -13,6 +13,8 @@ export global Setup {
     in-out property <bool> start-minimized;
     // The settings page is open (reachable from the chat list menu).
     in-out property <bool> settings-open;
+    // Version of the app (set from Cargo at startup).
+    in-out property <string> app-version;
     in-out property <bool> tray-available;
     in-out property <bool> do-not-disturb;
     out property <string> tray-open: @tr("Open Ferrolattice");

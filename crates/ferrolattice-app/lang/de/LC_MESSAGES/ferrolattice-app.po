@@ -2596,11 +2596,6 @@ msgid "You could not leave this chat. Please try again."
 msgstr "Du konntest den Chat nicht verlassen. Bitte versuche es noch einmal."
 
 #: ui/*.slint
-msgctxt "Errors"
-msgid "This video format cannot be played in Ferrolattice. It opens in your video player instead."
-msgstr "Dieses Videoformat kann in Ferrolattice nicht abgespielt werden. Es wird stattdessen in deinem Videoprogramm geöffnet."
-
-#: ui/*.slint
 msgctxt "VideoViewer"
 msgid "Loading…"
 msgstr "Wird geladen…"
@@ -3080,3 +3075,28 @@ msgstr "Chat aus Archiv holen"
 msgctxt "ChatList"
 msgid "All chats"
 msgstr "Alle Chats"
+
+#: ui/*.slint
+msgctxt "SettingsPage"
+msgid "About"
+msgstr "Über Ferrolattice"
+
+#: ui/*.slint
+msgctxt "SettingsPage"
+msgid "Ferrolattice, version {}"
+msgstr "Ferrolattice, Version {}"
+
+#: ui/*.slint
+msgctxt "SettingsPage"
+msgid "A lightweight Matrix chat app written in Rust. Free software under the MIT or Apache 2.0 license, at your option."
+msgstr "Eine schlanke Matrix-Chat-App, geschrieben in Rust. Freie Software unter der MIT- oder der Apache-2.0-Lizenz, nach deiner Wahl."
+
+#: ui/*.slint
+msgctxt "SettingsPage"
+msgid "Emoji pictures: Twemoji, © Twitter, Inc and other contributors, licensed under CC-BY 4.0. Font: Inter, licensed under the SIL Open Font License 1.1."
+msgstr "Emoji-Bilder: Twemoji, © Twitter, Inc und weitere Mitwirkende, lizenziert unter CC-BY 4.0. Schrift: Inter, lizenziert unter der SIL Open Font License 1.1."
+
+#: ui/*.slint
+msgctxt "SettingsPage"
+msgid "Ferrolattice uses third-party open-source components. Their licenses are listed in the file THIRD-PARTY-LICENSES that comes with the app."
+msgstr "Ferrolattice verwendet Open-Source-Komponenten von Dritten. Ihre Lizenzen stehen in der Datei THIRD-PARTY-LICENSES, die der App beiliegt."
