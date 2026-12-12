@@ -545,3 +545,863 @@ msgstr "Hier beginnt der Chat"
 msgctxt "TimelineRowView"
 msgid "Not sent. Click to try again."
 msgstr "Nicht gesendet. Zum erneuten Versuch klicken."
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Dog"
+msgstr "Hund"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Cat"
+msgstr "Katze"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Lion"
+msgstr "Löwe"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Horse"
+msgstr "Pferd"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Unicorn"
+msgstr "Einhorn"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Pig"
+msgstr "Schwein"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Elephant"
+msgstr "Elefant"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Rabbit"
+msgstr "Kaninchen"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Panda"
+msgstr "Panda"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Rooster"
+msgstr "Hahn"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Penguin"
+msgstr "Pinguin"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Turtle"
+msgstr "Schildkröte"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Fish"
+msgstr "Fisch"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Octopus"
+msgstr "Krake"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Butterfly"
+msgstr "Schmetterling"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Flower"
+msgstr "Blume"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Tree"
+msgstr "Baum"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Cactus"
+msgstr "Kaktus"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Mushroom"
+msgstr "Pilz"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Globe"
+msgstr "Globus"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Moon"
+msgstr "Mond"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Cloud"
+msgstr "Wolke"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Fire"
+msgstr "Feuer"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Banana"
+msgstr "Banane"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Apple"
+msgstr "Apfel"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Strawberry"
+msgstr "Erdbeere"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Corn"
+msgstr "Mais"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Pizza"
+msgstr "Pizza"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Cake"
+msgstr "Kuchen"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Heart"
+msgstr "Herz"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Smiley"
+msgstr "Smiley"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Robot"
+msgstr "Roboter"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Hat"
+msgstr "Hut"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Glasses"
+msgstr "Brille"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Spanner"
+msgstr "Schraubenschlüssel"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Santa"
+msgstr "Weihnachtsmann"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Thumbs up"
+msgstr "Daumen hoch"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Umbrella"
+msgstr "Regenschirm"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Hourglass"
+msgstr "Sanduhr"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Clock"
+msgstr "Uhr"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Gift"
+msgstr "Geschenk"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Light bulb"
+msgstr "Glühbirne"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Book"
+msgstr "Buch"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Pencil"
+msgstr "Bleistift"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Paperclip"
+msgstr "Büroklammer"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Scissors"
+msgstr "Schere"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Lock"
+msgstr "Schloss"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Key"
+msgstr "Schlüssel"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Hammer"
+msgstr "Hammer"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Telephone"
+msgstr "Telefon"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Flag"
+msgstr "Flagge"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Train"
+msgstr "Zug"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Bicycle"
+msgstr "Fahrrad"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Aeroplane"
+msgstr "Flugzeug"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Rocket"
+msgstr "Rakete"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Trophy"
+msgstr "Pokal"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Ball"
+msgstr "Ball"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Guitar"
+msgstr "Gitarre"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Trumpet"
+msgstr "Trompete"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Bell"
+msgstr "Glocke"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Anchor"
+msgstr "Anker"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Headphones"
+msgstr "Kopfhörer"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Folder"
+msgstr "Ordner"
+
+#: ui/security.slint
+msgctxt "EmojiNames"
+msgid "Pin"
+msgstr "Stecknadel"
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "This message was sent before you joined"
+msgstr "Diese Nachricht wurde vor deinem Beitritt gesendet."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "Locked message: confirm this device to read it"
+msgstr "Bestätige dieses Gerät, um die Nachricht zu lesen."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "This message cannot be unlocked on this device"
+msgstr "Dieses Gerät kann die Nachricht nicht entschlüsseln."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "Waiting for this message. This can take a moment."
+msgstr "Warte auf diese Nachricht. Das kann einen Moment dauern."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "Messages in this chat are encrypted. You only get the keys to read messages that were sent after you joined, so older messages stay locked for you."
+msgstr "Die Nachrichten in diesem Chat sind verschlüsselt. Du erhältst nur die Schlüssel für Nachrichten ab deinem Beitritt. Ältere Nachrichten bleiben für dich gesperrt."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "This message was sent before you signed in on this device. To read it here, confirm that this device is yours, with another signed-in device or with your recovery key."
+msgstr "Diese Nachricht wurde vor deiner Anmeldung auf diesem Gerät gesendet. Bestätige es mit einem anderen angemeldeten Gerät oder deinem Wiederherstellungsschlüssel, um sie hier zu lesen."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "This message was sent before you signed in on this device, and your messages are not backed up yet. If you still have another signed-in device, confirm this device with it. Then turn on the backup in \"Security & devices\"."
+msgstr "Diese Nachricht wurde vor deiner Anmeldung auf diesem Gerät gesendet. Deine Nachrichten sind noch nicht gesichert. Bestätige dieses Gerät möglichst mit einem anderen angemeldeten Gerät. Aktiviere dann die Sicherung unter „Sicherheit und Geräte“."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "The sender's app did not share the key for this message with this device, for example because this device was not confirmed at that time."
+msgstr "Die App der anderen Person hat den Schlüssel für diese Nachricht nicht an dieses Gerät gesendet. Vielleicht war dieses Gerät damals noch nicht bestätigt."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "The sender's device is not confirmed, so Ferrolattice does not trust messages from it. The sender should confirm their device."
+msgstr "Das Gerät der anderen Person ist nicht bestätigt. Ferrolattice vertraut seinen Nachrichten daher nicht. Bitte die Person, ihr Gerät zu bestätigen."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "Messages are encrypted, and the key to unlock this one has not arrived on this device yet. It usually shows up within a few seconds. If it does not, confirming this device can help."
+msgstr "Der Schlüssel zum Lesen dieser verschlüsselten Nachricht ist noch nicht angekommen. Meist dauert das nur wenige Sekunden. Falls es länger dauert, kann es helfen, dieses Gerät zu bestätigen."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "This recovery key is not correct. Please check it and try again."
+msgstr "Der Wiederherstellungsschlüssel stimmt nicht. Bitte prüfe ihn und versuche es erneut."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "That did not work. Please try again in a moment."
+msgstr "Das hat nicht geklappt. Bitte versuche es gleich noch einmal."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "Your messages are already backed up by another device. Confirm this device first, with that device or your recovery key."
+msgstr "Ein anderes Gerät sichert deine Nachrichten bereits. Bestätige dieses Gerät zuerst mit dem anderen Gerät oder deinem Wiederherstellungsschlüssel."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "The verification could not be started or continued. Please try again."
+msgstr "Die Verifizierung konnte nicht gestartet oder fortgesetzt werden. Bitte versuche es erneut."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "This person cannot be verified yet, because their app has not set up encryption."
+msgstr "Diese Person hat die Verschlüsselung noch nicht eingerichtet. Du kannst sie deshalb noch nicht verifizieren."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "The password is wrong."
+msgstr "Das Passwort ist falsch."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "The server did not accept this. Please try again later."
+msgstr "Der Server hat die Anfrage abgelehnt. Bitte versuche es später erneut."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "No connection to the server. Please check your internet connection."
+msgstr "Keine Verbindung zum Server. Bitte prüfe deine Internetverbindung."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "You cancelled the verification."
+msgstr "Du hast die Verifizierung abgebrochen."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "The verification was cancelled on the other side."
+msgstr "Die andere Seite hat die Verifizierung abgebrochen."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "The emojis did not match, so the verification was stopped. Someone may be trying to listen in. Try again, and if it happens again, do not trust this connection."
+msgstr "Die Emojis stimmen nicht überein. Die Verifizierung wurde abgebrochen. Möglicherweise versucht jemand mitzulesen. Versuche es erneut. Wenn es wieder passiert, vertraue dieser Verbindung nicht."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "Nobody answered in time. Please try again."
+msgstr "Niemand hat rechtzeitig geantwortet. Bitte versuche es erneut."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "The request was answered on another of your devices."
+msgstr "Du hast die Anfrage auf einem anderen Gerät beantwortet."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "The verification did not work. Please try again."
+msgstr "Die Verifizierung hat nicht geklappt. Bitte versuche es erneut."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "You have verified this person. Messages with them are protected."
+msgstr "Du hast diese Person verifiziert. Eure Nachrichten sind geschützt."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "This person's security keys have changed since you verified them. This happens when they reset their encryption, but it can also mean someone is pretending to be them. Verify them again to be sure."
+msgstr "Die Sicherheitsschlüssel dieser Person haben sich seit der letzten Verifizierung geändert. Vielleicht hat sie ihre Verschlüsselung zurückgesetzt oder jemand gibt sich für sie aus. Verifiziere sie zur Sicherheit erneut."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "You have not verified this person yet. Verify them to make sure you are talking to the right person: you both compare a few emojis on your screens."
+msgstr "Du hast diese Person noch nicht verifiziert. Um sicherzugehen, dass du mit der richtigen Person sprichst, vergleicht ihr gemeinsam einige Emojis auf euren Bildschirmen."
+
+#: ui/security.slint
+msgctxt "SecurityTexts"
+msgid "This person has not set up encryption yet, so they cannot be verified."
+msgstr "Diese Person hat die Verschlüsselung noch nicht eingerichtet und kann daher nicht verifiziert werden."
+
+#: ui/security.slint
+msgctxt "SessionBanner"
+msgid "Confirm that this device is yours to read all your encrypted messages."
+msgstr "Bestätige dieses Gerät, um alle verschlüsselten Nachrichten zu lesen."
+
+#: ui/security.slint
+msgctxt "SessionBanner"
+msgid "Confirm"
+msgstr "Bestätigen"
+
+#: ui/security.slint
+msgctxt "SessionBanner"
+msgid "Hide"
+msgstr "Ausblenden"
+
+#: ui/security.slint
+msgctxt "Busy"
+msgid "One moment…"
+msgstr "Einen Moment…"
+
+#: ui/security.slint
+msgctxt "VerifySessionCard"
+msgid "Confirm it's you"
+msgstr "Bestätige deine Identität"
+
+#: ui/security.slint
+msgctxt "VerifySessionCard"
+msgid "Your messages are end-to-end encrypted: only your confirmed devices can read them. Confirm this new device so it can read your messages too."
+msgstr "Deine Nachrichten sind Ende-zu-Ende-verschlüsselt. Nur bestätigte Geräte können sie lesen. Bestätige auch dieses neue Gerät."
+
+#: ui/security.slint
+msgctxt "VerifySessionCard"
+msgid "Use another device"
+msgstr "Anderes Gerät verwenden"
+
+#: ui/security.slint
+msgctxt "VerifySessionCard"
+msgid "No other signed-in device found. Use your recovery key instead."
+msgstr "Kein anderes angemeldetes Gerät gefunden. Verwende deinen Wiederherstellungsschlüssel."
+
+#: ui/security.slint
+msgctxt "VerifySessionCard"
+msgid "Use recovery key"
+msgstr "Wiederherstellungsschlüssel verwenden"
+
+#: ui/security.slint
+msgctxt "VerifySessionCard"
+msgid "Not now"
+msgstr "Jetzt nicht"
+
+#: ui/security.slint
+msgctxt "RecoveryInputCard"
+msgid "Enter your recovery key"
+msgstr "Wiederherstellungsschlüssel eingeben"
+
+#: ui/security.slint
+msgctxt "RecoveryInputCard"
+msgid "You got the recovery key when you set up the backup of your messages. It is 48 letters and numbers in groups of four. With it, this device is confirmed and your older messages are restored."
+msgstr "Du hast diesen Schlüssel beim Einrichten der Nachrichtensicherung erhalten. Er besteht aus 48 Buchstaben und Ziffern in Vierergruppen. Damit bestätigst du dieses Gerät und stellst ältere Nachrichten wieder her."
+
+#: ui/security.slint
+msgctxt "RecoveryInputCard"
+msgid "Recovery key"
+msgstr "Wiederherstellungsschlüssel"
+
+#: ui/security.slint
+msgctxt "RecoveryInputCard"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ui/security.slint
+msgctxt "RecoveryInputCard"
+msgid "Continue"
+msgstr "Weiter"
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "Verified"
+msgstr "Verifiziert"
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "Verification stopped"
+msgstr "Verifizierung abgebrochen"
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "Confirm your device"
+msgstr "Gerät bestätigen"
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "Verify {}"
+msgstr "{} verifizieren"
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "Your device \"{}\" wants to be confirmed. Only accept if you just started this yourself."
+msgstr "Dein Gerät „{}“ bittet um Bestätigung. Nimm die Anfrage nur an, wenn du sie gerade selbst gestartet hast."
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "{} wants to verify you. You will compare a few emojis with them."
+msgstr "{} möchte dich verifizieren. Ihr vergleicht dazu gemeinsam einige Emojis."
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "Open Ferrolattice (or another Matrix app) on your other device and accept the request there."
+msgstr "Öffne Ferrolattice oder eine andere Matrix-App auf deinem anderen Gerät und nimm dort die Anfrage an."
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "Waiting for {} to accept…"
+msgstr "Warte auf die Zustimmung von {}…"
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "Check that the same emojis appear in the same order on your other device."
+msgstr "Prüfe, ob dein anderes Gerät dieselben Emojis in derselben Reihenfolge zeigt."
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "Check that {} sees the same emojis in the same order. Compare them together, in person or on a call."
+msgstr "Prüfe, ob {} dieselben Emojis in derselben Reihenfolge sieht. Vergleicht sie persönlich oder am Telefon."
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "Waiting for the other side to confirm…"
+msgstr "Warte auf die Bestätigung der anderen Seite…"
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "This device is confirmed. It can now read your encrypted messages."
+msgstr "Dieses Gerät ist bestätigt und kann deine verschlüsselten Nachrichten lesen."
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "{} is verified. Their avatar now shows a shield."
+msgstr "{} ist verifiziert. Am Profilbild erscheint jetzt ein Schild."
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "Decline"
+msgstr "Ablehnen"
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "Accept"
+msgstr "Annehmen"
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "They don't match"
+msgstr "Unterschiedlich"
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "They match"
+msgstr "Gleich"
+
+#: ui/security.slint
+msgctxt "VerificationCard"
+msgid "Close"
+msgstr "Schließen"
+
+#: ui/security.slint
+msgctxt "RecoveryKeyCard"
+msgid "Your recovery key"
+msgstr "Dein Wiederherstellungsschlüssel"
+
+#: ui/security.slint
+msgctxt "RecoveryKeyCard"
+msgid "Keep this key in a safe place, for example in a password manager or printed out. You need it to read your messages on a new device if you no longer have your other devices. It is shown only now."
+msgstr "Bewahre diesen Schlüssel sicher auf, zum Beispiel in einem Passwortmanager oder als Ausdruck. Wenn du deine anderen Geräte verlierst, brauchst du ihn, um deine Nachrichten auf einem neuen Gerät zu lesen. Er wird nur jetzt angezeigt."
+
+#: ui/security.slint
+msgctxt "RecoveryKeyCard"
+msgid "Saved to {}"
+msgstr "Gespeichert unter {}"
+
+#: ui/security.slint
+msgctxt "RecoveryKeyCard"
+msgid "The file could not be saved. Please choose another place."
+msgstr "Datei konnte nicht gespeichert werden. Bitte wähle einen anderen Speicherort."
+
+#: ui/security.slint
+msgctxt "RecoveryKeyCard"
+msgid "Copy"
+msgstr "Kopieren"
+
+#: ui/security.slint
+msgctxt "RecoveryKeyCard"
+msgid "Save as file…"
+msgstr "Als Datei speichern…"
+
+#: ui/security.slint
+msgctxt "RecoveryKeyCard"
+msgid "I have saved it"
+msgstr "Gespeichert"
+
+#: ui/security.slint
+msgctxt "UtdCard"
+msgid "Why can't I read this message?"
+msgstr "Warum kann ich diese Nachricht nicht lesen?"
+
+#: ui/security.slint
+msgctxt "UtdCard"
+msgid "Close"
+msgstr "Schließen"
+
+#: ui/security.slint
+msgctxt "UtdCard"
+msgid "Confirm this device"
+msgstr "Gerät bestätigen"
+
+#: ui/security.slint
+msgctxt "PersonCard"
+msgid "Close"
+msgstr "Schließen"
+
+#: ui/security.slint
+msgctxt "PersonCard"
+msgid "Verify again"
+msgstr "Erneut verifizieren"
+
+#: ui/security.slint
+msgctxt "PersonCard"
+msgid "Verify"
+msgstr "Verifizieren"
+
+#: ui/security.slint
+msgctxt "DeviceItem"
+msgid "{} (this device)"
+msgstr "{} (dieses Gerät)"
+
+#: ui/security.slint
+msgctxt "DeviceItem"
+msgid "Confirmed"
+msgstr "Bestätigt"
+
+#: ui/security.slint
+msgctxt "DeviceItem"
+msgid "Not confirmed"
+msgstr "Nicht bestätigt"
+
+#: ui/security.slint
+msgctxt "DeviceItem"
+msgid "Last active {}"
+msgstr "Zuletzt aktiv {}"
+
+#: ui/security.slint
+msgctxt "DeviceItem"
+msgid "Device name"
+msgstr "Gerätename"
+
+#: ui/security.slint
+msgctxt "DeviceItem"
+msgid "Rename"
+msgstr "Umbenennen"
+
+#: ui/security.slint
+msgctxt "DeviceItem"
+msgid "Save"
+msgstr "Speichern"
+
+#: ui/security.slint
+msgctxt "DeviceItem"
+msgid "Sign out"
+msgstr "Abmelden"
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Security & devices"
+msgstr "Sicherheit und Geräte"
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Close"
+msgstr "Schließen"
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "This device"
+msgstr "Dieses Gerät"
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "This device is confirmed and can read your encrypted messages."
+msgstr "Dieses Gerät ist bestätigt und kann deine verschlüsselten Nachrichten lesen."
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "This device is not confirmed yet, so it cannot read older encrypted messages."
+msgstr "Dieses Gerät ist noch nicht bestätigt und kann ältere verschlüsselte Nachrichten nicht lesen."
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Checking…"
+msgstr "Wird geprüft…"
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Confirm this device"
+msgstr "Gerät bestätigen"
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Message backup"
+msgstr "Nachrichtensicherung"
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Your messages are backed up, encrypted. With your recovery key you can read them on any new device."
+msgstr "Deine Nachrichten werden verschlüsselt gesichert. Mit deinem Wiederherstellungsschlüssel kannst du sie auf jedem neuen Gerät lesen."
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Your messages are backed up, but this device needs your recovery key to use the backup."
+msgstr "Deine Nachrichten sind gesichert. Dieses Gerät braucht deinen Wiederherstellungsschlüssel, um die Sicherung zu verwenden."
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Your messages are not fully backed up yet. Set up a recovery key so you do not lose them if you lose your devices."
+msgstr "Deine Nachrichten sind noch nicht vollständig gesichert. Richte einen Wiederherstellungsschlüssel ein, damit deine Nachrichten beim Verlust deiner Geräte erhalten bleiben."
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Set up recovery key"
+msgstr "Wiederherstellungsschlüssel einrichten"
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Enter recovery key"
+msgstr "Wiederherstellungsschlüssel eingeben"
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Create new recovery key"
+msgstr "Neuen Wiederherstellungsschlüssel erstellen"
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Lost your recovery key? Create a new one; the old key then stops working."
+msgstr "Schlüssel verloren? Erstelle einen neuen Wiederherstellungsschlüssel. Der alte wird dadurch ungültig."
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Your devices"
+msgstr "Deine Geräte"
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Devices where you are signed in. Sign out devices you do not know or no longer use."
+msgstr "Hier bist du angemeldet. Melde Geräte ab, die du nicht kennst oder nicht mehr verwendest."
+
+#: ui/security.slint
+msgctxt "SettingsCard"
+msgid "Sign out all other devices"
+msgstr "Alle anderen Geräte abmelden"
+
+#: ui/security.slint
+msgctxt "PasswordCard"
+msgid "Enter your password"
+msgstr "Passwort eingeben"
+
+#: ui/security.slint
+msgctxt "PasswordCard"
+msgid "To sign out other devices, please enter the password of your account."
+msgstr "Gib dein Passwort ein, um andere Geräte abzumelden."
+
+#: ui/security.slint
+msgctxt "PasswordCard"
+msgid "Password"
+msgstr "Passwort"
+
+#: ui/security.slint
+msgctxt "PasswordCard"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ui/security.slint
+msgctxt "PasswordCard"
+msgid "Sign out"
+msgstr "Abmelden"
+
+#: ui/chat_list.slint
+msgctxt "ChatList"
+msgid "Security & devices"
+msgstr "Sicherheit und Geräte"
+
+#: ui/timeline.slint
+msgctxt "TimelineRowView"
+msgid "Why?"
+msgstr "Warum?"

@@ -437,6 +437,47 @@ async fn emoji_verification_between_own_sessions() -> TestResult {
     // ignores its request; the backend then sends the request again.
 
     new.crypto(CryptoCommand::VerifyThisSession)?;
+    compare_emojis(&mut new, &mut old, true).await?;
+    new.session_state(SessionVerification::Verified).await?;
+
+    devices_rename_and_sign_out(&mut new).await?;
+    old.stop()?;
+    new.stop()?;
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
+async fn emoji_verification_between_users() -> TestResult {
+    wait_for_server().await?;
+    let alice_name = unique("alice");
+    let alice_id = register(&alice_name)
+        .await?
+        .user_id()
+        .ok_or("no id")?
+        .to_owned();
+    let bob_name = unique("bob");
+    let creator = register(&bob_name).await?;
+    let mut alice = App::start()?;
+    alice.login(&alice_name).await?;
+    alice.session_state(SessionVerification::Verified).await?;
+    let room_id = dm_from_bob(&creator, &alice_id, &mut alice).await?;
+    let mut bob = App::start()?;
+    bob.login(&bob_name).await?;
+    bob.session_state(SessionVerification::Verified).await?;
+    bob.until("direct chat", |app, _| app.room(&room_id).is_some())
+        .await?;
+    bob.open(&room_id)?;
+    bob.crypto(CryptoCommand::VerifyUser {
+        user_id: alice_id.to_string(),
+    })?;
+    compare_emojis(&mut bob, &mut alice, false).await?;
+    bob.stop()?;
+    alice.stop()?;
+    Ok(())
+}
+
+async fn compare_emojis(new: &mut App, old: &mut App, own: bool) -> TestResult {
     new.until("request sent", |_, e| {
         matches!(e, Event::Crypto(CryptoEvent::Verification(_)))
     })
@@ -450,7 +491,8 @@ async fn emoji_verification_between_own_sessions() -> TestResult {
     let Event::Crypto(CryptoEvent::Verification(request)) = request else {
         return Err("wrong event".into());
     };
-    assert!(request.is_self_verification && request.incoming);
+    assert!(request.incoming);
+    assert_eq!(request.is_self_verification, own);
     old.crypto(CryptoCommand::AcceptVerification {
         flow_id: request.flow_id.clone(),
     })?;
@@ -482,9 +524,12 @@ async fn emoji_verification_between_own_sessions() -> TestResult {
     let done = |_: &App, e: &Event| matches!(e, Event::Crypto(CryptoEvent::Verification(v)) if v.phase == VerificationPhase::Done);
     new.until("done on the new session", done).await?;
     old.until("done on the old session", done).await?;
-    new.session_state(SessionVerification::Verified).await?;
+    Ok(())
+}
 
-    // The device list shows both sessions; the new one is now confirmed.
+/// The device list shows both sessions (the new one confirmed); the old one
+/// is renamed and signed out (the server asks for the password).
+async fn devices_rename_and_sign_out(new: &mut App) -> TestResult {
     new.crypto(CryptoCommand::LoadDevices)?;
     let event = new
         .until("device list", |_, e| {
@@ -503,7 +548,6 @@ async fn emoji_verification_between_own_sessions() -> TestResult {
         .device_id
         .clone();
 
-    // Renaming and signing out the old session (the server asks for the password).
     new.crypto(CryptoCommand::RenameDevice {
         device_id: other.clone(),
         name: "Old laptop".to_owned(),
@@ -533,8 +577,6 @@ async fn emoji_verification_between_own_sessions() -> TestResult {
         matches!(e, Event::Crypto(CryptoEvent::Devices(d)) if d.iter().all(|d| d.device_id != other))
     })
     .await?;
-    old.stop()?;
-    new.stop()?;
     Ok(())
 }
 

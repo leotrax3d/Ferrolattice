@@ -100,6 +100,14 @@ pub enum CryptoEvent {
     /// Trust state of users (members of the open room, or users whose keys
     /// changed). Users not listed keep their state.
     UserTrust(Vec<UserTrustInfo>),
+    /// The other person of the direct chat that was opened, for the shield
+    /// in the chat header.
+    DirectChatPartner {
+        /// The open room.
+        room_id: String,
+        /// The other person and their trust state.
+        partner: UserTrustInfo,
+    },
     /// An encryption action failed; show it in the dialog that started it.
     Failed(CryptoFailure),
 }

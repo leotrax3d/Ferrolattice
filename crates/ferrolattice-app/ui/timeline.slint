@@ -7,6 +7,8 @@ import { Avatar, Icon, Icons } from "controls.slint";
 import { Ticks } from "chat_list.slint";
 import { AppState } from "state.slint";
 import { TimelineRow } from "models.slint";
+import { SecurityTexts, ShieldBadge } from "security.slint";
+import { Security } from "security_state.slint";
 
 global Texts {
     // Trailing non-breaking spaces reserve room for the time and ticks that are
@@ -66,7 +68,7 @@ global Texts {
             return @tr("This message was deleted");
         }
         if row.text-kind == 5 {
-            return @tr("This message could not be decrypted");
+            return SecurityTexts.utd-short(row.utd-reason);
         }
         if row.text-kind == 6 {
             return @tr("This message type is not supported yet");
@@ -131,6 +133,18 @@ component TimelineRowView inherits Rectangle {
                     has-image: root.item.has-avatar;
                     initials: root.item.initials;
                     color-index: root.item.color-index;
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            Security.person-clicked(root.item.id);
+                        }
+                    }
+                }
+                if root.item.first-in-group: ShieldBadge {
+                    x: 20px;
+                    y: 20px;
+                    size: 14px;
+                    trust: root.item.sender-trust;
                 }
             }
             VerticalLayout {
@@ -176,6 +190,24 @@ component TimelineRowView inherits Rectangle {
 
                                 if root.item.outgoing: Ticks {
                                     state: root.item.send-state;
+                                }
+                            }
+                        }
+
+                        if root.item.text-kind == 5: Rectangle {
+                            height: 22px;
+                            Text {
+                                text: @tr("Why?");
+                                color: Theme.accent;
+                                font-size: Theme.font-size-caption;
+                                font-weight: Theme.font-weight-strong;
+                                vertical-alignment: center;
+                            }
+
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    Security.show-utd(root.item.utd-reason);
                                 }
                             }
                         }

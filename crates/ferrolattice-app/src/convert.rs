@@ -4,7 +4,7 @@ use std::{collections::HashMap, path::Path};
 
 use ferrolattice_core::{
     MembershipChange, MessageContent, MessageItem, RoomSummary, SendState, StateChange,
-    TimelineItem, TimelineItemKind, UserRef,
+    TimelineItem, TimelineItemKind, UserRef, UtdReason,
 };
 use slint::{Image, SharedString};
 
@@ -121,7 +121,7 @@ fn preview(content: &MessageContent) -> (String, i32) {
         | MessageContent::Notice { body } => (clamp_chars(&body.replace('\n', " "), 120), 0),
         MessageContent::Media { .. } => (String::new(), 1),
         MessageContent::Redacted => (String::new(), 2),
-        MessageContent::UnableToDecrypt => (String::new(), 3),
+        MessageContent::UnableToDecrypt { .. } => (String::new(), 3),
         _ => (String::new(), 4),
     }
 }
@@ -203,6 +203,8 @@ fn blank_row(item: &TimelineItem) -> TimelineRow {
         transaction_id: SharedString::new(),
         date_kind: 0,
         system_kind: 0,
+        utd_reason: 0,
+        sender_trust: 0,
     }
 }
 
@@ -214,8 +216,12 @@ fn message_row(base: TimelineRow, m: &MessageItem, group: bool, avatars: &Avatar
         MessageContent::Notice { body } => (body.as_str().to_owned(), 2),
         MessageContent::Media { body } => (body.as_str().to_owned(), 3),
         MessageContent::Redacted => (String::new(), 4),
-        MessageContent::UnableToDecrypt => (String::new(), 5),
+        MessageContent::UnableToDecrypt { .. } => (String::new(), 5),
         _ => (String::new(), 6),
+    };
+    let utd_reason = match &m.content {
+        MessageContent::UnableToDecrypt { reason } => utd_code(*reason),
+        _ => 0,
     };
     let image = avatars.get(m.sender.avatar_url.as_deref());
     TimelineRow {
@@ -232,7 +238,20 @@ fn message_row(base: TimelineRow, m: &MessageItem, group: bool, avatars: &Avatar
         send_state: send_state(m.send_state, !m.read_by.is_empty()),
         show_sender: group && !m.is_own,
         transaction_id: m.transaction_id.clone().unwrap_or_default().into(),
+        utd_reason,
         ..base
+    }
+}
+
+/// `TimelineRow.utd-reason`, see `SecurityTexts.utd-short` in security.slint.
+fn utd_code(reason: UtdReason) -> i32 {
+    match reason {
+        UtdReason::SentBeforeJoined => 1,
+        UtdReason::NeedsVerification => 2,
+        UtdReason::NeedsBackup => 3,
+        UtdReason::Withheld => 4,
+        UtdReason::SenderNotTrusted => 5,
+        _ => 0,
     }
 }
 

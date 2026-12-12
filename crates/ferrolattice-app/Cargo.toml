@@ -18,9 +18,11 @@ anyhow.workspace = true
 chrono.workspace = true
 ferrolattice-core.workspace = true
 ferrolattice-theme.workspace = true
+rfd.workspace = true
 slint.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+zeroize.workspace = true
 
 [build-dependencies]
 slint-build.workspace = true

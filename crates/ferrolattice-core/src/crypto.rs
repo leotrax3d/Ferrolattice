@@ -196,6 +196,16 @@ impl Crypto {
             for member in members.iter().take(MAX_TRUST_MEMBERS) {
                 trust.push(trust_of(&client, member.user_id()).await);
             }
+            let targets = room.direct_targets();
+            if room.is_direct().await.unwrap_or(false)
+                && targets.len() == 1
+                && let Some(partner) = targets.iter().next().and_then(|t| t.as_user_id())
+            {
+                events.emit(Event::Crypto(CryptoEvent::DirectChatPartner {
+                    room_id: room.room_id().to_string(),
+                    partner: trust_of(&client, partner).await,
+                }));
+            }
             if !trust.is_empty() {
                 events.emit(Event::Crypto(CryptoEvent::UserTrust(trust)));
             }

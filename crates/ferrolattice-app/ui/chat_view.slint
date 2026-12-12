@@ -7,6 +7,8 @@ import { AppState } from "state.slint";
 import { Timeline } from "timeline.slint";
 import { Composer } from "composer.slint";
 import { Errors } from "errors.slint";
+import { ShieldBadge, ShieldIcons } from "security.slint";
+import { Security } from "security_state.slint";
 
 export component EmptyState inherits Rectangle {
     background: Theme.background;
@@ -56,13 +58,40 @@ component ChatHeader inherits Rectangle {
                 AppState.back();
             }
         }
-        Avatar {
+        Rectangle {
             y: (parent.height - self.height) / 2;
-            size: 40px;
-            source: AppState.room-avatar;
-            has-image: AppState.room-has-avatar;
-            initials: AppState.room-initials;
-            color-index: AppState.room-color-index;
+            width: 40px;
+            height: 40px;
+            Avatar {
+                size: 40px;
+                source: AppState.room-avatar;
+                has-image: AppState.room-has-avatar;
+                initials: AppState.room-initials;
+                color-index: AppState.room-color-index;
+            }
+            if AppState.room-direct && !AppState.invite-open && Security.partner-id != "" && Security.partner-room == AppState.selected-room-id: Rectangle {
+                Rectangle {
+                    width: 20px;
+                    height: 20px;
+                    x: parent.width - self.width + 2px;
+                    y: parent.height - self.height + 2px;
+                    background: Theme.sidebar;
+                    border-radius: 10px;
+                    ShieldBadge {
+                        trust: Security.partner-trust;
+                    }
+                    if Security.partner-trust == 0: Icon {
+                        commands: ShieldIcons.shield;
+                        size: 16px;
+                    }
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Security.person-clicked("");
+                    }
+                }
+            }
         }
 
         VerticalLayout {

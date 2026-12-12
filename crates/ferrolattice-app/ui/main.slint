@@ -11,9 +11,12 @@ import { ChatList } from "chat_list.slint";
 import { ChatView } from "chat_view.slint";
 import { LoginPage } from "login.slint";
 import { Errors } from "errors.slint";
+import { SecurityDialogs, SessionBanner } from "security.slint";
+import { Security } from "security_state.slint";
 
 export { Theme, Swatch } from "globals.slint";
 export { AppState } from "state.slint";
+export { Security, DeviceRow, EmojiRow } from "security_state.slint";
 export { RoomRow, TimelineRow } from "models.slint";
 
 component Banner inherits Rectangle {
@@ -55,6 +58,7 @@ component Chats inherits Rectangle {
         if AppState.error-code != 0: Banner {
             text: Errors.text(AppState.error-code);
         }
+        if Security.session-state == 2 && !Security.banner-dismissed: SessionBanner { }
         Rectangle {
             vertical-stretch: 1;
             if !root.narrow: HorizontalLayout {
@@ -147,4 +151,5 @@ export component MainWindow inherits Window {
         }
     }
     if !root.show-theme-demo && AppState.screen == 2: Chats { }
+    if !root.show-theme-demo && AppState.screen == 2: SecurityDialogs { }
 }

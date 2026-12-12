@@ -52,4 +52,9 @@ export struct TimelineRow {
     date-kind: int,
     // System line: what happened; `sender` is the person.
     system-kind: int,
+    // Encryption: why an undecryptable message is locked (see
+    // `SecurityTexts.utd-short`), and the sender's shield (0 none,
+    // 1 verified, 2 keys changed).
+    utd-reason: int,
+    sender-trust: int,
 }

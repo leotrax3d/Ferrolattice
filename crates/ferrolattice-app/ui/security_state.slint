@@ -1,0 +1,96 @@
+// State and actions of end-to-end encryption (verification, recovery key,
+// devices), fed by src/state/security.rs. Kept apart from `AppState` so the
+// encryption UI stays in its own files.
+
+export struct DeviceRow {
+    id: string,
+    name: string,
+    // Last activity, already formatted ("" if unknown).
+    last-seen: string,
+    current: bool,
+    verified: bool,
+}
+
+export struct EmojiRow {
+    symbol: string,
+    // 0–63, index into `EmojiNames`.
+    index: int,
+}
+
+export global Security {
+    // This session: 0 unknown, 1 confirmed, 2 not confirmed.
+    in-out property <int> session-state: 0;
+    // Recovery key: 0 unknown, 1 set up, 2 not set up, 3 set up but missing here.
+    in-out property <int> recovery-state: 0;
+    in-out property <bool> backup-enabled: false;
+    in-out property <bool> has-other-devices: false;
+    // The "confirm it's you" banner was closed for this run.
+    in-out property <bool> banner-dismissed: false;
+
+    // Open dialog: 0 none, 1 confirm this device, 2 enter recovery key,
+    // 3 verification, 4 show new recovery key, 5 why a message is locked,
+    // 6 a person, 7 security & devices, 8 password to sign out devices.
+    in-out property <int> dialog: 0;
+    // The dialog waits for the backend.
+    in-out property <bool> busy: false;
+    // Failure shown in the dialog: 0 none, see `SecurityTexts.failure`.
+    in-out property <int> failure: 0;
+
+    // Verification: name of the other person or device.
+    in-out property <string> verify-name;
+    in-out property <bool> verify-self: false;
+    in-out property <bool> verify-incoming: false;
+    // 1 asked to accept, 2 waiting, 3 compare emojis, 4 confirmed here,
+    // 5 done, 6 cancelled.
+    in-out property <int> verify-phase: 0;
+    // 1 by you, 2 by them, 3 emojis differ, 4 timeout, 5 accepted elsewhere, 6 other.
+    in-out property <int> cancel-reason: 0;
+    in-out property <[EmojiRow]> emojis;
+
+    // The new recovery key while its dialog is open (cleared on close).
+    in-out property <string> recovery-key;
+    // 0 not saved, 1 saved to `saved-path`, 2 saving failed.
+    in-out property <int> save-state: 0;
+    in-out property <string> saved-path;
+
+    // Why a message cannot be read: 0 waiting for the key, 1 sent before you
+    // joined, 2 confirm this device, 3 no key backup, 4 not shared with you,
+    // 5 sender not trusted.
+    in-out property <int> utd-reason: 0;
+
+    // Person dialog. Trust: 0 unknown, 1 not verified, 2 verified, 3 changed.
+    in-out property <string> person-name;
+    in-out property <string> person-id;
+    in-out property <int> person-trust: 0;
+
+    // The other person of the open direct chat ("" if none).
+    in-out property <string> partner-id;
+    in-out property <string> partner-room;
+    // ShieldBadge values (0 neutral, 1 verified, 2 changed).
+    in-out property <int> partner-trust: 0;
+
+    in-out property <[DeviceRow]> devices;
+
+    callback open-settings();
+    callback close-dialog();
+    // Asks how to confirm this device (dialog 1).
+    callback verify-session();
+    callback verify-with-device();
+    callback show-recovery-input();
+    callback enter-recovery-key(string);
+    callback accept-verification();
+    callback confirm-emojis();
+    callback emojis-differ();
+    callback cancel-verification();
+    callback enable-recovery();
+    callback reset-recovery-key();
+    callback save-recovery-key();
+    callback show-utd(int);
+    // A timeline item's sender (by item ID), or "" for the direct chat partner.
+    callback person-clicked(string);
+    callback verify-person();
+    callback rename-device(string, string);
+    callback sign-out-device(string);
+    callback sign-out-others();
+    callback submit-password(string);
+}

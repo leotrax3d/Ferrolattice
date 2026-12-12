@@ -24,6 +24,8 @@ use crate::{
     lists::{ListState, Touched},
 };
 
+mod security;
+
 thread_local! {
     static UI: RefCell<Option<Ui>> = const { RefCell::new(None) };
 }
@@ -67,6 +69,7 @@ pub struct Ui {
     pagination: PaginationState,
     typing_sent: Option<Instant>,
     error_timer: slint::Timer,
+    crypto: security::CryptoState,
 }
 
 /// Creates the state, hooks the models into the window and installs all
@@ -106,9 +109,11 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
         pagination: PaginationState::Idle,
         typing_sent: None,
         error_timer: slint::Timer::default(),
+        crypto: security::CryptoState::default(),
     };
     UI.with(|cell| *cell.borrow_mut() = Some(ui));
     install_callbacks(&app);
+    security::install_callbacks(window);
 }
 
 fn install_callbacks(app: &AppState<'_>) {
@@ -406,6 +411,7 @@ impl Ui {
             }
             Event::AvatarLoaded { mxc_uri, path } => self.on_avatar(&mxc_uri, &path),
             Event::Error(error) => self.on_error(errors::code(error)),
+            Event::Crypto(event) => self.on_crypto(event),
             // `Pong` only confirms the round trip; new events are ignored
             // until the UI handles them.
             _ => {}
@@ -415,6 +421,7 @@ impl Ui {
     fn on_session(&mut self, state: SessionState) {
         match state {
             SessionState::LoggedOut => {
+                self.reset_crypto();
                 self.open_room = None;
                 self.rooms.clear();
                 self.timeline.clear();
@@ -508,9 +515,10 @@ impl Ui {
             let before = self.timeline.meta.len();
             reset |= matches!(diff, ListDiff::Reset(_));
             let avatars = &self.avatars;
-            let touched = self
-                .timeline
-                .apply(diff, |i| convert::timeline_row(&i, group, avatars));
+            let crypto = &self.crypto;
+            let touched = self.timeline.apply(diff, |i| {
+                crypto.mark(convert::timeline_row(&i, group, avatars))
+            });
             if let Touched::Range(from, to) = touched {
                 self.refresh_groups(from, to);
                 at_end |= to + 1 >= before;
