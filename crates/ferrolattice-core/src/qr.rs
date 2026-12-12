@@ -216,8 +216,11 @@ async fn forward_grant(
                 controls.with(|inner| inner.approval = Some(continuation_sender));
                 let url = verification_uri.to_string();
                 let to_open = url.clone();
-                // If this fails the UI still shows the link.
-                let _ = tokio::task::spawn_blocking(move || webbrowser::open(&to_open)).await;
+                // Only web links, whatever the server sends. If opening
+                // fails the UI still shows the link.
+                if matches!(verification_uri.scheme(), "https" | "http") {
+                    let _ = tokio::task::spawn_blocking(move || webbrowser::open(&to_open)).await;
+                }
                 QrStep::ApproveInBrowser {
                     url: Text::new(url),
                 }

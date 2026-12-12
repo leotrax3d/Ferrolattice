@@ -444,20 +444,22 @@ pub(crate) async fn restore(
 }
 
 /// Deletes everything of a session: keyring entry, store, `session.json`
-/// and the avatar cache. Missing parts are fine.
+/// and the avatar and media caches. Missing parts are fine. Every part is
+/// attempted even if an earlier one fails (a locked keyring must not keep
+/// decrypted media on disk); the first error is returned.
 pub(crate) async fn wipe(config: &BackendConfig, store_id: Option<&str>) -> Result<(), CoreError> {
+    let mut results = Vec::new();
     if let Some(store_id) = store_id {
-        config.secrets.delete(store_id).await?;
-        remove_dir(&config.store_dir(store_id)).await?;
+        results.push(config.secrets.delete(store_id).await);
+        results.push(remove_dir(&config.store_dir(store_id)).await);
     }
-    match tokio::fs::remove_file(config.session_file()).await {
-        Ok(()) => {}
-        Err(error) if error.kind() == ErrorKind::NotFound => {}
-        Err(error) => return Err(error.into()),
-    }
-    remove_dir(&config.avatar_dir()).await?;
-    remove_dir(&config.media_dir()).await?;
-    Ok(())
+    results.push(match tokio::fs::remove_file(config.session_file()).await {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
+        _ => Ok(()),
+    });
+    results.push(remove_dir(&config.avatar_dir()).await);
+    results.push(remove_dir(&config.media_dir()).await);
+    results.into_iter().collect()
 }
 
 /// Deletes stores that no session refers to, e.g. after a failed login or a

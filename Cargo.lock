@@ -2189,6 +2189,7 @@ dependencies = [
  "tracing-subscriber",
  "tray-icon",
  "url",
+ "webbrowser",
  "windows",
  "winreg",
  "zbus",

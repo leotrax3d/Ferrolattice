@@ -1,0 +1,51 @@
+# cargo-deny configuration: `cargo deny check` (also run in CI).
+# See https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+all-features = false
+no-default-features = false
+
+[advisories]
+# Vulnerabilities and yanked crates fail the check. Unmaintained crates are
+# reported only for direct dependencies; transitive ones need upstream fixes.
+yanked = "deny"
+unmaintained = "workspace"
+ignore = [
+    # chrono (direct dependency, local time formatting) is flagged as
+    # unmaintained without a successor; no known vulnerability. Revisit when
+    # a maintained replacement exists.
+    { id = "RUSTSEC-2026-0543", reason = "unmaintained, no vulnerability, no replacement yet" },
+]
+
+[licenses]
+# Matches about.toml (THIRD-PARTY-LICENSES.html). Slint is used under its
+# royalty-free license for desktop applications.
+allow = [
+    "Apache-2.0",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MPL-2.0",
+    "NCSA",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+    "LicenseRef-Slint-Royalty-free-2.0",
+]
+confidence-threshold = 0.9
+
+[bans]
+# Several versions of one crate cost binary size, but they come from
+# upstream dependency trees: warn only.
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

@@ -1096,8 +1096,8 @@ pub enum MediaKind {
     Sticker,
 }
 
-/// Details of a media message.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Details of a media message. `Debug` hides the file name.
+#[derive(Clone, PartialEq, Eq)]
 pub struct MediaInfo {
     /// What it is.
     pub kind: MediaKind,
@@ -1121,6 +1121,19 @@ pub struct MediaInfo {
     pub source: String,
     /// Upload progress in percent of a message that is being sent.
     pub upload_progress: Option<u8>,
+}
+
+// Manual impl: file names are message content.
+impl fmt::Debug for MediaInfo {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("MediaInfo")
+            .field("kind", &self.kind)
+            .field("caption", &self.caption)
+            .field("mime", &self.mime)
+            .field("size", &self.size)
+            .field("upload_progress", &self.upload_progress)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Sending state of the user's own message.

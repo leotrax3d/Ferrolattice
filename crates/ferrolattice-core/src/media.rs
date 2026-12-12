@@ -264,12 +264,33 @@ pub(crate) fn safe_file_name(name: &str) -> String {
             }
         })
         .collect();
-    let cleaned = cleaned.trim().trim_start_matches('.');
+    // Windows drops trailing dots and spaces, which could turn "a.exe." into
+    // "a.exe" behind our back.
+    let cleaned = cleaned
+        .trim()
+        .trim_start_matches('.')
+        .trim_end_matches(['.', ' ']);
     if cleaned.is_empty() {
-        "file".to_owned()
-    } else {
-        cleaned.chars().take(120).collect()
+        return "file".to_owned();
     }
+    let name: String = cleaned.chars().take(120).collect();
+    // Reserved device names on Windows, also with an extension ("nul.txt").
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end()
+        .to_ascii_uppercase();
+    let reserved = matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || (stem.chars().count() == 4
+        && (stem.starts_with("COM") || stem.starts_with("LPT"))
+        && stem
+            .chars()
+            .nth(3)
+            .is_some_and(|c| c.is_ascii_digit() || matches!(c, '¹' | '²' | '³')));
+    if reserved { format!("_{name}") } else { name }
 }
 
 /// Result of shrinking an image.
@@ -729,6 +750,12 @@ mod tests {
         assert_eq!(safe_file_name("  "), "file");
         assert_eq!(safe_file_name(".hidden"), "hidden");
         assert_eq!(safe_file_name("C:\\dir\\report.pdf"), "report.pdf");
+        assert_eq!(safe_file_name("invoice.exe. . "), "invoice.exe");
+        assert_eq!(safe_file_name("NUL.txt"), "_NUL.txt");
+        assert_eq!(safe_file_name("com1"), "_com1");
+        assert_eq!(safe_file_name("lpt9.log"), "_lpt9.log");
+        assert_eq!(safe_file_name("console.txt"), "console.txt");
+        assert_eq!(safe_file_name("com10"), "com10");
     }
 
     #[test]
