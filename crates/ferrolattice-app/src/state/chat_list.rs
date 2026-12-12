@@ -300,6 +300,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::too_many_lines)]
     fn chat_shortcuts_and_row_menu_receive_input() -> Result<(), Box<dyn std::error::Error>> {
         use std::{cell::Cell, rc::Rc, thread, time::Duration};
 
