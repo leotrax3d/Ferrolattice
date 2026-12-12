@@ -31,6 +31,9 @@ keyring = "4.2.0"
 # listener used by both legacy SSO and OAuth 2.0 (OIDC) logins.
 matrix-sdk = { version = "0.20.0", features = ["bundled-sqlite", "markdown", "sso-login"] }
 matrix-sdk-ui = "0.20.0"
+# Only for crypto types matrix-sdk does not re-export (`UtdCause`, `DeviceData`);
+# features come from matrix-sdk.
+matrix-sdk-base = { version = "0.20.0", default-features = false }
 slint = { version = "1.19.1", default-features = false, features = [
     "std",
     "compat-1-2",
@@ -49,6 +52,11 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "env-filter", "ansi"] }
 url = "2.5.9"
 webbrowser = "1.2.8"
+# Wipes secrets (recovery keys, passwords) from memory; already used by matrix-sdk.
+zeroize = "1.9.2"
+# Native save dialog for the recovery key: Win32 on Windows, XDG desktop portal
+# (libdbus loaded at runtime, zenity fallback) on Linux; no GTK.
+rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

@@ -7,6 +7,7 @@ import { ChipButton, UnreadBadge } from "components.slint";
 import { Avatar, Icon, IconButton, Icons } from "controls.slint";
 import { AppState } from "state.slint";
 import { RoomRow } from "models.slint";
+import { Security } from "security_state.slint";
 
 // Two ticks (read / delivered) or one tick, sized for the list and bubbles.
 export component Ticks inherits Rectangle {
@@ -304,6 +305,26 @@ export component ChatList inherits Rectangle {
             border-color: Theme.divider;
             VerticalLayout {
                 padding: Theme.space-1;
+                Rectangle {
+                    height: 40px;
+                    border-radius: Theme.radius-control;
+                    background: security-touch.has-hover ? Theme.divider : transparent;
+                    Text {
+                        x: Theme.space-3;
+                        text: @tr("Security & devices");
+                        color: Theme.text-primary;
+                        font-size: Theme.font-size-body;
+                        vertical-alignment: center;
+                    }
+
+                    security-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            Security.open-settings();
+                        }
+                    }
+                }
+
                 Rectangle {
                     height: 40px;
                     border-radius: Theme.radius-control;

@@ -10,6 +10,9 @@ use std::{fmt, path::PathBuf};
 pub use crate::error::UserError;
 pub use crate::text::{Secret, Text};
 
+mod crypto;
+pub use crypto::*;
+
 /// A request from the UI to the backend.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -117,6 +120,9 @@ pub enum Command {
         /// it again every few seconds while typing continues.
         typing: bool,
     },
+
+    /// End-to-end encryption: verification, recovery key, devices.
+    Crypto(CryptoCommand),
 }
 
 /// A notification from the backend to the UI.
@@ -177,6 +183,9 @@ pub enum Event {
     },
     /// Something failed; show a message for the given error.
     Error(UserError),
+
+    /// End-to-end encryption: status, verification, recovery key, devices.
+    Crypto(CryptoEvent),
 }
 
 /// Login state of the backend.
@@ -524,7 +533,10 @@ pub enum MessageContent {
     /// The message was deleted.
     Redacted,
     /// Encrypted message that could not be decrypted (yet).
-    UnableToDecrypt,
+    UnableToDecrypt {
+        /// Why, for the explanation shown to the user.
+        reason: UtdReason,
+    },
     /// Any other event type the client does not display yet.
     Unsupported {
         /// The Matrix event type, e.g. `m.poll.start`.
@@ -545,7 +557,10 @@ impl fmt::Debug for MessageContent {
             Self::Notice { body } => f.debug_struct("Notice").field("body", body).finish(),
             Self::Media { body } => f.debug_struct("Media").field("body", body).finish(),
             Self::Redacted => f.write_str("Redacted"),
-            Self::UnableToDecrypt => f.write_str("UnableToDecrypt"),
+            Self::UnableToDecrypt { reason } => f
+                .debug_struct("UnableToDecrypt")
+                .field("reason", reason)
+                .finish(),
             Self::Unsupported { event_type } => f
                 .debug_struct("Unsupported")
                 .field("event_type", event_type)

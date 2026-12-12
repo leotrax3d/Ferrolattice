@@ -225,6 +225,7 @@ struct Session {
     avatars: Avatars,
     sync: SyncHandle,
     room: Option<OpenRoom>,
+    crypto: crate::crypto::Crypto,
     tasks: Vec<Task>,
 }
 
@@ -418,6 +419,9 @@ impl Backend {
                     )
                     .await?,
                 );
+                if let Some(room) = &session.room {
+                    session.crypto.room_opened(&room.room_id);
+                }
             }
             Command::CloseRoom => session.room = None,
             Command::PaginateBackwards { room_id, count } => {
@@ -463,6 +467,7 @@ impl Backend {
                     async move { room.set_typing(typing).await },
                 );
             }
+            Command::Crypto(command) => session.crypto.handle(command),
             // Handled in `handle`.
             Command::Ping(_)
             | Command::Shutdown
@@ -637,12 +642,14 @@ impl Backend {
             )));
         }
 
+        let crypto = crate::crypto::Crypto::start(&client, &self.events);
         self.session = Some(Session {
             client,
             meta,
             avatars,
             sync,
             room: None,
+            crypto,
             tasks,
         });
     }

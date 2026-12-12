@@ -1,0 +1,857 @@
+// End-to-end encryption UI: the "confirm it's you" banner, the trust shield
+// for avatars and all encryption dialogs (confirm this device, emoji
+// comparison, recovery key, locked messages, people, security & devices).
+
+import { Theme } from "globals.slint";
+import { Button, Icon, IconButton, Icons, TextField } from "controls.slint";
+import { Security, EmojiRow, DeviceRow } from "security_state.slint";
+
+export global ShieldIcons {
+    out property <string> shield: "M 12 2.5 L 20 5.5 L 20 11 C 20 16 16.5 19.8 12 21.5 C 7.5 19.8 4 16 4 11 L 4 5.5 Z";
+    out property <string> tick: "M 8.5 12 L 11 14.5 L 15.5 9.5";
+    out property <string> mark: "M 12 7.5 L 12 12.5 M 12 15.8 L 12 16";
+    out property <string> key: "M 8 10 A 4 4 0 1 0 8 18 A 4 4 0 1 0 8 10 Z M 11 12 L 20 12 L 20 15 M 17 12 L 17 14.5";
+    out property <string> devices: "M 3 5 L 16 5 L 16 15 L 3 15 Z M 1 18 L 18 18 M 18 8 L 23 8 L 23 19 L 18 19 Z";
+    out property <string> close: "M 6 6 L 18 18 M 18 6 L 6 18";
+}
+
+// Small shield shown on an avatar: `trust` 1 verified (tick), 2 changed (!).
+export component ShieldBadge inherits Rectangle {
+    in property <int> trust;
+    in property <length> size: 16px;
+    width: root.size;
+    height: root.size;
+    visible: root.trust == 1 || root.trust == 2;
+    Icon {
+        size: root.size;
+        commands: ShieldIcons.shield;
+        filled: true;
+        line: 1.4px;
+        tint: root.trust == 1 ? Theme.accent : Theme.text-primary;
+    }
+
+    Icon {
+        size: root.size;
+        commands: root.trust == 1 ? ShieldIcons.tick : ShieldIcons.mark;
+        line: 2.4px;
+        tint: root.trust == 1 ? Theme.accent-text : Theme.surface;
+    }
+}
+
+// Names of the 64 verification emojis (Matrix spec order).
+export global EmojiNames {
+    public pure function name(index: int) -> string {
+        return [
+            @tr("Dog"), @tr("Cat"), @tr("Lion"), @tr("Horse"), @tr("Unicorn"), @tr("Pig"), @tr("Elephant"), @tr("Rabbit"),
+            @tr("Panda"), @tr("Rooster"), @tr("Penguin"), @tr("Turtle"), @tr("Fish"), @tr("Octopus"), @tr("Butterfly"), @tr("Flower"),
+            @tr("Tree"), @tr("Cactus"), @tr("Mushroom"), @tr("Globe"), @tr("Moon"), @tr("Cloud"), @tr("Fire"), @tr("Banana"),
+            @tr("Apple"), @tr("Strawberry"), @tr("Corn"), @tr("Pizza"), @tr("Cake"), @tr("Heart"), @tr("Smiley"), @tr("Robot"),
+            @tr("Hat"), @tr("Glasses"), @tr("Spanner"), @tr("Santa"), @tr("Thumbs up"), @tr("Umbrella"), @tr("Hourglass"), @tr("Clock"),
+            @tr("Gift"), @tr("Light bulb"), @tr("Book"), @tr("Pencil"), @tr("Paperclip"), @tr("Scissors"), @tr("Lock"), @tr("Key"),
+            @tr("Hammer"), @tr("Telephone"), @tr("Flag"), @tr("Train"), @tr("Bicycle"), @tr("Aeroplane"), @tr("Rocket"), @tr("Trophy"),
+            @tr("Ball"), @tr("Guitar"), @tr("Trumpet"), @tr("Bell"), @tr("Anchor"), @tr("Headphones"), @tr("Folder"), @tr("Pin")
+        ][index];
+    }
+}
+
+export global SecurityTexts {
+    // Short text in the bubble of a message that cannot be read.
+    public pure function utd-short(reason: int) -> string {
+        if reason == 1 {
+            return @tr("This message was sent before you joined");
+        }
+        if reason == 2 || reason == 3 {
+            return @tr("Locked message: confirm this device to read it");
+        }
+        if reason == 4 || reason == 5 {
+            return @tr("This message cannot be unlocked on this device");
+        }
+        return @tr("Waiting for this message. This can take a moment.");
+    }
+
+    public pure function utd-long(reason: int) -> string {
+        if reason == 1 {
+            return @tr("Messages in this chat are encrypted. You only get the keys to read messages that were sent after you joined, so older messages stay locked for you.");
+        }
+        if reason == 2 {
+            return @tr("This message was sent before you signed in on this device. To read it here, confirm that this device is yours, with another signed-in device or with your recovery key.");
+        }
+        if reason == 3 {
+            return @tr("This message was sent before you signed in on this device, and your messages are not backed up yet. If you still have another signed-in device, confirm this device with it. Then turn on the backup in \"Security & devices\".");
+        }
+        if reason == 4 {
+            return @tr("The sender's app did not share the key for this message with this device, for example because this device was not confirmed at that time.");
+        }
+        if reason == 5 {
+            return @tr("The sender's device is not confirmed, so Ferrolattice does not trust messages from it. The sender should confirm their device.");
+        }
+        return @tr("Messages are encrypted, and the key to unlock this one has not arrived on this device yet. It usually shows up within a few seconds. If it does not, confirming this device can help.");
+    }
+
+    public pure function failure(code: int) -> string {
+        if code == 1 {
+            return @tr("This recovery key is not correct. Please check it and try again.");
+        }
+        if code == 2 {
+            return @tr("That did not work. Please try again in a moment.");
+        }
+        if code == 3 {
+            return @tr("Your messages are already backed up by another device. Confirm this device first, with that device or your recovery key.");
+        }
+        if code == 4 {
+            return @tr("The verification could not be started or continued. Please try again.");
+        }
+        if code == 5 {
+            return @tr("This person cannot be verified yet, because their app has not set up encryption.");
+        }
+        if code == 6 {
+            return @tr("The password is wrong.");
+        }
+        if code == 7 {
+            return @tr("The server did not accept this. Please try again later.");
+        }
+        if code == 8 {
+            return @tr("No connection to the server. Please check your internet connection.");
+        }
+        return "";
+    }
+
+    public pure function cancel-text(reason: int) -> string {
+        if reason == 1 {
+            return @tr("You cancelled the verification.");
+        }
+        if reason == 2 {
+            return @tr("The verification was cancelled on the other side.");
+        }
+        if reason == 3 {
+            return @tr("The emojis did not match, so the verification was stopped. Someone may be trying to listen in. Try again, and if it happens again, do not trust this connection.");
+        }
+        if reason == 4 {
+            return @tr("Nobody answered in time. Please try again.");
+        }
+        if reason == 5 {
+            return @tr("The request was answered on another of your devices.");
+        }
+        return @tr("The verification did not work. Please try again.");
+    }
+
+    public pure function trust-text(trust: int) -> string {
+        if trust == 2 {
+            return @tr("You have verified this person. Messages with them are protected.");
+        }
+        if trust == 3 {
+            return @tr("This person's security keys have changed since you verified them. This happens when they reset their encryption, but it can also mean someone is pretending to be them. Verify them again to be sure.");
+        }
+        if trust == 1 {
+            return @tr("You have not verified this person yet. Verify them to make sure you are talking to the right person: you both compare a few emojis on your screens.");
+        }
+        return @tr("This person has not set up encryption yet, so they cannot be verified.");
+    }
+}
+
+// Shown above the chats while this device is not confirmed.
+export component SessionBanner inherits Rectangle {
+    height: 44px;
+    background: Theme.surface;
+    HorizontalLayout {
+        cross-axis-alignment: center;
+        padding-left: Theme.space-4;
+        padding-right: Theme.space-2;
+        spacing: Theme.space-3;
+        Icon {
+            commands: ShieldIcons.shield;
+            size: 20px;
+            tint: Theme.accent;
+        }
+
+        Text {
+            text: @tr("Confirm that this device is yours to read all your encrypted messages.");
+            color: Theme.text-primary;
+            font-size: Theme.font-size-body;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+
+        Button {
+            min-height: 32px;
+            text: @tr("Confirm");
+            clicked => {
+                Security.verify-session();
+            }
+        }
+
+        IconButton {
+            icon: ShieldIcons.close;
+            label: @tr("Hide");
+            button-size: 32px;
+            clicked => {
+                Security.banner-dismissed = true;
+            }
+        }
+    }
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.divider;
+    }
+}
+
+component Title inherits Text {
+    color: Theme.text-primary;
+    font-size: Theme.font-size-headline;
+    font-weight: Theme.font-weight-strong;
+    wrap: word-wrap;
+}
+
+component Body inherits Text {
+    color: Theme.text-secondary;
+    font-size: Theme.font-size-body;
+    wrap: word-wrap;
+}
+
+component Failure inherits Text {
+    text: SecurityTexts.failure(Security.failure);
+    visible: Security.failure != 0;
+    height: Security.failure != 0 ? self.preferred-height : 0px;
+    color: Theme.accent;
+    font-size: Theme.font-size-body;
+    font-weight: Theme.font-weight-strong;
+    wrap: word-wrap;
+}
+
+component Busy inherits Text {
+    visible: Security.busy;
+    height: Security.busy ? self.preferred-height : 0px;
+    text: @tr("One moment…");
+    color: Theme.text-secondary;
+    font-size: Theme.font-size-body;
+}
+
+component Actions inherits HorizontalLayout {
+    alignment: end;
+    spacing: Theme.space-3;
+}
+
+// Choose how to confirm this device.
+component VerifySessionCard inherits VerticalLayout {
+    spacing: Theme.space-4;
+    Title {
+        text: @tr("Confirm it's you");
+    }
+
+    Body {
+        text: @tr("Your messages are end-to-end encrypted: only your confirmed devices can read them. Confirm this new device so it can read your messages too.");
+    }
+
+    Button {
+        text: @tr("Use another device");
+        enabled: Security.has-other-devices && !Security.busy;
+        clicked => {
+            Security.verify-with-device();
+        }
+    }
+
+    if !Security.has-other-devices: Body {
+        text: @tr("No other signed-in device found. Use your recovery key instead.");
+    }
+
+    Button {
+        text: @tr("Use recovery key");
+        primary: false;
+        clicked => {
+            Security.show-recovery-input();
+        }
+    }
+
+    Failure { }
+
+    Actions {
+        Button {
+            text: @tr("Not now");
+            primary: false;
+            clicked => {
+                Security.close-dialog();
+            }
+        }
+    }
+}
+
+component RecoveryInputCard inherits VerticalLayout {
+    spacing: Theme.space-4;
+    Title {
+        text: @tr("Enter your recovery key");
+    }
+
+    Body {
+        text: @tr("You got the recovery key when you set up the backup of your messages. It is 48 letters and numbers in groups of four. With it, this device is confirmed and your older messages are restored.");
+    }
+
+    key := TextField {
+        placeholder: @tr("Recovery key");
+        password: true;
+        enabled: !Security.busy;
+        accepted(text) => {
+            if text != "" {
+                Security.enter-recovery-key(text);
+            }
+        }
+    }
+
+    Failure { }
+
+    Busy { }
+
+    Actions {
+        Button {
+            text: @tr("Cancel");
+            primary: false;
+            clicked => {
+                key.text = "";
+                Security.close-dialog();
+            }
+        }
+
+        Button {
+            text: @tr("Continue");
+            enabled: key.text != "" && !Security.busy;
+            clicked => {
+                Security.enter-recovery-key(key.text);
+            }
+        }
+    }
+
+    // Clear the typed key once it was accepted.
+    property <int> dialog: Security.dialog;
+    changed dialog => {
+        if Security.dialog != 2 {
+            key.text = "";
+        }
+    }
+}
+
+component EmojiTile inherits VerticalLayout {
+    in property <EmojiRow> emoji;
+    width: 76px;
+    spacing: Theme.space-1;
+    Text {
+        text: root.emoji.symbol;
+        font-size: 32px;
+        horizontal-alignment: center;
+        color: Theme.text-primary;
+    }
+
+    Text {
+        text: EmojiNames.name(root.emoji.index);
+        font-size: Theme.font-size-caption;
+        color: Theme.text-secondary;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+component VerificationCard inherits VerticalLayout {
+    spacing: Theme.space-4;
+    Title {
+        text: Security.verify-phase == 5 ? @tr("Verified") : Security.verify-phase == 6 ? @tr("Verification stopped") : Security.verify-self ? @tr("Confirm your device") : @tr("Verify {}", Security.verify-name);
+    }
+
+    if Security.verify-phase == 1: Body {
+        text: Security.verify-self ? @tr("Your device \"{}\" wants to be confirmed. Only accept if you just started this yourself.", Security.verify-name) : @tr("{} wants to verify you. You will compare a few emojis with them.", Security.verify-name);
+    }
+    if Security.verify-phase == 2: Body {
+        text: Security.verify-self ? @tr("Open Ferrolattice (or another Matrix app) on your other device and accept the request there.") : @tr("Waiting for {} to accept…", Security.verify-name);
+    }
+    if Security.verify-phase == 3: Body {
+        text: Security.verify-self ? @tr("Check that the same emojis appear in the same order on your other device.") : @tr("Check that {} sees the same emojis in the same order. Compare them together, in person or on a call.", Security.verify-name);
+    }
+    if Security.verify-phase == 3: HorizontalLayout {
+        alignment: center;
+        spacing: Theme.space-1;
+        for i in 4: EmojiTile {
+            emoji: Security.emojis[i];
+        }
+    }
+    if Security.verify-phase == 3: HorizontalLayout {
+        alignment: center;
+        spacing: Theme.space-1;
+        for i in 3: EmojiTile {
+            emoji: Security.emojis[i + 4];
+        }
+    }
+    if Security.verify-phase == 4: Body {
+        text: @tr("Waiting for the other side to confirm…");
+    }
+    if Security.verify-phase == 5: Body {
+        text: Security.verify-self ? @tr("This device is confirmed. It can now read your encrypted messages.") : @tr("{} is verified. Their avatar now shows a shield.", Security.verify-name);
+    }
+    if Security.verify-phase == 6: Body {
+        text: SecurityTexts.cancel-text(Security.cancel-reason);
+    }
+
+    Failure { }
+
+    if Security.verify-phase == 1: Actions {
+        Button {
+            text: @tr("Decline");
+            primary: false;
+            clicked => {
+                Security.cancel-verification();
+            }
+        }
+
+        Button {
+            text: @tr("Accept");
+            clicked => {
+                Security.accept-verification();
+            }
+        }
+    }
+    if Security.verify-phase == 2 || Security.verify-phase == 4: Actions {
+        Button {
+            text: @tr("Cancel");
+            primary: false;
+            clicked => {
+                Security.cancel-verification();
+            }
+        }
+    }
+    if Security.verify-phase == 3: Actions {
+        Button {
+            text: @tr("They don't match");
+            primary: false;
+            clicked => {
+                Security.emojis-differ();
+            }
+        }
+
+        Button {
+            text: @tr("They match");
+            clicked => {
+                Security.confirm-emojis();
+            }
+        }
+    }
+    if Security.verify-phase >= 5 || Security.verify-phase == 0: Actions {
+        Button {
+            text: @tr("Close");
+            clicked => {
+                Security.close-dialog();
+            }
+        }
+    }
+}
+
+component RecoveryKeyCard inherits VerticalLayout {
+    spacing: Theme.space-4;
+    Title {
+        text: @tr("Your recovery key");
+    }
+
+    Body {
+        text: @tr("Keep this key in a safe place, for example in a password manager or printed out. You need it to read your messages on a new device if you no longer have your other devices. It is shown only now.");
+    }
+
+    Rectangle {
+        background: Theme.background;
+        border-radius: Theme.radius-control;
+        border-width: 1px;
+        border-color: Theme.divider;
+        height: key.preferred-height + 2 * Theme.space-3;
+        key := TextInput {
+            x: Theme.space-3;
+            width: parent.width - 2 * Theme.space-3;
+            text: Security.recovery-key;
+            read-only: true;
+            wrap: word-wrap;
+            color: Theme.text-primary;
+            font-size: Theme.font-size-title;
+            font-weight: Theme.font-weight-strong;
+            selection-background-color: Theme.accent;
+            selection-foreground-color: Theme.accent-text;
+        }
+    }
+
+    if Security.save-state == 1: Body {
+        text: @tr("Saved to {}", Security.saved-path);
+    }
+    if Security.save-state == 2: Text {
+        text: @tr("The file could not be saved. Please choose another place.");
+        color: Theme.accent;
+        font-size: Theme.font-size-body;
+        wrap: word-wrap;
+    }
+
+    HorizontalLayout {
+        spacing: Theme.space-3;
+        Button {
+            text: @tr("Copy");
+            primary: false;
+            clicked => {
+                key.select-all();
+                key.copy();
+                key.clear-selection();
+            }
+        }
+
+        Button {
+            text: @tr("Save as file…");
+            primary: false;
+            clicked => {
+                Security.save-recovery-key();
+            }
+        }
+    }
+
+    Actions {
+        Button {
+            text: @tr("I have saved it");
+            clicked => {
+                Security.close-dialog();
+            }
+        }
+    }
+}
+
+component UtdCard inherits VerticalLayout {
+    spacing: Theme.space-4;
+    Title {
+        text: @tr("Why can't I read this message?");
+    }
+
+    Body {
+        text: SecurityTexts.utd-long(Security.utd-reason);
+    }
+
+    Actions {
+        Button {
+            text: @tr("Close");
+            primary: Security.session-state != 2;
+            clicked => {
+                Security.close-dialog();
+            }
+        }
+
+        if Security.session-state == 2: Button {
+            text: @tr("Confirm this device");
+            clicked => {
+                Security.verify-session();
+            }
+        }
+    }
+}
+
+component PersonCard inherits VerticalLayout {
+    spacing: Theme.space-4;
+    HorizontalLayout {
+        spacing: Theme.space-2;
+        ShieldBadge {
+            y: (parent.height - self.height) / 2;
+            size: 24px;
+            trust: Security.person-trust == 2 ? 1 : Security.person-trust == 3 ? 2 : 0;
+        }
+
+        Title {
+            text: Security.person-name;
+            horizontal-stretch: 1;
+        }
+    }
+
+    Body {
+        text: Security.person-id;
+    }
+
+    Body {
+        text: SecurityTexts.trust-text(Security.person-trust);
+    }
+
+    Failure { }
+
+    Busy { }
+
+    Actions {
+        Button {
+            text: @tr("Close");
+            primary: false;
+            clicked => {
+                Security.close-dialog();
+            }
+        }
+
+        if Security.person-trust == 1 || Security.person-trust == 3: Button {
+            text: Security.person-trust == 3 ? @tr("Verify again") : @tr("Verify");
+            enabled: !Security.busy;
+            clicked => {
+                Security.verify-person();
+            }
+        }
+    }
+}
+
+component DeviceItem inherits Rectangle {
+    in property <DeviceRow> device;
+    property <bool> editing: false;
+    private property <string> draft-name;
+    min-height: 56px;
+    HorizontalLayout {
+        cross-axis-alignment: center;
+        spacing: Theme.space-3;
+        padding-top: Theme.space-2;
+        padding-bottom: Theme.space-2;
+        ShieldBadge {
+            size: 20px;
+            trust: root.device.verified ? 1 : 0;
+        }
+
+        if !root.device.verified: Icon {
+            commands: ShieldIcons.devices;
+            size: 20px;
+        }
+
+        if !root.editing: VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: root.device.current ? @tr("{} (this device)", root.device.name) : root.device.name;
+                color: Theme.text-primary;
+                font-size: Theme.font-size-body;
+                font-weight: Theme.font-weight-strong;
+                overflow: elide;
+            }
+
+            Text {
+                text: (root.device.verified ? @tr("Confirmed") : @tr("Not confirmed")) + (root.device.last-seen != "" ? " · " + @tr("Last active {}", root.device.last-seen) : "");
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+                overflow: elide;
+            }
+        }
+        if root.editing: TextField {
+            horizontal-stretch: 1;
+            text <=> root.draft-name;
+            placeholder: @tr("Device name");
+            accepted(text) => {
+                root.editing = false;
+                Security.rename-device(root.device.id, text);
+            }
+        }
+
+        if !root.editing: Button {
+            min-height: 32px;
+            primary: false;
+            text: @tr("Rename");
+            clicked => {
+                root.draft-name = root.device.name;
+                root.editing = true;
+            }
+        }
+        if root.editing: Button {
+            min-height: 32px;
+            text: @tr("Save");
+            clicked => {
+                root.editing = false;
+                Security.rename-device(root.device.id, root.draft-name);
+            }
+        }
+        if !root.device.current && !root.editing: Button {
+            min-height: 32px;
+            primary: false;
+            text: @tr("Sign out");
+            clicked => {
+                Security.sign-out-device(root.device.id);
+            }
+        }
+    }
+}
+
+component SettingsCard inherits VerticalLayout {
+    spacing: Theme.space-4;
+    HorizontalLayout {
+        Title {
+            text: @tr("Security & devices");
+            horizontal-stretch: 1;
+        }
+
+        IconButton {
+            icon: ShieldIcons.close;
+            label: @tr("Close");
+            clicked => {
+                Security.close-dialog();
+            }
+        }
+    }
+
+    Flickable {
+        vertical-stretch: 1;
+        min-height: 200px;
+        content-height: content.preferred-height;
+        content := VerticalLayout {
+            width: parent.width;
+            spacing: Theme.space-3;
+            Text {
+                text: @tr("This device");
+                color: Theme.text-primary;
+                font-size: Theme.font-size-title;
+                font-weight: Theme.font-weight-strong;
+            }
+
+            Body {
+                text: Security.session-state == 1 ? @tr("This device is confirmed and can read your encrypted messages.") : Security.session-state == 2 ? @tr("This device is not confirmed yet, so it cannot read older encrypted messages.") : @tr("Checking…");
+            }
+
+            if Security.session-state == 2: HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: @tr("Confirm this device");
+                    clicked => {
+                        Security.verify-session();
+                    }
+                }
+            }
+
+            Text {
+                text: @tr("Message backup");
+                color: Theme.text-primary;
+                font-size: Theme.font-size-title;
+                font-weight: Theme.font-weight-strong;
+            }
+
+            Body {
+                text: Security.recovery-state == 1 ? @tr("Your messages are backed up, encrypted. With your recovery key you can read them on any new device.") : Security.recovery-state == 3 ? @tr("Your messages are backed up, but this device needs your recovery key to use the backup.") : Security.recovery-state == 2 ? @tr("Your messages are not fully backed up yet. Set up a recovery key so you do not lose them if you lose your devices.") : @tr("Checking…");
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: Theme.space-3;
+                if Security.recovery-state == 2: Button {
+                    text: @tr("Set up recovery key");
+                    enabled: !Security.busy;
+                    clicked => {
+                        Security.enable-recovery();
+                    }
+                }
+                if Security.recovery-state == 3: Button {
+                    text: @tr("Enter recovery key");
+                    clicked => {
+                        Security.show-recovery-input();
+                    }
+                }
+                if Security.recovery-state == 1: Button {
+                    text: @tr("Create new recovery key");
+                    primary: false;
+                    enabled: !Security.busy;
+                    clicked => {
+                        Security.reset-recovery-key();
+                    }
+                }
+            }
+
+            if Security.recovery-state == 1: Body {
+                text: @tr("Lost your recovery key? Create a new one; the old key then stops working.");
+            }
+
+            Failure { }
+
+            Busy { }
+
+            Text {
+                text: @tr("Your devices");
+                color: Theme.text-primary;
+                font-size: Theme.font-size-title;
+                font-weight: Theme.font-weight-strong;
+            }
+
+            Body {
+                text: @tr("Devices where you are signed in. Sign out devices you do not know or no longer use.");
+            }
+
+            for device in Security.devices: DeviceItem {
+                device: device;
+            }
+
+            if Security.devices.length > 1: HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: @tr("Sign out all other devices");
+                    primary: false;
+                    clicked => {
+                        Security.sign-out-others();
+                    }
+                }
+            }
+        }
+    }
+}
+
+component PasswordCard inherits VerticalLayout {
+    spacing: Theme.space-4;
+    Title {
+        text: @tr("Enter your password");
+    }
+
+    Body {
+        text: @tr("To sign out other devices, please enter the password of your account.");
+    }
+
+    pw := TextField {
+        placeholder: @tr("Password");
+        password: true;
+        accepted(text) => {
+            Security.submit-password(text);
+            self.text = "";
+        }
+    }
+
+    Failure { }
+
+    Busy { }
+
+    Actions {
+        Button {
+            text: @tr("Cancel");
+            primary: false;
+            clicked => {
+                pw.text = "";
+                Security.open-settings();
+            }
+        }
+
+        Button {
+            text: @tr("Sign out");
+            enabled: pw.text != "" && !Security.busy;
+            clicked => {
+                Security.submit-password(pw.text);
+                pw.text = "";
+            }
+        }
+    }
+}
+
+// All encryption dialogs, drawn over the window while `Security.dialog` is set.
+export component SecurityDialogs inherits Rectangle {
+    visible: Security.dialog != 0;
+    background: Security.dialog != 0 ? Theme.text-primary.with-alpha(0.45) : transparent;
+    // Swallow clicks on the dimmed background.
+    if Security.dialog != 0: TouchArea { }
+    if Security.dialog != 0: Rectangle {
+        width: min(parent.width - 2 * Theme.space-4, Security.dialog == 7 ? 560px : 460px);
+        height: Security.dialog == 7 ? min(parent.height - 2 * Theme.space-6, 680px) : min(parent.height - 2 * Theme.space-6, card.preferred-height);
+        background: Theme.surface;
+        border-radius: Theme.radius-bubble;
+        border-width: 1px;
+        border-color: Theme.divider;
+        clip: true;
+        card := VerticalLayout {
+            padding: Theme.space-6;
+            if Security.dialog == 1: VerifySessionCard { }
+            if Security.dialog == 2: RecoveryInputCard { }
+            if Security.dialog == 3: VerificationCard { }
+            if Security.dialog == 4: RecoveryKeyCard { }
+            if Security.dialog == 5: UtdCard { }
+            if Security.dialog == 6: PersonCard { }
+            if Security.dialog == 7: SettingsCard { }
+            if Security.dialog == 8: PasswordCard { }
+        }
+    }
+}
