@@ -10,6 +10,7 @@ import { MediaText } from "message_parts.slint";
 import { Texts } from "timeline.slint";
 import { Ticks } from "chat_list.slint";
 import { AppState } from "state.slint";
+import { Reveal } from "motion.slint";
 import { TimelineRow, ThreadRow } from "models.slint";
 
 export global ThreadTexts {
@@ -440,21 +441,35 @@ component ThreadComposer inherits Rectangle {
     }
 }
 
-export component ThreadPanel inherits Rectangle {
+export component ThreadPanel inherits Reveal {
     // Replaces the chat: show the back button.
     in property <bool> narrow;
+    // Which part is shown; it stays while the panel fades out.
+    property <int> mode: AppState.thread-panel;
+    property <int> shown-mode: 1;
+    changed mode => {
+        if root.mode != 0 {
+            root.shown-mode = root.mode;
+        }
+    }
+    init => {
+        if root.mode != 0 {
+            root.shown-mode = root.mode;
+        }
+    }
     background: Theme.background;
+    duration: Theme.motion-fast;
     VerticalLayout {
         PanelHeader {
             narrow: root.narrow;
         }
 
-        if AppState.thread-panel == 1: ThreadList {
+        if root.shown-mode == 1: ThreadList {
             vertical-stretch: 1;
         }
-        if AppState.thread-panel == 2: ThreadMessages {
+        if root.shown-mode == 2: ThreadMessages {
             vertical-stretch: 1;
         }
-        if AppState.thread-panel == 2: ThreadComposer { }
+        if root.shown-mode == 2: ThreadComposer { }
     }
 }

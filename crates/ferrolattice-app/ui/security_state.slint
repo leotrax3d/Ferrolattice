@@ -62,6 +62,14 @@ export global Security {
     in-out property <string> person-name;
     in-out property <string> person-id;
     in-out property <int> person-trust: 0;
+    in-out property <string> person-initials;
+    in-out property <int> person-color-index: 0;
+    in-out property <image> person-avatar;
+    in-out property <bool> person-has-avatar: false;
+    // The person is the other side of the open direct chat (no "send message").
+    in-out property <bool> person-is-partner: false;
+    // The user ignores this person.
+    in-out property <bool> person-ignored: false;
 
     // The other person of the open direct chat ("" if none).
     in-out property <string> partner-id;

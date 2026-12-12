@@ -102,6 +102,9 @@ export global Errors {
         if code == 53 {
             return @tr("The change could not be saved. Please try again.");
         }
+        if code == 54 {
+            return @tr("The search did not work. Please try again.");
+        }
         return @tr("Something went wrong. Please try again.");
     }
 }

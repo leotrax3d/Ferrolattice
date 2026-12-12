@@ -36,6 +36,7 @@ pub fn code(error: UserError) -> i32 {
         UserError::ChatCreateFailed => 51,
         UserError::UserSearchFailed => 52,
         UserError::ChatChangeFailed => 53,
+        UserError::SearchFailed => 54,
         // `UserError` is non-exhaustive: new kinds show the generic text.
         _ => 99,
     }

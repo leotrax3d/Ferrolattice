@@ -4,14 +4,17 @@
 import { Theme } from "globals.slint";
 
 // Fades (and optionally slides up) its content in once, right after it was
-// created. Use it inside an `if`, so it is created when the thing opens.
-// There is no close animation: closing removes the element at once.
+// created, and out again when `open` turns false. Use it inside an `if` that
+// is driven by a `Latch`, so the content stays alive during the fade-out.
 export component Reveal inherits Rectangle {
-    // The content starts this far below its final position.
+    // The content starts (and ends, when closing) this far below its final
+    // position.
     in property <length> slide: 0px;
     in property <duration> duration: Theme.motion-medium;
+    // false starts the fade-out.
+    in property <bool> open: true;
     property <bool> shown: false;
-    opacity: root.shown ? 1.0 : 0.0;
+    opacity: root.shown && root.open ? 1.0 : 0.0;
     animate opacity {
         duration: root.duration;
         easing: cubic-bezier(0.2, 0, 0, 1);
@@ -19,7 +22,7 @@ export component Reveal inherits Rectangle {
     Rectangle {
         width: parent.width;
         height: parent.height;
-        y: root.shown ? 0px : root.slide;
+        y: root.shown && root.open ? 0px : root.slide;
         animate y {
             duration: root.duration;
             easing: cubic-bezier(0.2, 0, 0, 1);
@@ -33,6 +36,28 @@ export component Reveal inherits Rectangle {
         running: !root.shown;
         triggered => {
             root.shown = true;
+        }
+    }
+}
+
+// Keeps something alive for the length of its fade-out: `alive` is true while
+// `open` is, and for `hold` after it turned false. Drive `if latch.alive:`
+// with it and hand `open` to the `Reveal` inside.
+export component Latch inherits Rectangle {
+    in property <bool> open: false;
+    in property <duration> hold: Theme.motion-fast;
+    out property <bool> alive: root.open || root.closing;
+    property <bool> closing: false;
+    width: 0px;
+    height: 0px;
+    changed open => {
+        root.closing = !root.open;
+    }
+    Timer {
+        interval: root.hold + 30ms;
+        running: root.closing;
+        triggered => {
+            root.closing = false;
         }
     }
 }

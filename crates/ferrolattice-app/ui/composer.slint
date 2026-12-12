@@ -129,9 +129,12 @@ component RecordingBar inherits Rectangle {
 }
 
 export component Composer inherits Rectangle {
+    // Brief glow behind the send button after sending.
+    property <bool> flash: false;
     // Enter sends, Shift+Enter inserts a new line.
     function submit() {
         if (input.text != "") {
+            root.flash = true;
             let text = input.text;
             input.text = "";
             AppState.send(text);
@@ -281,6 +284,29 @@ export component Composer inherits Rectangle {
                             AppState.start-recording();
                         }
                     }
+                }
+            }
+
+            // Send feedback: a soft accent circle that lights up and fades.
+            Rectangle {
+                x: parent.width - Theme.space-3 - 40px;
+                y: parent.height - Theme.space-2 - 42px;
+                width: 40px;
+                height: 40px;
+                border-radius: 20px;
+                background: Theme.accent;
+                opacity: root.flash && !AppState.reduced-motion ? 0.4 : 0.0;
+                animate opacity {
+                    duration: Theme.motion-medium;
+                    easing: cubic-bezier(0.2, 0, 0, 1);
+                }
+            }
+
+            Timer {
+                interval: 110ms;
+                running: root.flash;
+                triggered => {
+                    root.flash = false;
                 }
             }
 

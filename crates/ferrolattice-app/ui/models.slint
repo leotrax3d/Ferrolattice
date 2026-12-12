@@ -49,6 +49,15 @@ export struct EmojiRow {
     e7: string,
 }
 
+// A person who has read up to a message (small avatar under the message).
+export struct ReaderChip {
+    name: string,
+    initials: string,
+    color-index: int,
+    avatar: image,
+    has-avatar: bool,
+}
+
 export struct TimelineRow {
     // 0 message, 1 date divider, 2 system line, 3 start of the chat
     kind: int,
@@ -118,6 +127,10 @@ export struct TimelineRow {
     reply-media: int,
     reply-event-id: string,
     reactions: [ReactionChip],
+    // Group chats: the first people whose read receipt is on this message
+    // (at most 3), and how many more there are.
+    readers: [ReaderChip],
+    readers-more: int,
 
     // ---- Threads ----
     // Replies of the thread this message starts; 0 if it starts none.
@@ -191,4 +204,19 @@ export struct ThreadRow {
     // 0 shows `time` as is, 1 shows "Yesterday".
     time-kind: int,
     unread: bool,
+}
+
+// A message found by the search in the open chat.
+export struct SearchRow {
+    // Event ID of the message.
+    id: string,
+    sender: string,
+    initials: string,
+    color-index: int,
+    avatar: image,
+    has-avatar: bool,
+    text: string,
+    // Date and time of the message.
+    time: string,
+    own: bool,
 }

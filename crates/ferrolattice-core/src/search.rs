@@ -158,7 +158,11 @@ mod tests {
         assert_eq!(hit.sender.user_id, "@bob:x.org");
         assert!(!hit.is_own);
         assert_eq!(hit.timestamp_ms, 1_700_000_000_000);
-        assert!(hit_from_json(EVENT, "@bob:x.org", "cake").expect("hit").is_own);
+        assert!(
+            hit_from_json(EVENT, "@bob:x.org", "cake")
+                .expect("hit")
+                .is_own
+        );
         assert!(hit_from_json(EVENT, "@me:x.org", "pizza").is_none());
     }
 

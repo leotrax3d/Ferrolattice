@@ -316,7 +316,7 @@ impl Ui {
         }
     }
 
-    fn find_quote(&mut self, event_id: &str, pages_left: u8) {
+    pub(super) fn find_quote(&mut self, event_id: &str, pages_left: u8) {
         let Some(index) = self
             .timeline
             .model

@@ -8,6 +8,7 @@ import { Bubble, ChatWallpaper, UnreadBadge } from "components.slint";
 import { LinkCard, MentionTag } from "people_parts.slint";
 import { PictureBlock, VoiceBlock, FileBlock, ReplyQuote, ReactionRow } from "message_parts.slint";
 import { QuickReactions } from "overlays.slint";
+import { Reveal, Latch } from "motion.slint";
 import { Avatar, Icon, Icons, Spinner } from "controls.slint";
 import { Ticks } from "chat_list.slint";
 import { AppState } from "state.slint";
@@ -119,11 +120,13 @@ component TimelineRowView inherits Rectangle {
     property <bool> entered: true;
     opacity: root.entered ? 1.0 : 0.0;
     animate opacity {
-        duration: Theme.motion-medium;
+        duration: root.item.outgoing ? Theme.motion-slow : Theme.motion-medium;
         easing: cubic-bezier(0.2, 0, 0, 1);
     }
     init => {
-        if root.index == AppState.timeline.length - 1 && AppState.at-bottom && root.item.kind == 0 {
+        // Own message just sent (local echo): always rises in. Others: only
+        // if the user is at the bottom, and not while a chat is opening.
+        if root.index == AppState.timeline.length - 1 && root.item.kind == 0 && !AppState.opening && ((root.item.outgoing && root.item.send-state == 1) || AppState.at-bottom) {
             root.fresh = true;
             root.entered = false;
         }
@@ -260,9 +263,10 @@ component TimelineRowView inherits Rectangle {
                 duration: root.swipe > 0px ? 0ms : Theme.motion-medium;
                 easing: cubic-bezier(0.2, 0.9, 0.3, 1);
             }
-            y: root.entered ? 0px : root.item.outgoing ? 3 * Theme.motion-distance : Theme.motion-distance;
+            // Own messages rise from the composer below, others slide in a little.
+            y: root.entered ? 0px : root.item.outgoing ? 5 * Theme.motion-distance : Theme.motion-distance;
             animate y {
-                duration: Theme.motion-medium;
+                duration: root.item.outgoing ? Theme.motion-slow : Theme.motion-medium;
                 easing: cubic-bezier(0.2, 0, 0, 1);
             }
             padding-left: Theme.space-4 + Theme.bubble-tail-width;
@@ -359,13 +363,31 @@ component TimelineRowView inherits Rectangle {
                             tail: root.item.first-in-group;
                             VerticalLayout {
                                 spacing: 2px;
-                                if root.item.show-sender && root.item.first-in-group: Text {
-                                    text: root.item.sender;
-                                    color: Theme.accent.mix(Theme.text-primary, root.item.color-index * 0.06);
-                                    font-size: Theme.font-size-caption;
-                                    font-weight: Theme.font-weight-strong;
-                                    overflow: elide;
+                                // The sender's name opens their profile.
+                                if root.item.show-sender && root.item.first-in-group: Rectangle {
+                                    preferred-width: name-text.preferred-width;
                                     max-width: root.max-text-width;
+                                    height: name-text.preferred-height;
+                                    accessible-role: button;
+                                    accessible-label: @tr("Profile of {}", root.item.sender);
+                                    accessible-action-default => {
+                                        Security.person-clicked(root.item.id);
+                                    }
+                                    name-text := Text {
+                                        width: parent.width;
+                                        text: root.item.sender;
+                                        color: Theme.accent.mix(Theme.text-primary, root.item.color-index * 0.06);
+                                        font-size: Theme.font-size-caption;
+                                        font-weight: Theme.font-weight-strong;
+                                        overflow: elide;
+                                    }
+
+                                    TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            Security.person-clicked(root.item.id);
+                                        }
+                                    }
                                 }
                                 if root.item.mentions-me && !root.item.outgoing: MentionTag { }
                                 if root.item.reply-kind > 0: ReplyQuote {
@@ -566,6 +588,30 @@ component TimelineRowView inherits Rectangle {
                     }
                 }
             }
+            // Group chats: small pictures of the people who have read up to here.
+            if root.item.kind == 0 && root.item.readers.length > 0: HorizontalLayout {
+                alignment: root.item.outgoing ? end : start;
+                padding-left: root.item.outgoing ? 0px : (root.group ? 40px : 0px);
+                padding-top: 2px;
+                spacing: 2px;
+                height: 22px;
+                accessible-role: text;
+                accessible-label: @tr("Read by {n} person" | "Read by {n} people" % (root.item.readers.length + root.item.readers-more));
+                for reader in root.item.readers: Avatar {
+                    size: 16px;
+                    y: 2px;
+                    source: reader.avatar;
+                    has-image: reader.has-avatar;
+                    initials: reader.initials;
+                    color-index: reader.color-index;
+                }
+                if root.item.readers-more > 0: Text {
+                    text: "+" + root.item.readers-more;
+                    color: Theme.text-secondary;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+            }
         }
     }
 }
@@ -574,6 +620,14 @@ export component Timeline inherits Rectangle {
     // The ListView only knows the heights of rows it has laid out, so the
     // bottom moves while it settles: scroll to the bottom a few times.
     property <int> settle: 0;
+    // A freshly opened chat stays invisible until it sits at the newest
+    // message, so it never shows scrolling from the top.
+    property <bool> revealed: true;
+    property <int> open-tok: AppState.open-token;
+    changed open-tok => {
+        root.revealed = false;
+        AppState.opening = true;
+    }
     function to-bottom() {
         if (lv.content-height > lv.height) {
             lv.content-y = lv.height - lv.content-height;
@@ -597,6 +651,11 @@ export component Timeline inherits Rectangle {
 
     lv := ListView {
         vertical-scrollbar-policy: always-off;
+        opacity: root.revealed ? 1.0 : 0.0;
+        animate opacity {
+            duration: Theme.motion-fast;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
         for row[i] in AppState.timeline: TimelineRowView {
             item: row;
             index: i;
@@ -639,26 +698,62 @@ export component Timeline inherits Rectangle {
         }
     }
 
-    if !AppState.at-bottom && root.settle == 0: Rectangle {
+    // Shows the chat once the scrolling to the newest message has settled
+    // (or after a short while if nothing arrives).
+    Timer {
+        interval: 60ms;
+        running: !root.revealed && root.settle == 0;
+        triggered => {
+            root.revealed = true;
+            AppState.opening = false;
+        }
+    }
+
+    // Round "scroll down" button above the composer; fades and slides in
+    // while the user is scrolled away from the newest message, with the
+    // number of messages that arrived meanwhile.
+    property <bool> button-open: !AppState.at-bottom && root.settle == 0 && root.revealed;
+    button-latch := Latch {
+        open: root.button-open;
+    }
+
+    if button-latch.alive: Reveal {
+        open: root.button-open;
+        slide: 2 * Theme.motion-distance;
+        duration: Theme.motion-fast;
         width: 44px;
         height: 44px;
         x: parent.width - self.width - Theme.space-4;
         y: parent.height - self.height - Theme.space-4;
-        border-radius: 22px;
-        background: Theme.surface;
-        border-color: Theme.divider;
-        border-width: 1px;
-        accessible-role: button;
-        accessible-label: @tr("Jump to latest message");
-        accessible-action-default => { AppState.scroll-token += 1; }
-        Icon { commands: Icons.chevron-down; size: 24px; }
+        Rectangle {
+            border-radius: 22px;
+            background: Theme.surface;
+            border-color: Theme.divider;
+            border-width: 1px;
+            accessible-role: button;
+            accessible-label: AppState.messages-below > 0 ? @tr("Jump to latest message ({n} new)" | "Jump to latest message ({n} new)" % AppState.messages-below) : @tr("Jump to latest message");
+            accessible-action-default => {
+                AppState.scroll-token += 1;
+            }
+            Icon {
+                commands: Icons.arrow-down;
+                size: 24px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+            }
+
+            btn-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    AppState.scroll-token += 1;
+                }
+            }
+        }
+
         if AppState.messages-below > 0: UnreadBadge {
+            x: parent.width - self.width + 6px;
             y: -10px;
             text: AppState.messages-below > 99 ? "99+" : "" + AppState.messages-below;
-        }
-        TouchArea {
-            mouse-cursor: pointer;
-            clicked => { AppState.scroll-token += 1; }
         }
     }
 

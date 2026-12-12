@@ -99,6 +99,69 @@ pub struct TimelineMeta {
     pub media_source: Option<String>,
     /// Event ID of the message if it starts a thread.
     pub thread_root: Option<String>,
+    /// Users whose read receipt is on this message (without the sender).
+    pub read_by: Vec<String>,
+    /// `send-state` the converter produced, and the one the row shows now.
+    pub base_tick: i32,
+    pub tick: i32,
+    /// "+N" shown after the readers.
+    pub readers_more: i32,
+    /// The readers shown under the row: (user ID, picture was available).
+    pub readers_shown: Vec<(String, bool)>,
+}
+
+impl TimelineMeta {
+    /// Meta of a divider or system line.
+    fn other() -> Self {
+        Self {
+            message: None,
+            avatar_url: None,
+            media_source: None,
+            thread_root: None,
+            read_by: Vec::new(),
+            base_tick: 0,
+            tick: 0,
+            readers_more: 0,
+            readers_shown: Vec::new(),
+        }
+    }
+}
+
+/// What the read receipts of a timeline say about one message.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Receipt {
+    /// `send-state` to show: an own, sent message becomes 3 (read) once
+    /// anybody but the sender has a receipt on it or on a later message.
+    pub tick: i32,
+    /// The people whose receipt sits on this very message (without the
+    /// sender and the user).
+    pub readers: Vec<String>,
+}
+
+/// Receipts for all items (`None` for dividers and system lines).
+pub fn plan_receipts(meta: &[TimelineMeta], own: &str) -> Vec<Option<Receipt>> {
+    let mut seen_reader = false;
+    let mut plan: Vec<Option<Receipt>> = meta
+        .iter()
+        .rev()
+        .map(|m| {
+            let (sender, outgoing) = m.message.as_ref()?;
+            let readers: Vec<String> = m
+                .read_by
+                .iter()
+                .filter(|user| user.as_str() != own && user != &sender)
+                .cloned()
+                .collect();
+            seen_reader |= !readers.is_empty();
+            let tick = match m.base_tick {
+                0 if *outgoing && seen_reader => 3,
+                other => other,
+            };
+            Some(Receipt { tick, readers })
+        })
+        .collect();
+    plan.reverse();
+    plan
 }
 
 /// One or two capital letters from a name.
@@ -284,6 +347,8 @@ fn blank_row(item: &TimelineItem) -> TimelineRow {
         reply_media: 0,
         reply_event_id: SharedString::new(),
         reactions: ModelRc::default(),
+        readers: ModelRc::default(),
+        readers_more: 0,
         thread_replies: 0,
         thread_unread: false,
         mentions_me: false,
@@ -403,7 +468,7 @@ fn message_row(base: TimelineRow, m: &MessageItem, group: bool, avatars: &Avatar
         text_kind,
         time: format::clock(m.timestamp_ms).into(),
         outgoing: m.is_own,
-        send_state: send_state(m.send_state, !m.read_by.is_empty()),
+        send_state: send_state(m.send_state, m.is_own && !m.read_by.is_empty()),
         show_sender: group && !m.is_own,
         transaction_id: m.transaction_id.clone().unwrap_or_default().into(),
         utd_reason,
@@ -490,6 +555,11 @@ pub fn timeline_row(
                     _ => None,
                 },
                 thread_root: m.event_id.clone().filter(|_| m.thread_replies > 0),
+                read_by: m.read_by.clone(),
+                base_tick: send_state(m.send_state, false),
+                tick: send_state(m.send_state, m.is_own && !m.read_by.is_empty()),
+                readers_more: 0,
+                readers_shown: Vec::new(),
             },
         ),
         TimelineItemKind::DateDivider { timestamp_ms } => {
@@ -505,12 +575,7 @@ pub fn timeline_row(
                     text: format::date(*timestamp_ms).into(),
                     ..base
                 },
-                TimelineMeta {
-                    message: None,
-                    avatar_url: None,
-                    media_source: None,
-                    thread_root: None,
-                },
+                TimelineMeta::other(),
             )
         }
         TimelineItemKind::StateChange(s) => {
@@ -523,23 +588,10 @@ pub fn timeline_row(
                     sender: who.into(),
                     ..base
                 },
-                TimelineMeta {
-                    message: None,
-                    avatar_url: None,
-                    media_source: None,
-                    thread_root: None,
-                },
+                TimelineMeta::other(),
             )
         }
-        TimelineItemKind::TimelineStart => (
-            TimelineRow { kind: 3, ..base },
-            TimelineMeta {
-                message: None,
-                avatar_url: None,
-                media_source: None,
-                thread_root: None,
-            },
-        ),
+        TimelineItemKind::TimelineStart => (TimelineRow { kind: 3, ..base }, TimelineMeta::other()),
         // The read marker and future kinds show as a small line.
         _ => (
             TimelineRow {
@@ -547,12 +599,7 @@ pub fn timeline_row(
                 system_kind: 20,
                 ..base
             },
-            TimelineMeta {
-                message: None,
-                avatar_url: None,
-                media_source: None,
-                thread_root: None,
-            },
+            TimelineMeta::other(),
         ),
     }
 }
@@ -672,5 +719,65 @@ mod tests {
         let a = color_index("!room:example.org");
         assert_eq!(a, color_index("!room:example.org"));
         assert!((0..8).contains(&a));
+    }
+}
+
+#[cfg(test)]
+mod receipt_tests {
+    use super::*;
+
+    fn message(sender: &str, outgoing: bool, base_tick: i32, read_by: &[&str]) -> TimelineMeta {
+        TimelineMeta {
+            message: Some((sender.to_owned(), outgoing)),
+            avatar_url: None,
+            media_source: None,
+            thread_root: None,
+            read_by: read_by.iter().map(|u| (*u).to_owned()).collect(),
+            base_tick,
+            tick: base_tick,
+            readers_more: 0,
+            readers_shown: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_receipt_marks_everything_before_it_as_read() {
+        let meta = vec![
+            message("@me:x", true, 0, &[]),
+            message("@bob:x", false, 0, &[]),
+            message("@me:x", true, 0, &["@bob:x"]),
+            message("@me:x", true, 0, &[]),
+        ];
+        let plan = plan_receipts(&meta, "@me:x");
+        let ticks: Vec<_> = plan.iter().map(|p| p.as_ref().map(|r| r.tick)).collect();
+        // The newest own message is not read yet; the ones up to the receipt are.
+        assert_eq!(ticks, [Some(3), Some(0), Some(3), Some(0)]);
+        assert_eq!(
+            plan[2].as_ref().map(|r| r.readers.clone()),
+            Some(vec!["@bob:x".to_owned()])
+        );
+    }
+
+    #[test]
+    fn own_receipts_do_not_count_and_sending_stays_a_clock() {
+        let meta = vec![
+            message("@me:x", true, 1, &[]),
+            message("@bob:x", false, 0, &["@me:x"]),
+            message("@me:x", true, 0, &["@bob:x"]),
+        ];
+        let plan = plan_receipts(&meta, "@me:x");
+        assert_eq!(plan[0].as_ref().map(|r| r.tick), Some(1));
+        assert_eq!(
+            plan[1].as_ref().map(|r| (r.tick, r.readers.len())),
+            Some((0, 0))
+        );
+        assert_eq!(plan[2].as_ref().map(|r| r.tick), Some(3));
+    }
+
+    #[test]
+    fn non_messages_have_no_receipt() {
+        let mut divider = message("@me:x", true, 0, &[]);
+        divider.message = None;
+        assert_eq!(plan_receipts(&[divider], "@me:x"), [None]);
     }
 }

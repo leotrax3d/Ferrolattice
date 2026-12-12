@@ -18,7 +18,7 @@ use ferrolattice_core::{
 use slint::{ComponentHandle as _, Model as _, ModelRc, SharedString, VecModel, Weak};
 
 use crate::{
-    AppState, MainWindow, RoomRow, TimelineRow,
+    AppState, MainWindow, ReaderChip, RoomRow, TimelineRow,
     convert::{self, Avatars, RoomMeta, TimelineMeta},
     errors,
     lists::{ListState, Touched},
@@ -32,6 +32,7 @@ mod links;
 mod media_actions;
 mod people;
 mod profile;
+mod search;
 mod security;
 mod spaces;
 mod threads;
@@ -91,6 +92,7 @@ pub struct Ui {
     spaces: spaces::SpacesState,
     threads: threads::ThreadsState,
     people: people::PeopleState,
+    search: search::SearchState,
 }
 
 /// Creates the state, hooks the models into the window and installs all
@@ -128,9 +130,11 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
         spaces: spaces::SpacesState::default(),
         threads: threads::ThreadsState::new(),
         people: people::PeopleState::default(),
+        search: search::SearchState::default(),
     };
     ui.people.attach(&window.global::<crate::People>());
     ui.spaces.attach(&app);
+    ui.search.attach(&app);
     ui.threads.attach(&app);
     UI.with(|cell| *cell.borrow_mut() = Some(ui));
     install_callbacks(&app);
@@ -139,6 +143,7 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
     chat_list::install_callbacks(&app);
     spaces::install_callbacks(&app);
     threads::install_callbacks(&app);
+    search::install_callbacks(&app);
     security::install_callbacks(window);
     people::install(window);
     media_actions::install(&app);
@@ -299,6 +304,7 @@ impl Ui {
         };
         self.draft_leave();
         self.people_room_changed();
+        self.search_room_changed();
         self.stop_typing();
         self.pause_auto_read = false;
         self.hold_read_row = false;
@@ -311,6 +317,7 @@ impl Ui {
         self.app(|a| {
             a.set_messages_below(0);
             a.set_at_bottom(true);
+            a.set_open_token(a.get_open_token().wrapping_add(1));
             a.set_selected_room_id(id.into());
             a.set_chat_open(true);
             a.set_invite_open(row.invite);
@@ -341,6 +348,7 @@ impl Ui {
     fn close_room(&mut self) {
         self.draft_leave();
         self.people_room_changed();
+        self.search_room_changed();
         self.stop_typing();
         self.hold_read_row = false;
         self.reset_media();
@@ -770,6 +778,7 @@ impl Ui {
         if reset {
             self.refresh_groups(0, self.timeline.meta.len());
         }
+        self.refresh_receipts();
         self.flush_link_requests();
         self.after_room_timeline(thread_touched);
         if reset || incoming > 0 {
@@ -780,6 +789,10 @@ impl Ui {
                     a.get_messages_below().saturating_add(incoming)
                 });
             });
+        }
+        if reset {
+            // The chat stays hidden until it sits at the newest message.
+            self.app(|a| a.set_open_token(a.get_open_token().wrapping_add(1)));
         }
         if reset || (at_bottom && at_end) {
             self.app(|a| a.set_scroll_token(a.get_scroll_token().wrapping_add(1)));
@@ -811,6 +824,97 @@ impl Ui {
                 row.last_in_group = last;
                 self.timeline.model.set_row_data(i, row);
             }
+        }
+    }
+
+    /// Read ticks and reader pictures from the read receipts: a message is
+    /// read when anybody (but the sender) has a receipt on it or on a later
+    /// message; in group chats the people whose receipt sits on a message
+    /// are shown under it (three at most, then "+N").
+    fn refresh_receipts(&mut self) {
+        let own = self.account.clone().unwrap_or_default();
+        let group = self.group;
+        let plan = convert::plan_receipts(&self.timeline.meta, &own);
+        for (i, receipt) in plan.into_iter().enumerate() {
+            let Some(receipt) = receipt else { continue };
+            let shown: Vec<(String, bool)> = if group {
+                receipt
+                    .readers
+                    .iter()
+                    .take(3)
+                    .map(|user| (user.clone(), self.reader_image(user).is_some()))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let more = if group {
+                i32::try_from(receipt.readers.len().saturating_sub(3)).unwrap_or(i32::MAX)
+            } else {
+                0
+            };
+            let meta = &self.timeline.meta[i];
+            if meta.tick == receipt.tick && meta.readers_shown == shown && meta.readers_more == more
+            {
+                continue;
+            }
+            let Some(mut row) = self.timeline.model.row_data(i) else {
+                continue;
+            };
+            row.send_state = receipt.tick;
+            row.readers_more = more;
+            let chips: Vec<ReaderChip> = shown
+                .iter()
+                .map(|(user, _)| self.reader_chip(user))
+                .collect();
+            row.readers = ModelRc::new(VecModel::from(chips));
+            let meta = &mut self.timeline.meta[i];
+            meta.tick = receipt.tick;
+            meta.readers_more = more;
+            meta.readers_shown = shown;
+            self.timeline.model.set_row_data(i, row);
+        }
+    }
+
+    /// The picture of a person from the latest message they sent here, else
+    /// from the people lists.
+    fn reader_image(&self, user_id: &str) -> Option<slint::Image> {
+        self.reader_user(user_id)
+            .and_then(|(_, url)| self.avatars.get(url.as_deref()))
+    }
+
+    /// Name and picture URL of a person.
+    fn reader_user(&self, user_id: &str) -> Option<(String, Option<String>)> {
+        let index = self.timeline.meta.iter().rposition(|m| {
+            m.message
+                .as_ref()
+                .is_some_and(|(sender, _)| sender == user_id)
+        });
+        if let Some(index) = index {
+            let name = self.timeline.model.row_data(index)?.sender.to_string();
+            return Some((name, self.timeline.meta[index].avatar_url.clone()));
+        }
+        self.known_user(user_id)
+            .map(|user| (convert::user_name(&user), user.avatar_url))
+    }
+
+    fn reader_chip(&self, user_id: &str) -> ReaderChip {
+        let (name, url) = self.reader_user(user_id).unwrap_or_else(|| {
+            (
+                convert::user_name(&UserRef {
+                    user_id: user_id.to_owned(),
+                    display_name: None,
+                    avatar_url: None,
+                }),
+                None,
+            )
+        });
+        let image = self.avatars.get(url.as_deref());
+        ReaderChip {
+            initials: convert::initials(&name).into(),
+            color_index: convert::color_index(user_id),
+            has_avatar: image.is_some(),
+            avatar: image.unwrap_or_default(),
+            name: name.into(),
         }
     }
 
@@ -866,6 +970,7 @@ impl Ui {
                 self.timeline.model.set_row_data(i, row);
             }
         }
+        self.refresh_receipts();
         self.thread_avatar_loaded(mxc, &image);
         self.people_avatar_loaded(mxc);
         self.refresh_space_avatars();

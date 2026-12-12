@@ -7,7 +7,7 @@ import { Avatar, Button, Icon, IconButton, Icons, Spinner, TextField } from "con
 import { AppState } from "state.slint";
 import { TimelineRow } from "models.slint";
 import { EmojiGlyph } from "emoji_image.slint";
-import { Reveal } from "motion.slint";
+import { Latch, Reveal } from "motion.slint";
 import { Security } from "security_state.slint";
 import { VideoViewer } from "video.slint";
 
@@ -217,11 +217,13 @@ component MenuEntry inherits Rectangle {
 }
 
 component ContextMenu inherits Rectangle {
+    in property <bool> open: true;
     property <TimelineRow> msg: AppState.timeline[AppState.menu-index];
     property <length> panel-width: 230px;
     property <length> panel-height: (root.msg.event-id != "" ? 48px : 0px) + panel.preferred-height + 8px;
     // Dismiss on a click anywhere else.
     TouchArea {
+        enabled: root.open;
         pointer-event(e) => {
             if e.kind == PointerEventKind.down {
                 AppState.menu-open = false;
@@ -230,6 +232,7 @@ component ContextMenu inherits Rectangle {
     }
 
     Reveal {
+        open: root.open;
         x: clamp(AppState.menu-x, 8px, root.width - 238px);
         y: clamp(AppState.menu-y, 8px, root.height - root.panel-height - 8px);
         width: root.panel-width;
@@ -856,9 +859,13 @@ component PickerLayer inherits Rectangle {
 
 // Drop-down menu of the chat list header (1), chat header (2) or room row (3).
 component PopupMenu inherits Rectangle {
+    in property <bool> open: true;
+    // The menu that was open last: the entries stay while it fades out.
+    in property <int> kind: 1;
     property <length> panel-width: 220px;
     // Dismiss on a click anywhere else.
     TouchArea {
+        enabled: root.open;
         pointer-event(e) => {
             if e.kind == PointerEventKind.down {
                 AppState.popup-menu = 0;
@@ -867,7 +874,8 @@ component PopupMenu inherits Rectangle {
     }
 
     Reveal {
-        x: clamp(AppState.popup-x - (AppState.popup-menu == 3 ? 0px : root.panel-width), Theme.space-2, root.width - root.panel-width - Theme.space-2);
+        open: root.open;
+        x: clamp(AppState.popup-x - (root.kind == 3 ? 0px : root.panel-width), Theme.space-2, root.width - root.panel-width - Theme.space-2);
         y: clamp(AppState.popup-y, Theme.space-2, root.height - self.height - Theme.space-2);
         width: root.panel-width;
         height: panel.preferred-height;
@@ -881,7 +889,7 @@ component PopupMenu inherits Rectangle {
             preferred-height: entries.preferred-height + 2 * Theme.space-1;
             entries := VerticalLayout {
                 padding: Theme.space-1;
-                if AppState.popup-menu == 1: MenuEntry {
+                if root.kind == 1: MenuEntry {
                     icon: MenuIcons.settings;
                     text: @tr("Settings");
                     clicked => {
@@ -889,7 +897,7 @@ component PopupMenu inherits Rectangle {
                         AppState.open-settings();
                     }
                 }
-                if AppState.popup-menu == 1: MenuEntry {
+                if root.kind == 1: MenuEntry {
                     icon: MenuIcons.shield;
                     text: @tr("Security & devices");
                     clicked => {
@@ -897,7 +905,7 @@ component PopupMenu inherits Rectangle {
                         Security.open-settings();
                     }
                 }
-                if AppState.popup-menu == 1: MenuEntry {
+                if root.kind == 1: MenuEntry {
                     icon: MenuIcons.logout;
                     text: @tr("Log out");
                     clicked => {
@@ -905,7 +913,7 @@ component PopupMenu inherits Rectangle {
                         AppState.logout();
                     }
                 }
-                if AppState.popup-menu == 2: MenuEntry {
+                if root.kind == 2: MenuEntry {
                     icon: AppState.room-muted ? Icons.bell : Icons.mute;
                     text: AppState.room-muted ? @tr("Unmute chat") : @tr("Mute chat");
                     clicked => {
@@ -913,7 +921,7 @@ component PopupMenu inherits Rectangle {
                         AppState.toggle-mute();
                     }
                 }
-                if AppState.popup-menu == 2: MenuEntry {
+                if root.kind == 2: MenuEntry {
                     icon: Icons.tick;
                     text: @tr("Mark as read");
                     clicked => {
@@ -921,7 +929,7 @@ component PopupMenu inherits Rectangle {
                         AppState.set-room-unread(AppState.selected-room-id, false);
                     }
                 }
-                if AppState.popup-menu == 2: MenuEntry {
+                if root.kind == 2: MenuEntry {
                     icon: MenuIcons.logout;
                     text: @tr("Leave chat");
                     danger: true;
@@ -930,7 +938,7 @@ component PopupMenu inherits Rectangle {
                         AppState.confirm-leave(AppState.selected-room-id, AppState.room-title);
                     }
                 }
-                if AppState.popup-menu == 3: MenuEntry {
+                if root.kind == 3: MenuEntry {
                     icon: Icons.pin;
                     text: AppState.popup-room.pinned ? @tr("Unpin chat") : @tr("Pin chat");
                     clicked => {
@@ -938,7 +946,7 @@ component PopupMenu inherits Rectangle {
                         AppState.popup-menu = 0;
                     }
                 }
-                if AppState.popup-menu == 3: MenuEntry {
+                if root.kind == 3: MenuEntry {
                     icon: AppState.popup-room.muted ? Icons.bell : Icons.mute;
                     text: AppState.popup-room.muted ? @tr("Unmute chat") : @tr("Mute chat");
                     clicked => {
@@ -946,7 +954,7 @@ component PopupMenu inherits Rectangle {
                         AppState.popup-menu = 0;
                     }
                 }
-                if AppState.popup-menu == 3: MenuEntry {
+                if root.kind == 3: MenuEntry {
                     icon: AppState.popup-room.unread > 0 ? Icons.tick : Icons.chats;
                     text: AppState.popup-room.unread > 0 ? @tr("Mark as read") : @tr("Mark as unread");
                     clicked => {
@@ -954,7 +962,7 @@ component PopupMenu inherits Rectangle {
                         AppState.popup-menu = 0;
                     }
                 }
-                if AppState.popup-menu == 3: MenuEntry {
+                if root.kind == 3: MenuEntry {
                     icon: Icons.archive;
                     text: AppState.popup-room.archived ? @tr("Unarchive chat") : @tr("Archive chat");
                     clicked => {
@@ -962,7 +970,7 @@ component PopupMenu inherits Rectangle {
                         AppState.popup-menu = 0;
                     }
                 }
-                if AppState.popup-menu == 3: MenuEntry {
+                if root.kind == 3: MenuEntry {
                     icon: MenuIcons.logout;
                     text: @tr("Leave chat");
                     danger: true;
@@ -977,6 +985,12 @@ component PopupMenu inherits Rectangle {
 }
 
 component LeaveDialog inherits Rectangle {
+    in property <bool> open: true;
+    opacity: root.open ? 1.0 : 0.0;
+    animate opacity {
+        duration: Theme.motion-fast;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
     Scrim {
         dismissed => {
             AppState.leave-confirm-open = false;
@@ -984,6 +998,7 @@ component LeaveDialog inherits Rectangle {
     }
 
     Reveal {
+        open: root.open;
         width: min(400px, parent.width - 2 * Theme.space-4);
         height: col.preferred-height;
         x: (parent.width - self.width) / 2;
@@ -1035,40 +1050,120 @@ component LeaveDialog inherits Rectangle {
     }
 }
 
+// Each overlay lives on while it fades out (`Latch`), then it is dropped.
 export component Overlays inherits Rectangle {
-    if AppState.menu-open: ContextMenu {
+    // The popup menu that was open last (its entries stay during the fade-out).
+    property <int> popup-kind: 1;
+    property <int> popup-now: AppState.popup-menu;
+    changed popup-now => {
+        if root.popup-now != 0 {
+            root.popup-kind = root.popup-now;
+        }
+    }
+    init => {
+        if AppState.popup-menu != 0 {
+            root.popup-kind = AppState.popup-menu;
+        }
+    }
+    menu-latch := Latch {
+        open: AppState.menu-open;
+    }
+
+    picker-latch := Latch {
+        open: AppState.picker-open;
+    }
+
+    forward-latch := Latch {
+        open: AppState.forward-open;
+    }
+
+    browse-latch := Latch {
+        open: AppState.browse-open;
+    }
+
+    send-latch := Latch {
+        open: AppState.send-open;
+    }
+
+    popup-latch := Latch {
+        open: AppState.popup-menu != 0;
+    }
+
+    leave-latch := Latch {
+        open: AppState.leave-confirm-open;
+    }
+
+    viewer-latch := Latch {
+        open: AppState.viewer-open;
+    }
+
+    video-latch := Latch {
+        open: AppState.video-open;
+    }
+
+    if menu-latch.alive: ContextMenu {
+        open: AppState.menu-open;
         width: parent.width;
         height: parent.height;
     }
-    if AppState.picker-open: PickerLayer {
+    if picker-latch.alive: Reveal {
+        open: AppState.picker-open;
+        duration: Theme.motion-fast;
+        width: parent.width;
+        height: parent.height;
+        PickerLayer {
+            width: parent.width;
+            height: parent.height;
+        }
+    }
+    if forward-latch.alive: Reveal {
+        open: AppState.forward-open;
+        duration: Theme.motion-fast;
+        width: parent.width;
+        height: parent.height;
+        ForwardDialog {
+            width: parent.width;
+            height: parent.height;
+        }
+    }
+    if browse-latch.alive: Reveal {
+        open: AppState.browse-open;
+        duration: Theme.motion-fast;
+        width: parent.width;
+        height: parent.height;
+        BrowseDialog {
+            width: parent.width;
+            height: parent.height;
+        }
+    }
+    if send-latch.alive: Reveal {
+        open: AppState.send-open;
+        duration: Theme.motion-fast;
+        width: parent.width;
+        height: parent.height;
+        SendDialog {
+            width: parent.width;
+            height: parent.height;
+        }
+    }
+    if popup-latch.alive: PopupMenu {
+        open: AppState.popup-menu != 0;
+        kind: root.popup-kind;
         width: parent.width;
         height: parent.height;
     }
-    if AppState.forward-open: ForwardDialog {
+    if leave-latch.alive: LeaveDialog {
+        open: AppState.leave-confirm-open;
         width: parent.width;
         height: parent.height;
     }
-    if AppState.browse-open: BrowseDialog {
+    if viewer-latch.alive: ImageViewer {
+        open: AppState.viewer-open;
         width: parent.width;
         height: parent.height;
     }
-    if AppState.send-open: SendDialog {
-        width: parent.width;
-        height: parent.height;
-    }
-    if AppState.popup-menu != 0: PopupMenu {
-        width: parent.width;
-        height: parent.height;
-    }
-    if AppState.leave-confirm-open: LeaveDialog {
-        width: parent.width;
-        height: parent.height;
-    }
-    if AppState.viewer-open: ImageViewer {
-        width: parent.width;
-        height: parent.height;
-    }
-    if AppState.video-open: VideoViewer {
+    if video-latch.alive: VideoViewer {
+        open: AppState.video-open;
         width: parent.width;
         height: parent.height;
     }

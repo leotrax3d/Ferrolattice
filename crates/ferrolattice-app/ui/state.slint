@@ -2,7 +2,7 @@
 // to. Components read from and call into this global instead of passing dozens
 // of properties through every level.
 
-import { RoomRow, TimelineRow, EmojiRow, SpaceRow, SpaceChildRow, ThreadRow } from "models.slint";
+import { RoomRow, TimelineRow, EmojiRow, SpaceRow, SpaceChildRow, ThreadRow, SearchRow } from "models.slint";
 
 export global AppState {
     // 0 starting / restoring, 1 login, 2 chats
@@ -84,7 +84,24 @@ export global AppState {
     in-out property <bool> reached-start: false;
     in-out property <bool> at-bottom: true;
     in-out property <int> messages-below;
+    // A chat was just opened: bumped when its first items arrive. The
+    // timeline stays hidden until it has scrolled to the newest message;
+    // `opening` is true meanwhile (rows do not play their entrance then).
+    in-out property <int> open-token: 0;
+    in-out property <bool> opening: false;
     callback reached-bottom();
+
+    // Search in the open chat (the search button of the chat header).
+    in-out property <bool> msg-search-open: false;
+    // A request is running / the current query was answered.
+    in-out property <bool> msg-search-busy: false;
+    in-out property <bool> msg-search-done: false;
+    // Only the messages stored on this device were searched (encrypted chat).
+    in-out property <bool> msg-search-local-only: false;
+    in-out property <[SearchRow]> msg-search-results;
+    callback msg-search(string);
+    callback msg-search-jump(int);
+    callback msg-search-close();
 
     // Connection and errors (a `UserError` kind, 0 = none; see `error-text` in
     // errors.slint).

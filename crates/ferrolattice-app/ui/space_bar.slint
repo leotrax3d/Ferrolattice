@@ -19,9 +19,14 @@ component SpaceItem inherits Rectangle {
         root.clicked();
     }
 
-    // Marker of the selected space.
-    if root.space.selected: Rectangle {
-        x: 0;
+    // Marker of the selected space: slides and fades in and out.
+    Rectangle {
+        x: root.space.selected ? 0px : -4px;
+        opacity: root.space.selected ? 1.0 : 0.0;
+        animate x, opacity {
+            duration: Theme.motion-fast;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
         y: (parent.height - self.height) / 2;
         width: 4px;
         height: 28px;
@@ -36,6 +41,10 @@ component SpaceItem inherits Rectangle {
         height: root.avatar-size;
         border-radius: Theme.radius-control + 2px;
         background: root.space.selected ? Theme.accent.with-alpha(0.25) : touch.has-hover ? Theme.divider : transparent;
+        animate background {
+            duration: Theme.motion-fast;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
         Avatar {
             size: root.avatar-size - 6px;
             x: 3px;
@@ -105,6 +114,10 @@ export component SpaceBar inherits Rectangle {
                 height: 40px;
                 border-radius: Theme.radius-control + 2px;
                 background: AppState.selected-space-id == "" ? Theme.accent : all-touch.has-hover ? Theme.divider : transparent;
+                animate background {
+                    duration: Theme.motion-fast;
+                    easing: cubic-bezier(0.2, 0, 0, 1);
+                }
                 accessible-role: button;
                 accessible-label: @tr("All chats");
                 Icon {

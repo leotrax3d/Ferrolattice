@@ -341,12 +341,22 @@ impl Ui {
     }
 
     fn show_person(&mut self, item_id: &str) {
+        let mut picture = (slint::Image::default(), false, SharedString::new(), 0);
+        let is_partner = item_id.is_empty();
         let (user_id, name) = if item_id.is_empty() {
             let Some(partner) = self.crypto.partner.clone() else {
                 return;
             };
             let mut title = SharedString::new();
-            self.app(|a| title = a.get_room_title());
+            self.app(|a| {
+                title = a.get_room_title();
+                picture = (
+                    a.get_room_avatar(),
+                    a.get_room_has_avatar(),
+                    a.get_room_initials(),
+                    a.get_room_color_index(),
+                );
+            });
             (partner, title.to_string())
         } else {
             let Some(index) = self.timeline.model.iter().position(|r| r.id == item_id) else {
@@ -360,20 +370,31 @@ impl Ui {
             else {
                 return;
             };
-            let name = self
-                .timeline
-                .model
-                .row_data(index)
-                .map(|r| r.sender.to_string())
-                .unwrap_or_default();
+            let row = self.timeline.model.row_data(index);
+            if let Some(row) = &row {
+                picture = (
+                    row.avatar.clone(),
+                    row.has_avatar,
+                    row.initials.clone(),
+                    row.color_index,
+                );
+            }
+            let name = row.map(|r| r.sender.to_string()).unwrap_or_default();
             (sender, name)
         };
         let trust = person_trust(self.crypto.trust.get(&user_id).copied());
         self.crypto.person = Some(user_id.clone());
+        let ignored = self.is_ignored(&user_id);
         self.sec(|s| {
             s.set_person_name(name.into());
             s.set_person_id(user_id.into());
             s.set_person_trust(trust);
+            s.set_person_avatar(picture.0.clone());
+            s.set_person_has_avatar(picture.1);
+            s.set_person_initials(picture.2.clone());
+            s.set_person_color_index(picture.3);
+            s.set_person_is_partner(is_partner);
+            s.set_person_ignored(ignored);
         });
         self.show_dialog(dialog::PERSON);
     }

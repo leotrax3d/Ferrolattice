@@ -3080,3 +3080,82 @@ msgstr "Chat aus Archiv holen"
 msgctxt "ChatList"
 msgid "All chats"
 msgstr "Alle Chats"
+
+#: ui/timeline.slint
+msgctxt "Timeline"
+msgid "Jump to latest message ({n} new)"
+msgid_plural "Jump to latest message ({n} new)"
+msgstr[0] "Zur neuesten Nachricht springen ({n} neu)"
+msgstr[1] "Zur neuesten Nachricht springen ({n} neu)"
+
+#: ui/*.slint
+msgctxt "TimelineRowView"
+msgid "Profile of {}"
+msgstr "Profil von {}"
+
+#: ui/timeline.slint
+msgctxt "TimelineRowView"
+msgid "Read by {n} person"
+msgid_plural "Read by {n} people"
+msgstr[0] "Gelesen von {n} Person"
+msgstr[1] "Gelesen von {n} Personen"
+
+#: ui/*.slint
+msgctxt "PersonCard"
+msgid "Block"
+msgstr "Blockieren"
+
+#: ui/*.slint
+msgctxt "PersonCard"
+msgid "Unblock"
+msgstr "Entblocken"
+
+#: ui/*.slint
+msgctxt "PersonCard"
+msgid "Send message"
+msgstr "Nachricht senden"
+
+#: ui/*.slint
+msgctxt "SearchResultItem"
+msgid "{} at {}: {}"
+msgstr "{} um {}: {}"
+
+#: ui/*.slint
+msgctxt "SearchResultItem"
+msgid "You"
+msgstr "Du"
+
+#: ui/*.slint
+msgctxt "MessageSearchPanel"
+msgid "Search in this chat"
+msgstr "In diesem Chat suchen"
+
+#: ui/*.slint
+msgctxt "MessageSearchPanel"
+msgid "Close search"
+msgstr "Suche schließen"
+
+#: ui/*.slint
+msgctxt "MessageSearchPanel"
+msgid "This chat is encrypted, so only messages stored on this device are searched. Older messages may not be found."
+msgstr "Dieser Chat ist verschlüsselt, deshalb werden nur Nachrichten durchsucht, die auf diesem Gerät gespeichert sind. Ältere Nachrichten werden eventuell nicht gefunden."
+
+#: ui/*.slint
+msgctxt "MessageSearchPanel"
+msgid "Searching…"
+msgstr "Suche läuft…"
+
+#: ui/*.slint
+msgctxt "MessageSearchPanel"
+msgid "No messages found."
+msgstr "Keine Nachrichten gefunden."
+
+#: ui/*.slint
+msgctxt "MessageSearchPanel"
+msgid "Type a word to find messages in this chat."
+msgstr "Gib ein Wort ein, um Nachrichten in diesem Chat zu finden."
+
+#: ui/*.slint
+msgctxt "Errors"
+msgid "The search did not work. Please try again."
+msgstr "Die Suche hat nicht geklappt. Bitte versuche es noch einmal."

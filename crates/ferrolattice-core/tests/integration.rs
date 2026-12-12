@@ -1465,3 +1465,181 @@ async fn create_encrypted_group_invite_member_and_restore_draft() -> TestResult 
     restored.stop()?;
     Ok(())
 }
+
+#[tokio::test]
+#[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
+#[allow(clippy::too_many_lines)]
+async fn message_search_and_loading_history_up_to_a_hit() -> TestResult {
+    wait_for_server().await?;
+    let alice = register(&unique("alice")).await?;
+    let bob_name = unique("bob");
+    let bob = register(&bob_name).await?;
+    let bob_id = bob.user_id().ok_or("no bob id")?.to_owned();
+    drop(bob);
+
+    let mut request = create_room::v3::Request::new();
+    request.name = Some("search".to_owned());
+    let room = alice.create_room(request).await?;
+    room.invite_user_by_id(&bob_id).await?;
+    // The needle comes first, so it ends up behind the newest page.
+    room.send(RoomMessageEventContent::text_plain(
+        "The Zeppelin lands at noon",
+    ))
+    .await?;
+    for n in 0..90 {
+        room.send(RoomMessageEventContent::text_plain(format!("filler {n}")))
+            .await?;
+    }
+
+    let dir = tempfile::tempdir()?;
+    let mut app = App::start(config(dir.path()))?;
+    app.login(&bob_name).await?;
+    let id = room.room_id().to_owned();
+    app.until("invite", |app, _| {
+        app.room(&id).is_some_and(|r| r.is_invite)
+    })
+    .await?;
+    app.send(Command::AcceptInvite {
+        room_id: id.to_string(),
+    })?;
+    app.until("joined", |app, _| {
+        app.room(&id).is_some_and(|r| !r.is_invite)
+    })
+    .await?;
+    let room_id = id.to_string();
+    app.send(Command::OpenRoom {
+        room_id: room_id.clone(),
+    })?;
+    app.until("newest message", |app, _| {
+        app.texts().iter().any(|(t, _)| t == "filler 89")
+    })
+    .await?;
+    assert!(
+        !app.texts().iter().any(|(t, _)| t.contains("Zeppelin")),
+        "the needle starts outside the loaded page"
+    );
+
+    // Server-side search of an unencrypted chat (case and word order do not matter).
+    app.send(Command::Chat(ChatCommand::SearchMessages {
+        room_id: room_id.clone(),
+        query: Text::new("zeppelin"),
+    }))?;
+    let event = app
+        .until("search results", |_, e| {
+            matches!(e, Event::Chat(ChatEvent::MessageSearch { .. }))
+        })
+        .await?;
+    let Event::Chat(ChatEvent::MessageSearch {
+        hits, local_only, ..
+    }) = event
+    else {
+        return Err("not a search result".into());
+    };
+    assert!(!local_only, "an unencrypted chat is searched on the server");
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].body.as_str(), "The Zeppelin lands at noon");
+    assert!(!hits[0].is_own);
+
+    // The hit is older than the loaded page: load history up to it.
+    app.send(Command::Chat(ChatCommand::LoadUntil {
+        room_id: room_id.clone(),
+        event_id: hits[0].event_id.clone(),
+    }))?;
+    let event = app
+        .until("history loaded", |_, e| {
+            matches!(e, Event::Chat(ChatEvent::EventLoaded { .. }))
+        })
+        .await?;
+    assert!(matches!(
+        event,
+        Event::Chat(ChatEvent::EventLoaded { found: true, .. })
+    ));
+    assert!(
+        app.timeline.iter().any(|item| matches!(
+            &item.kind,
+            TimelineItemKind::Message(m) if m.event_id.as_deref() == Some(hits[0].event_id.as_str())
+        )),
+        "the message is part of the timeline now"
+    );
+
+    app.send(Command::RemoveSession)?;
+    app.until("logged out", |_, e| {
+        *e == Event::Session(SessionState::LoggedOut)
+    })
+    .await?;
+    app.stop()?;
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
+async fn encrypted_chat_search_reads_the_stored_messages() -> TestResult {
+    wait_for_server().await?;
+    let name = unique("local");
+    let client = register(&name).await?;
+    let room = client.create_room(create_room::v3::Request::new()).await?;
+    room.send_state_event(RoomEncryptionEventContent::new(
+        EventEncryptionAlgorithm::MegolmV1AesSha2,
+    ))
+    .await?;
+    let room_id = room.room_id().to_string();
+
+    let dir = tempfile::tempdir()?;
+    let mut app = App::start(config(dir.path()))?;
+    app.login(&name).await?;
+    app.until("encrypted room", |app, _| {
+        app.rooms.iter().any(|room| room.room_id == room_id)
+    })
+    .await?;
+    app.send(Command::OpenRoom {
+        room_id: room_id.clone(),
+    })?;
+    for text in [
+        "Meet at the harbour",
+        "Bring the lantern",
+        "Harbour is closed",
+    ] {
+        app.send(Command::SendText {
+            room_id: room_id.clone(),
+            body: Text::new(text),
+        })?;
+    }
+    app.until("messages sent", |app, _| {
+        app.texts()
+            .iter()
+            .filter(|(_, state)| *state == SendState::Sent)
+            .count()
+            == 3
+    })
+    .await?;
+
+    // The server cannot read the messages; the stored copies are searched.
+    let mut found = None;
+    for _ in 0..10 {
+        app.send(Command::Chat(ChatCommand::SearchMessages {
+            room_id: room_id.clone(),
+            query: Text::new("HARBOUR"),
+        }))?;
+        let event = app
+            .until("local search results", |_, e| {
+                matches!(e, Event::Chat(ChatEvent::MessageSearch { .. }))
+            })
+            .await?;
+        if let Event::Chat(ChatEvent::MessageSearch {
+            hits, local_only, ..
+        }) = event
+        {
+            assert!(local_only, "encrypted chats are searched locally");
+            if hits.len() == 2 {
+                found = Some(hits);
+                break;
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+    let hits = found.ok_or("the stored messages were not found")?;
+    assert!(hits.iter().all(|h| h.is_own));
+    assert!(hits[0].timestamp_ms >= hits[1].timestamp_ms, "newest first");
+    app.stop()?;
+    Ok(())
+}

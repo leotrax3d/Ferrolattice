@@ -33,8 +33,8 @@ use matrix_sdk_ui::{
 };
 
 use crate::{
-    ChatEvent, CoreError, Event, ListDiff, MediaKind, MediaPurpose, PaginationState, Text, ThreadEntry,
-    TimelineItem, TimelineItemKind, UserError, UserRef,
+    ChatEvent, CoreError, Event, ListDiff, MediaKind, MediaPurpose, PaginationState, Text,
+    ThreadEntry, TimelineItem, TimelineItemKind, UserError, UserRef,
     avatars::Avatars,
     backend::{EventSink, Task},
     convert,

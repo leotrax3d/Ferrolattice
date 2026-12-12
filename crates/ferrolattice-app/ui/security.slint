@@ -3,7 +3,8 @@
 // comparison, recovery key, locked messages, people, security & devices).
 
 import { Theme } from "globals.slint";
-import { BusyLine, Button, Icon, IconButton, Icons, TextField } from "controls.slint";
+import { Avatar, BusyLine, Button, Icon, IconButton, Icons, TextField } from "controls.slint";
+import { People } from "people_state.slint";
 import { Setup } from "setup_state.slint";
 import { Security, SasEmojiRow, DeviceRow } from "security_state.slint";
 
@@ -547,27 +548,45 @@ component UtdCard inherits VerticalLayout {
 }
 
 component PersonCard inherits VerticalLayout {
-    spacing: Theme.space-4;
-    HorizontalLayout {
-        spacing: Theme.space-2;
-        ShieldBadge {
-            y: (parent.height - self.height) / 2;
-            size: 24px;
-            trust: Security.person-trust == 2 ? 1 : Security.person-trust == 3 ? 2 : 0;
-        }
+    spacing: Theme.space-3;
+    // Large picture with the trust shield in its corner.
+    Rectangle {
+        height: 104px;
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            width: 96px;
+            height: 96px;
+            y: 4px;
+            Avatar {
+                size: 96px;
+                source: Security.person-avatar;
+                has-image: Security.person-has-avatar;
+                initials: Security.person-initials;
+                color-index: Security.person-color-index;
+            }
 
-        Title {
-            text: Security.person-name;
-            horizontal-stretch: 1;
+            ShieldBadge {
+                x: parent.width - self.width;
+                y: parent.height - self.height;
+                size: 26px;
+                trust: Security.person-trust == 2 ? 1 : Security.person-trust == 3 ? 2 : 0;
+            }
         }
+    }
+
+    Title {
+        text: Security.person-name;
+        horizontal-alignment: center;
     }
 
     Body {
         text: Security.person-id;
+        horizontal-alignment: center;
     }
 
     Body {
         text: SecurityTexts.trust-text(Security.person-trust);
+        horizontal-alignment: center;
     }
 
     Failure { }
@@ -585,9 +604,31 @@ component PersonCard inherits VerticalLayout {
 
         if Security.person-trust == 1 || Security.person-trust == 3: Button {
             text: Security.person-trust == 3 ? @tr("Verify again") : @tr("Verify");
+            primary: false;
             enabled: !Security.busy;
             clicked => {
                 Security.verify-person();
+            }
+        }
+
+        if !Security.person-is-partner: Button {
+            text: Security.person-ignored ? @tr("Unblock") : @tr("Block");
+            primary: false;
+            clicked => {
+                Security.close-dialog();
+                if Security.person-ignored {
+                    People.unignore(Security.person-id);
+                } else {
+                    People.ask(4, Security.person-id, Security.person-name);
+                }
+            }
+        }
+
+        if !Security.person-is-partner: Button {
+            text: @tr("Send message");
+            clicked => {
+                Security.close-dialog();
+                People.message-member(Security.person-id);
             }
         }
     }

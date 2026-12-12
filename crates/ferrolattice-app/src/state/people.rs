@@ -350,6 +350,15 @@ impl Ui {
         self.refresh_people_rows();
     }
 
+    pub(super) fn is_ignored(&self, user_id: &str) -> bool {
+        self.people.ignored_ids.contains(user_id)
+    }
+
+    /// A person seen in a member list or search result.
+    pub(super) fn known_user(&self, user_id: &str) -> Option<UserRef> {
+        self.people.names.get(user_id).cloned()
+    }
+
     fn start_direct_chat(&mut self, user_id: &str) {
         self.people_global(|p| p.set_busy(true));
         self.chat(ChatCommand::StartDirectChat {
@@ -601,6 +610,17 @@ impl Ui {
 
     pub(super) fn on_chat_event(&mut self, event: ChatEvent) {
         match event {
+            ChatEvent::MessageSearch {
+                room_id,
+                query,
+                hits,
+                local_only,
+            } => self.on_message_search(&room_id, &query, hits, local_only),
+            ChatEvent::EventLoaded {
+                room_id,
+                event_id,
+                found,
+            } => self.on_event_loaded(&room_id, &event_id, found),
             ChatEvent::UserSearch { query, users } => {
                 if query.as_str() != self.people.query {
                     return;

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use super::{Event, ListDiff, Mock, MockRoom, RoomSummary, Text, UserRef, data, me, now_ms, user};
 use crate::{
-    ChatCommand, ChatEvent, Draft, LinkPreview, MessageContent, Member, MemberRole, NewGroup,
+    ChatCommand, ChatEvent, Draft, LinkPreview, Member, MemberRole, MessageContent, NewGroup,
     PaginationState, RoomDetails, SearchHit, TimelineItemKind, UserError,
 };
 

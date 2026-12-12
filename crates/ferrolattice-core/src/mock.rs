@@ -101,12 +101,9 @@ fn now_ms() -> u64 {
 
 /// Picture seed of a generated person: two thirds of them have a picture.
 fn face_seed(name: &str) -> Option<u64> {
-    let hash = name
-        .bytes()
-        .fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
-            (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
-        })
-        >> 16;
+    let hash = name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    }) >> 16;
     (hash % 3 != 0).then_some(hash % 1800)
 }
 
@@ -1302,7 +1299,10 @@ mod tests {
             if let Event::Chat(ChatEvent::MessageSearch { hits, query, .. }) = event {
                 assert_eq!(query.as_str(), "COFFEE cake");
                 assert!(!hits.is_empty() && hits.len() <= 100);
-                assert!(hits.windows(2).all(|w| w[0].timestamp_ms >= w[1].timestamp_ms));
+                assert!(
+                    hits.windows(2)
+                        .all(|w| w[0].timestamp_ms >= w[1].timestamp_ms)
+                );
                 assert!(hits.iter().all(|h| h.body.to_lowercase().contains("cake")));
                 hit = hits.last().cloned();
             }
@@ -1357,9 +1357,7 @@ mod tests {
             .items
             .iter()
             .filter_map(|i| match &i.kind {
-                TimelineItemKind::Message(m) if m.read_by.contains(&reader) => {
-                    m.event_id.clone()
-                }
+                TimelineItemKind::Message(m) if m.read_by.contains(&reader) => m.event_id.clone(),
                 _ => None,
             })
             .collect();
