@@ -1,7 +1,5 @@
 # Ferrolattice
 
-[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg)](https://slint.dev)
-
 **Ferrolattice is a lightweight Matrix chat client written in Rust, for Windows and Linux.**
 
 It is **pure Rust** from top to bottom: the interface is built with [Slint](https://slint.dev), the Matrix
@@ -129,8 +127,6 @@ conditions.
 - The user interface is built with [Slint](https://slint.dev), used under the Slint Royalty-free Desktop,
   Mobile and Web Application License 2.0.
 
-  [![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg)](https://slint.dev)
-
 - Color emoji pictures are [Twemoji](https://github.com/jdecked/twemoji), (c) Twitter, Inc and other
   contributors, licensed under CC-BY 4.0 (`crates/ferrolattice-app/data/LICENSE-TWEMOJI`).
 - The font is [Inter](https://rsms.me/inter/), licensed under the SIL Open Font License 1.1
@@ -141,3 +137,5 @@ conditions.
 ## Disclaimer
 
 Ferrolattice is an independent project and is not affiliated with or endorsed by The Matrix.org Foundation.
+
+[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg)](https://slint.dev)
