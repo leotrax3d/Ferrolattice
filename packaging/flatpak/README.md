@@ -32,7 +32,7 @@ For a local installation, add `--install` to the builder command. Then run
 
 After changing `Cargo.lock`, regenerate the list using the script from
 [flatpak-builder-tools](https://github.com/flatpak/flatpak-builder-tools/tree/master/cargo).
-The script needs `aiohttp` and `tomlkit`.
+The script needs `aiohttp` and `tomlkit` (see `packaging/README.md`).
 
 ```sh
 python -I flatpak-cargo-generator.py Cargo.lock -o packaging/flatpak/cargo-sources.json

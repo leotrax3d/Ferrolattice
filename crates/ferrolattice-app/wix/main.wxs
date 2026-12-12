@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="windows-1252"?>
+<!--
+  Windows installer for Ferrolattice (WiX Toolset v3, built by cargo-wix).
+  Build: cargo wix -p ferrolattice-app --nocapture   (see packaging/README.md)
+  The UpgradeCode must never change; it lets newer versions replace older ones.
+  The two component GUIDs are fixed as well.
+-->
+<?if $(sys.BUILDARCH) = x64 or $(sys.BUILDARCH) = arm64 ?>
+    <?define PlatformProgramFilesFolder = "ProgramFiles64Folder" ?>
+<?else ?>
+    <?define PlatformProgramFilesFolder = "ProgramFilesFolder" ?>
+<?endif ?>
+
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+
+    <Product
+        Id="*"
+        Name="Ferrolattice"
+        UpgradeCode="06EB4EAA-FD34-4F8D-9D90-E794C0B326A9"
+        Manufacturer="Ferrolattice contributors"
+        Language="1033"
+        Codepage="1252"
+        Version="$(var.Version)">
+
+        <Package Id="*"
+            Keywords="Installer"
+            Description="Lightweight Matrix chat client"
+            Manufacturer="Ferrolattice contributors"
+            InstallerVersion="450"
+            Languages="1033"
+            Compressed="yes"
+            InstallScope="perMachine"
+            SummaryCodepage="1252"/>
+
+        <MajorUpgrade
+            Schedule="afterInstallInitialize"
+            DowngradeErrorMessage="A newer version of Ferrolattice is already installed. Setup will now exit."/>
+
+        <Media Id="1" Cabinet="media1.cab" EmbedCab="yes" DiskPrompt="CD-ROM #1"/>
+        <Property Id="DiskPrompt" Value="Ferrolattice Installation"/>
+
+        <Directory Id="TARGETDIR" Name="SourceDir">
+            <Directory Id="$(var.PlatformProgramFilesFolder)" Name="PFiles">
+                <Directory Id="APPLICATIONFOLDER" Name="Ferrolattice">
+                    <Component Id="License" Guid="8A548C00-C4E6-4645-807C-07DEC7F59734">
+                        <File Id="LicenseFile" Name="License.rtf" DiskId="1" Source="wix\License.rtf" KeyPath="yes"/>
+                        <File Id="ThirdPartyFile" Name="THIRD-PARTY-LICENSES.html" DiskId="1" Source="..\..\THIRD-PARTY-LICENSES.html"/>
+                    </Component>
+
+                    <Directory Id="Bin" Name="bin">
+                        <Component Id="binary0" Guid="40267431-281A-44F7-946E-D1480CEA0789">
+                            <File
+                                Id="exe0"
+                                Name="ferrolattice.exe"
+                                DiskId="1"
+                                Source="$(var.CargoTargetBinDir)\ferrolattice.exe"
+                                KeyPath="yes"/>
+                        </Component>
+                    </Directory>
+                </Directory>
+            </Directory>
+
+            <Directory Id="ProgramMenuFolder">
+                <Component Id="StartMenuShortcut" Guid="0249F7E1-2F19-47BA-84E1-B89725C491CC">
+                    <Shortcut
+                        Id="ApplicationShortcut"
+                        Name="Ferrolattice"
+                        Description="Lightweight Matrix chat client"
+                        Target="[#exe0]"
+                        WorkingDirectory="APPLICATIONFOLDER"
+                        Icon="AppIcon"/>
+                    <RemoveFolder Id="RemoveStartMenuShortcut" On="uninstall"/>
+                    <RegistryValue Root="HKCU" Key="Software\Ferrolattice" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes"/>
+                </Component>
+            </Directory>
+        </Directory>
+
+        <Feature
+            Id="Binaries"
+            Title="Application"
+            Description="Installs Ferrolattice."
+            Level="1"
+            ConfigurableDirectory="APPLICATIONFOLDER"
+            AllowAdvertise="no"
+            Display="expand"
+            Absent="disallow">
+            <ComponentRef Id="License"/>
+            <ComponentRef Id="binary0"/>
+            <ComponentRef Id="StartMenuShortcut"/>
+        </Feature>
+
+        <SetProperty Id="ARPINSTALLLOCATION" Value="[APPLICATIONFOLDER]" After="CostFinalize"/>
+
+        <Icon Id="AppIcon" SourceFile="..\..\assets\icons\ferrolattice.ico"/>
+        <Property Id="ARPPRODUCTICON" Value="AppIcon"/>
+        <Property Id="ARPHELPLINK" Value="https://github.com/leotrax3d/Ferrolattice"/>
+
+        <UI>
+            <UIRef Id="WixUI_FeatureTree"/>
+            <!-- Skip the feature tree page: there is only one feature. -->
+            <Publish Dialog="LicenseAgreementDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="3">LicenseAccepted = "1"</Publish>
+            <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="LicenseAgreementDlg" Order="3">1</Publish>
+        </UI>
+        <WixVariable Id="WixUILicenseRtf" Value="wix\License.rtf"/>
+    </Product>
+</Wix>

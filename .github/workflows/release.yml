@@ -1,0 +1,111 @@
+name: Release
+
+# Builds the Linux (AppImage, .deb, tar.gz) and Windows (.msi, portable zip)
+# artifacts and attaches them, plus SHA256SUMS, to a DRAFT GitHub release.
+# Nothing is published until the draft is reviewed and published by hand.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  linux:
+    name: Linux (AppImage, deb, tar.gz)
+    runs-on: ubuntu-22.04 # oldest runner: the binary then runs on older glibc
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libfontconfig1-dev libfreetype-dev libxkbcommon-dev libasound2-dev libfuse2
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release --locked -p ferrolattice-app
+
+      - name: Install cargo-deb
+        run: cargo install cargo-deb --locked
+
+      - name: Package
+        run: |
+          mkdir dist
+          cargo deb -p ferrolattice-app --no-build --output dist/
+          packaging/linux/make-tarball.sh dist
+          curl -fsSL -o appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          APPIMAGETOOL=$PWD/appimagetool packaging/linux/make-appimage.sh dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    name: Windows (msi, portable zip)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release --locked -p ferrolattice-app
+
+      - name: Install cargo-wix
+        run: cargo install cargo-wix --locked
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          # WiX Toolset v3 is preinstalled on windows-latest runners.
+          cargo wix -p ferrolattice-app --no-build --nocapture --output dist
+          packaging/windows/make-portable.ps1 dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the draft release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS && cat SHA256SUMS
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # workflow_dispatch runs on a branch: use a placeholder tag name for the draft.
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then TAG="draft-${GITHUB_RUN_NUMBER}"; fi
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Ferrolattice $TAG" --generate-notes

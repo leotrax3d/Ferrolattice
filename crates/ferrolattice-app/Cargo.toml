@@ -50,3 +50,37 @@ zbus = { version = "5.19.0", default-features = false, features = ["tokio"] }
 tray-icon.workspace = true
 windows = { version = "0.62.2", features = ["Data_Xml_Dom", "Foundation_Collections", "UI_Notifications"] }
 winreg = "0.56.0"
+
+# `cargo deb -p ferrolattice-app` (paths are relative to this crate).
+[package.metadata.deb]
+name = "ferrolattice"
+maintainer = "The Ferrolattice contributors <noreply@users.noreply.github.com>"
+copyright = "The Ferrolattice contributors"
+license-file = ["../../LICENSE-MIT", "0"]
+extended-description = """\
+Ferrolattice is a fast, lightweight chat client for the Matrix network, \
+written in Rust. It offers end-to-end encryption, threads and spaces, \
+photos, files and voice messages, and uses little memory."""
+section = "net"
+priority = "optional"
+# Wayland/X11/xkbcommon are loaded at runtime, so they are not auto-detected.
+depends = "$auto, libxkbcommon0, libfontconfig1, libasound2t64 | libasound2, libdbus-1-3"
+recommends = "gnome-keyring | kwalletmanager | libsecret-1-0, xdg-desktop-portal, libwayland-client0 | libx11-6"
+assets = [
+    ["target/release/ferrolattice", "usr/bin/", "755"],
+    ["../../assets/io.github.leotrax3d.Ferrolattice.desktop", "usr/share/applications/", "644"],
+    ["../../packaging/flatpak/io.github.leotrax3d.Ferrolattice.metainfo.xml", "usr/share/metainfo/", "644"],
+    ["../../assets/icons/io.github.leotrax3d.Ferrolattice.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+    ["../../assets/icons/ferrolattice-16.png", "usr/share/icons/hicolor/16x16/apps/io.github.leotrax3d.Ferrolattice.png", "644"],
+    ["../../assets/icons/ferrolattice-24.png", "usr/share/icons/hicolor/24x24/apps/io.github.leotrax3d.Ferrolattice.png", "644"],
+    ["../../assets/icons/ferrolattice-32.png", "usr/share/icons/hicolor/32x32/apps/io.github.leotrax3d.Ferrolattice.png", "644"],
+    ["../../assets/icons/ferrolattice-48.png", "usr/share/icons/hicolor/48x48/apps/io.github.leotrax3d.Ferrolattice.png", "644"],
+    ["../../assets/icons/ferrolattice-64.png", "usr/share/icons/hicolor/64x64/apps/io.github.leotrax3d.Ferrolattice.png", "644"],
+    ["../../assets/icons/ferrolattice-128.png", "usr/share/icons/hicolor/128x128/apps/io.github.leotrax3d.Ferrolattice.png", "644"],
+    ["../../assets/icons/ferrolattice-256.png", "usr/share/icons/hicolor/256x256/apps/io.github.leotrax3d.Ferrolattice.png", "644"],
+    ["../../assets/icons/ferrolattice-512.png", "usr/share/icons/hicolor/512x512/apps/io.github.leotrax3d.Ferrolattice.png", "644"],
+    ["../../LICENSE-MIT", "usr/share/doc/ferrolattice/", "644"],
+    ["../../LICENSE-APACHE", "usr/share/doc/ferrolattice/", "644"],
+    ["../../THIRD-PARTY-LICENSES.html", "usr/share/doc/ferrolattice/", "644"],
+    ["../../README.md", "usr/share/doc/ferrolattice/", "644"],
+]
