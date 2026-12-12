@@ -237,6 +237,14 @@ component ContextMenu inherits Rectangle {
                         AppState.reply-to(AppState.menu-index);
                     }
                 }
+                if root.msg.can-reply: MenuEntry {
+                    icon: Icons.thread;
+                    text: root.msg.thread-replies > 0 ? @tr("Open thread") : @tr("Reply in thread");
+                    clicked => {
+                        AppState.menu-open = false;
+                        AppState.open-thread(AppState.menu-index);
+                    }
+                }
                 if root.msg.can-copy: MenuEntry {
                     icon: Icons.copy;
                     text: @tr("Copy");
@@ -479,6 +487,127 @@ component ForwardDialog inherits Rectangle {
     }
 }
 
+component BrowseDialog inherits Rectangle {
+    Scrim {
+        dismissed => {
+            AppState.browse-close();
+        }
+    }
+
+    Rectangle {
+        width: min(460px, parent.width - 2 * Theme.space-4);
+        height: min(560px, parent.height - 2 * Theme.space-4);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        background: Theme.surface;
+        border-radius: Theme.radius-control;
+        TouchArea { }
+
+        VerticalLayout {
+            padding: Theme.space-4;
+            spacing: Theme.space-3;
+            Text {
+                text: @tr("Chats in {}", AppState.browse-title);
+                color: Theme.text-primary;
+                font-size: Theme.font-size-title;
+                font-weight: Theme.font-weight-strong;
+                overflow: elide;
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+                ListView {
+                for child in AppState.browse-rows: Rectangle {
+                    height: 64px;
+                    border-radius: 6px;
+                    background: touch.has-hover && child.joined ? Theme.divider : transparent;
+                    accessible-role: button;
+                    accessible-label: child.name;
+                    touch := TouchArea {
+                        mouse-cursor: child.joined ? pointer : default;
+                        clicked => {
+                            if child.joined {
+                                AppState.browse-open-room(child.id);
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        padding: Theme.space-2;
+                        spacing: Theme.space-3;
+                        Avatar {
+                            size: 44px;
+                            y: (parent.height - self.height) / 2;
+                            source: child.avatar;
+                            has-image: child.has-avatar;
+                            initials: child.initials;
+                            color-index: child.color-index;
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            Text {
+                                text: child.name;
+                                color: Theme.text-primary;
+                                font-size: Theme.font-size-body;
+                                font-weight: Theme.font-weight-strong;
+                                overflow: elide;
+                            }
+
+                            Text {
+                                text: child.topic != "" ? child.topic : @tr("{n} member" | "{n} members" % child.members);
+                                color: Theme.text-secondary;
+                                font-size: Theme.font-size-caption;
+                                overflow: elide;
+                            }
+                        }
+
+                        if child.joined: Text {
+                            text: @tr("Joined");
+                            color: Theme.text-secondary;
+                            font-size: Theme.font-size-caption;
+                            vertical-alignment: center;
+                        }
+                        if !child.joined: VerticalLayout {
+                            alignment: center;
+                            Button {
+                                min-height: 32px;
+                                text: child.joining ? @tr("Joining…") : @tr("Join");
+                                enabled: !child.joining;
+                                clicked => {
+                                    AppState.browse-join(child.id);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                }
+
+                if AppState.browse-rows.length == 0: Text {
+                    text: AppState.browse-loading ? @tr("Loading…") : @tr("There are no chats in this group yet.");
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-size-body;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            HorizontalLayout {
+                alignment: end;
+                Button {
+                    text: @tr("Close");
+                    primary: false;
+                    clicked => {
+                        AppState.browse-close();
+                    }
+                }
+            }
+        }
+    }
+}
+
 component ImageViewer inherits Rectangle {
     // 1.0 shows the whole picture; the picture can be zoomed up to 8x.
     property <float> zoom: 1.0;
@@ -663,6 +792,10 @@ export component Overlays inherits Rectangle {
         height: parent.height;
     }
     if AppState.forward-open: ForwardDialog {
+        width: parent.width;
+        height: parent.height;
+    }
+    if AppState.browse-open: BrowseDialog {
         width: parent.width;
         height: parent.height;
     }

@@ -241,6 +241,51 @@ pub enum Command {
         /// The room that receives the copy.
         target_room_id: String,
     },
+    // ---- Spaces and threads (Prompt 8) ----
+    /// List the rooms inside a space, including ones the user has not joined.
+    /// Answered with [`Event::SpaceChildren`].
+    BrowseSpace {
+        /// The space's room ID.
+        space_id: String,
+    },
+    /// Join a room found with [`Command::BrowseSpace`]. Answered with
+    /// [`Event::SpaceRoomJoined`].
+    JoinSpaceRoom {
+        /// The room to join.
+        room_id: String,
+        /// [`SpaceChild::via`] of the room.
+        via: Vec<String>,
+    },
+    /// Open the thread that starts at a message of the open room. Only one
+    /// thread is open at a time. Answered with [`Event::ThreadTimeline`]
+    /// starting with a [`ListDiff::Reset`].
+    OpenThread {
+        /// The room ID; must be the open room.
+        room_id: String,
+        /// Event ID of the message that starts the thread
+        /// ([`MessageItem::event_id`]).
+        root_event_id: String,
+    },
+    /// Close the open thread and free its timeline.
+    CloseThread,
+    /// Send a text message (Markdown) into the open thread.
+    SendThreadText {
+        /// The room ID; must be the open room.
+        room_id: String,
+        /// The message text, Markdown formatted.
+        body: Text,
+    },
+    /// Send a read receipt for the newest message of the open thread.
+    MarkThreadAsRead {
+        /// The room ID; must be the open room.
+        room_id: String,
+    },
+    /// List the threads of a joined room, newest activity first. Answered
+    /// with [`Event::ThreadList`].
+    LoadThreads {
+        /// The room ID.
+        room_id: String,
+    },
 }
 
 /// What a fetched media file is needed for ([`Command::FetchMedia`]).
@@ -357,6 +402,41 @@ pub enum Event {
         purpose: MediaPurpose,
         /// The local file; for [`MediaPurpose::View`] the downscaled copy.
         path: Option<PathBuf>,
+    },
+    // ---- Spaces and threads (Prompt 8) ----
+    /// The joined spaces, parents before their children. Sent whenever the
+    /// space structure changes; replaces the previous list.
+    Spaces(Vec<SpaceSummary>),
+    /// Rooms of a space ([`Command::BrowseSpace`]), joined or not.
+    SpaceChildren {
+        /// The space.
+        space_id: String,
+        /// Everything loaded so far.
+        children: Vec<SpaceChild>,
+        /// No more pages follow.
+        complete: bool,
+    },
+    /// [`Command::JoinSpaceRoom`] succeeded.
+    SpaceRoomJoined {
+        /// The room that was joined.
+        room_id: String,
+    },
+    /// Changes to the open thread, oldest item first; the root message is the
+    /// first message. Starts with a [`ListDiff::Reset`].
+    ThreadTimeline {
+        /// The room of the thread.
+        room_id: String,
+        /// Event ID of the thread root.
+        root_id: String,
+        /// The changes, in order.
+        diffs: Vec<ListDiff<TimelineItem>>,
+    },
+    /// Answer to [`Command::LoadThreads`].
+    ThreadList {
+        /// The room.
+        room_id: String,
+        /// The threads, newest activity first.
+        threads: Vec<ThreadEntry>,
     },
     /// Progress of the voice recording.
     VoiceRecording {
@@ -734,6 +814,9 @@ pub struct MessageItem {
     pub reply_to: Option<ReplyPreview>,
     /// The user may edit this message (own text messages and captions).
     pub editable: bool,
+    /// Number of replies if the message starts a thread, else 0. Replies are
+    /// not part of the room timeline; see [`Command::OpenThread`].
+    pub thread_replies: u32,
 }
 
 /// All reactions with the same emoji on a message.
@@ -968,4 +1051,69 @@ pub enum MembershipChange {
     Knocked,
     /// Anything else.
     Other,
+}
+
+/// A space the user has joined, with everything that belongs to it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpaceSummary {
+    /// The space's room ID.
+    pub room_id: String,
+    /// Display name.
+    pub name: String,
+    /// `mxc://` avatar URI; the file arrives via [`Event::AvatarLoaded`]
+    /// unless [`Self::avatar_path`] is already set.
+    pub avatar_url: Option<String>,
+    /// Cached avatar file, if already on disk.
+    pub avatar_path: Option<PathBuf>,
+    /// The joined space that contains this one, if any.
+    pub parent_id: Option<String>,
+    /// Nesting level: 0 for top-level spaces.
+    pub depth: u8,
+    /// All rooms (not spaces) in this space and its sub-spaces. Filter the
+    /// room list with it.
+    pub room_ids: Vec<String>,
+}
+
+/// A room or sub-space listed in a space's hierarchy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpaceChild {
+    /// The room ID.
+    pub room_id: String,
+    /// Display name.
+    pub name: String,
+    /// Topic, if any.
+    pub topic: Option<String>,
+    /// `mxc://` avatar URI.
+    pub avatar_url: Option<String>,
+    /// The child is itself a space.
+    pub is_space: bool,
+    /// Number of people in it.
+    pub member_count: u64,
+    /// The user has joined it already.
+    pub joined: bool,
+    /// The space's admins recommend joining it.
+    pub suggested: bool,
+    /// Servers to join through; hand it to [`Command::JoinSpaceRoom`].
+    pub via: Vec<String>,
+}
+
+/// One thread of a room, for the thread list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThreadEntry {
+    /// Event ID of the root message; pass it to [`Command::OpenThread`].
+    pub root_id: String,
+    /// Who wrote the root message.
+    pub root_sender: UserRef,
+    /// The root message.
+    pub root: MessageContent,
+    /// Number of replies.
+    pub replies: u32,
+    /// Who wrote the newest reply.
+    pub latest_sender: Option<UserRef>,
+    /// The newest reply.
+    pub latest: Option<MessageContent>,
+    /// Time of the newest reply (or the root), milliseconds since the epoch.
+    pub timestamp_ms: u64,
+    /// The newest reply is from somebody else and the user has not read it.
+    pub unread: bool,
 }

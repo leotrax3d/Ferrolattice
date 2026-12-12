@@ -14,11 +14,14 @@ use tokio::sync::mpsc::{self, error::TryRecvError};
 
 #[path = "mock_media.rs"]
 mod media;
+#[path = "mock_threads.rs"]
+mod threads;
 
 use crate::{
     Command, Event, HomeserverInfo, LastMessage, ListDiff, MessageContent, MessageItem,
-    PaginationState, RoomSummary, SendState, SessionInfo, SessionState, StateChange,
-    StateChangeItem, SyncMode, SyncState, Text, TimelineItem, TimelineItemKind, UserRef,
+    PaginationState, RoomSummary, SendState, SessionInfo, SessionState, SpaceChild, SpaceSummary,
+    StateChange, StateChangeItem, SyncMode, SyncState, Text, ThreadEntry, TimelineItem,
+    TimelineItemKind, UserRef,
 };
 
 // Generated data: casts between small numbers are fine here.
@@ -165,6 +168,16 @@ enum Later {
         room_id: String,
         user: UserRef,
     },
+    ThreadSent {
+        room_id: String,
+        root_id: String,
+        txn: String,
+    },
+    ThreadReply {
+        room_id: String,
+        root_id: String,
+        user: UserRef,
+    },
 }
 
 struct Mock<'a> {
@@ -175,6 +188,10 @@ struct Mock<'a> {
     logged_in: bool,
     files: media::Files,
     voice: media::Voice,
+    spaces: Vec<SpaceSummary>,
+    /// Rooms joined through the space browser.
+    joined_extra: Vec<String>,
+    threads: threads::Threads,
 }
 
 /// Runs the mock backend until [`Command::Shutdown`] or until the command
@@ -191,6 +208,9 @@ pub(crate) fn run(
         logged_in: true,
         files: media::Files::default(),
         voice: media::Voice::default(),
+        spaces: threads::make_spaces(),
+        joined_extra: Vec::new(),
+        threads: threads::Threads::default(),
     };
     mock.emit(Event::Ready);
     mock.login_events();
@@ -374,6 +394,11 @@ fn build_items(room: &MockRoom, room_index: usize) -> Vec<TimelineItem> {
                 reactions: media::sample_reactions(i),
                 reply_to: media::sample_reply(i, quoted),
                 editable: own && text_message,
+                thread_replies: if text_message {
+                    threads::replies_of(i)
+                } else {
+                    0
+                },
             }),
         });
     }
@@ -409,12 +434,14 @@ impl Mock<'_> {
         self.emit(Event::Sync(SyncState::Running(SyncMode::SlidingSync)));
         let all = self.rooms.iter().map(|r| r.summary.clone()).collect();
         self.emit(Event::RoomList(vec![ListDiff::Reset(all)]));
+        self.emit(Event::Spaces(self.spaces.clone()));
     }
 
     fn room_index(&self, room_id: &str) -> Option<usize> {
         self.rooms.iter().position(|r| r.summary.room_id == room_id)
     }
 
+    #[allow(clippy::too_many_lines)]
     fn handle(&mut self, command: Command) {
         match command {
             Command::CheckHomeserver { server } => {
@@ -456,7 +483,20 @@ impl Mock<'_> {
                 }
             }
             Command::OpenRoom { room_id } => self.open_room(&room_id),
-            Command::CloseRoom => self.open = None,
+            Command::CloseRoom => {
+                self.open = None;
+                self.threads.open = None;
+            }
+            Command::BrowseSpace { space_id } => self.browse_space(&space_id),
+            Command::JoinSpaceRoom { room_id, .. } => self.join_space_room(&room_id),
+            Command::OpenThread {
+                room_id,
+                root_event_id,
+            } => self.open_thread(&room_id, &root_event_id),
+            Command::CloseThread => self.close_thread(),
+            Command::SendThreadText { room_id, body } => self.send_thread_text(&room_id, &body),
+            Command::MarkThreadAsRead { .. } => self.mark_thread_read(),
+            Command::LoadThreads { room_id } => self.load_threads(&room_id),
             Command::PaginateBackwards { room_id, count } => {
                 self.paginate(&room_id, usize::from(count));
             }
@@ -633,6 +673,7 @@ impl Mock<'_> {
                 reactions: Vec::new(),
                 reply_to: None,
                 editable: true,
+                thread_replies: 0,
             }),
         };
         open.items.push(item.clone());
@@ -812,6 +853,16 @@ impl Mock<'_> {
                     users: vec![user],
                 }),
                 Later::Reply { room_id, user } => self.reply(&room_id, user),
+                Later::ThreadSent {
+                    room_id,
+                    root_id,
+                    txn,
+                } => self.thread_sent(&room_id, &root_id, &txn),
+                Later::ThreadReply {
+                    room_id,
+                    root_id,
+                    user,
+                } => self.thread_reply(&room_id, &root_id, user),
             }
         }
     }
@@ -845,6 +896,7 @@ impl Mock<'_> {
                     reactions: Vec::new(),
                     reply_to: None,
                     editable: false,
+                    thread_replies: 0,
                 }),
             };
             open.items.push(item.clone());
@@ -894,6 +946,9 @@ mod tests {
             logged_in: true,
             files: media::Files::default(),
             voice: media::Voice::default(),
+            spaces: threads::make_spaces(),
+            joined_extra: Vec::new(),
+            threads: threads::Threads::default(),
         };
         let room_id = mock
             .rooms
@@ -950,5 +1005,50 @@ mod tests {
             last = Some(event);
         }
         assert_eq!(last, Some(Event::Stopped));
+    }
+
+    #[test]
+    fn mock_has_nested_spaces_and_threads() {
+        let (command_tx, command_rx) = mpsc::unbounded_channel();
+        let (event_tx, mut event_rx) = mpsc::unbounded_channel();
+        let thread = std::thread::spawn(move || run(command_rx, &event_tx));
+        let mut spaces = None;
+        while spaces.is_none() {
+            if let Some(Event::Spaces(list)) = event_rx.blocking_recv() {
+                spaces = Some(list);
+            }
+        }
+        let spaces = spaces.expect("spaces");
+        assert!(spaces.iter().any(|s| s.depth == 1 && s.parent_id.is_some()));
+        // Room 0 is in a space; its timeline has a thread root.
+        let _ = command_tx.send(Command::OpenRoom {
+            room_id: "!room0:mock.invalid".to_owned(),
+        });
+        let _ = command_tx.send(Command::LoadThreads {
+            room_id: "!room0:mock.invalid".to_owned(),
+        });
+        let mut root = None;
+        while root.is_none() {
+            if let Some(Event::ThreadList { threads, .. }) = event_rx.blocking_recv() {
+                root = threads.first().map(|t| t.root_id.clone());
+            }
+        }
+        let root = root.expect("a thread");
+        let _ = command_tx.send(Command::OpenThread {
+            room_id: "!room0:mock.invalid".to_owned(),
+            root_event_id: root,
+        });
+        loop {
+            if let Some(Event::ThreadTimeline { diffs, .. }) = event_rx.blocking_recv() {
+                let mut items = Vec::new();
+                for diff in diffs {
+                    diff.apply(&mut items);
+                }
+                assert!(items.len() >= 3, "root plus replies");
+                break;
+            }
+        }
+        let _ = command_tx.send(Command::Shutdown);
+        thread.join().expect("mock thread ends");
     }
 }

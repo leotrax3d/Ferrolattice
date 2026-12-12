@@ -18,7 +18,7 @@ use matrix_sdk::{
     event_handler::EventHandlerDropGuard,
     room::edit::EditedContent,
     ruma::{
-        OwnedRoomId, OwnedTransactionId, OwnedUserId, RoomId,
+        OwnedEventId, OwnedRoomId, OwnedTransactionId, OwnedUserId, RoomId,
         api::client::receipt::create_receipt::v3::ReceiptType,
         events::room::message::{
             RoomMessageEventContent, RoomMessageEventContentWithoutRelation,
@@ -30,13 +30,14 @@ use matrix_sdk_ui::{
     RoomListService,
     timeline::{
         AttachmentConfig, MsgLikeKind, RoomExt as _, SendTarget, Timeline, TimelineEventItemId,
-        TimelineItemContent, TimelineReadReceiptTracking,
+        TimelineFocus, TimelineItemContent, TimelineReadReceiptTracking,
+        thread_list_service::{ThreadListPaginationState, ThreadListService},
     },
 };
 
 use crate::{
-    CoreError, Event, ListDiff, MediaKind, MediaPurpose, PaginationState, Text, TimelineItem,
-    TimelineItemKind, UserError, UserRef,
+    CoreError, Event, ListDiff, MediaKind, MediaPurpose, PaginationState, Text, ThreadEntry,
+    TimelineItem, TimelineItemKind, UserError, UserRef,
     avatars::Avatars,
     backend::{EventSink, Task},
     convert,
@@ -68,6 +69,7 @@ impl Drop for OpenRoom {
 
 /// Opens `room_id`: builds the timeline, emits the initial
 /// [`ListDiff::Reset`] and starts forwarding updates.
+#[allow(clippy::too_many_lines)]
 pub(crate) async fn open(
     client: &Client,
     room_id: &str,
@@ -85,6 +87,10 @@ pub(crate) async fn open(
 
     let timeline = Arc::new(
         room.timeline_builder()
+            // Replies live in the thread panel, the root shows a summary.
+            .with_focus(TimelineFocus::Live {
+                hide_threaded_events: true,
+            })
             .track_read_marker_and_receipts(TimelineReadReceiptTracking::MessageLikeEvents)
             .build()
             .await?,
@@ -244,6 +250,91 @@ impl OpenRoom {
         });
     }
 
+    /// Opens the thread that starts at `root_event_id` (replaces any other).
+    pub(crate) async fn open_thread(
+        &self,
+        root_event_id: &str,
+        avatars: Avatars,
+    ) -> Result<OpenThread, CoreError> {
+        let thread_root =
+            OwnedEventId::try_from(root_event_id).map_err(|_| UserError::RoomNotFound)?;
+        let sdk_room = self.timeline.room().clone();
+        let timeline = Arc::new(
+            sdk_room
+                .timeline_builder()
+                .with_focus(TimelineFocus::Thread {
+                    thread_id: thread_root.clone(),
+                })
+                .build()
+                .await
+                .map_err(|error| {
+                    tracing::warn!(%error, "could not open thread");
+                    CoreError::User(UserError::ThreadUnavailable)
+                })?,
+        );
+        let (items, stream) = timeline.subscribe().await;
+        let own_id = sdk_room.own_user_id().to_owned();
+        let mut announcer = AvatarAnnouncer::new(avatars, self.events.clone());
+        for item in &items {
+            announce_media(&self.media, item).await;
+        }
+        let initial: Vec<TimelineItem> = items
+            .iter()
+            .map(|item| convert::timeline_item(item, &own_id))
+            .collect();
+        announcer.announce(&initial).await;
+        let events = self.events.clone();
+        let room_name = self.room_id.to_string();
+        let root_event = thread_root.to_string();
+        events.emit(Event::ThreadTimeline {
+            room_id: room_name.clone(),
+            root_id: root_event.clone(),
+            diffs: vec![ListDiff::Reset(initial)],
+        });
+        let media = self.media.clone();
+        let forward = Task::spawn(async move {
+            let mut stream = pin!(stream);
+            while let Some(diffs) = stream.next().await {
+                for diff in &diffs {
+                    announce_media_diff(&media, diff).await;
+                }
+                let diffs: Vec<ListDiff<TimelineItem>> = diffs
+                    .into_iter()
+                    .map(|diff| {
+                        convert::list_diff(diff, |item| convert::timeline_item(&item, &own_id))
+                    })
+                    .collect();
+                for diff in &diffs {
+                    match diff {
+                        ListDiff::Append(items) | ListDiff::Reset(items) => {
+                            announcer.announce(items).await;
+                        }
+                        ListDiff::PushFront(item)
+                        | ListDiff::PushBack(item)
+                        | ListDiff::Insert { value: item, .. }
+                        | ListDiff::Set { value: item, .. } => {
+                            announcer.announce(std::slice::from_ref(item)).await;
+                        }
+                        _ => {}
+                    }
+                }
+                if !events.emit(Event::ThreadTimeline {
+                    room_id: room_name.clone(),
+                    root_id: root_event.clone(),
+                    diffs,
+                }) {
+                    break;
+                }
+            }
+        });
+        let thread = OpenThread {
+            timeline,
+            _task: forward,
+        };
+        thread.paginate();
+        Ok(thread)
+    }
+
     /// A cloneable handle for background operations on the timeline.
     pub(crate) fn handle(&self) -> RoomHandle {
         RoomHandle {
@@ -251,6 +342,136 @@ impl OpenRoom {
             media: self.media.clone(),
         }
     }
+}
+
+/// The open thread: the only extra timeline kept besides the open room's.
+pub(crate) struct OpenThread {
+    timeline: Arc<Timeline>,
+    _task: Task,
+}
+
+impl OpenThread {
+    /// Loads the thread's older events (the root first); detached, ends by itself.
+    fn paginate(&self) {
+        let timeline = self.timeline.clone();
+        tokio::spawn(async move {
+            for _ in 0..4 {
+                match timeline.paginate_backwards(30).await {
+                    Ok(false) => {}
+                    Ok(true) | Err(_) => break,
+                }
+            }
+        });
+    }
+
+    /// A cloneable handle for sending into the thread.
+    pub(crate) fn handle(&self) -> ThreadHandle {
+        ThreadHandle {
+            timeline: self.timeline.clone(),
+        }
+    }
+}
+
+/// Cloneable access to the open thread for spawned tasks.
+pub(crate) struct ThreadHandle {
+    timeline: Arc<Timeline>,
+}
+
+impl ThreadHandle {
+    /// Queues a Markdown reply in the thread; the local echo appears there.
+    pub(crate) async fn send_text(&self, body: &Text) -> Result<(), CoreError> {
+        let content = RoomMessageEventContent::text_markdown(body.as_str());
+        self.timeline.send(content.into()).await.map_err(|error| {
+            tracing::warn!(%error, "could not queue thread reply");
+            CoreError::User(UserError::SendFailed)
+        })?;
+        Ok(())
+    }
+
+    /// Sends a read receipt for the newest event of the thread.
+    pub(crate) async fn mark_as_read(&self) -> Result<(), CoreError> {
+        self.timeline.mark_as_read(ReceiptType::Read).await?;
+        Ok(())
+    }
+}
+
+/// Lists the threads of `room` (newest activity first).
+pub(crate) async fn thread_list(
+    chat: &Room,
+    avatars: &Avatars,
+) -> Result<Vec<ThreadEntry>, CoreError> {
+    use matrix_sdk::ruma::events::receipt::{ReceiptThread, ReceiptType};
+    let service = ThreadListService::new(chat.clone());
+    for _ in 0..3 {
+        service.paginate().await.map_err(|error| {
+            tracing::warn!(%error, "thread list failed");
+            CoreError::User(UserError::ThreadUnavailable)
+        })?;
+        if matches!(
+            service.pagination_state(),
+            ThreadListPaginationState::Idle { end_reached: true }
+        ) {
+            break;
+        }
+    }
+    let own = chat.own_user_id();
+    let mut entries = Vec::new();
+    for item in service.items() {
+        let Some((root_content, _)) = item
+            .root_event
+            .content
+            .as_ref()
+            .and_then(convert::message_content)
+        else {
+            continue;
+        };
+        let root_sender =
+            convert::user_ref(&item.root_event.sender, &item.root_event.sender_profile);
+        let latest = item.latest_event.as_ref();
+        let latest_sender =
+            latest.map(|event| convert::user_ref(&event.sender, &event.sender_profile));
+        let latest_content = latest
+            .and_then(|event| event.content.as_ref())
+            .and_then(convert::message_content)
+            .map(|(content, _)| content);
+        let unread = match latest {
+            Some(latest) if !latest.is_own && item.num_replies > 0 => {
+                let seen = chat
+                    .load_user_receipt(
+                        ReceiptType::Read,
+                        &ReceiptThread::Thread(item.root_event.event_id.clone()),
+                        own,
+                    )
+                    .await
+                    .ok()
+                    .flatten();
+                seen.is_none_or(|(event_id, _)| event_id != latest.event_id)
+            }
+            _ => false,
+        };
+        for user in [Some(&root_sender), latest_sender.as_ref()]
+            .into_iter()
+            .flatten()
+        {
+            if let Some(url) = &user.avatar_url {
+                avatars.get(url).await;
+            }
+        }
+        entries.push(ThreadEntry {
+            root_id: item.root_event.event_id.to_string(),
+            root_sender,
+            root: root_content,
+            replies: item.num_replies,
+            latest_sender,
+            latest: latest_content,
+            timestamp_ms: convert::millis(
+                latest.map_or(item.root_event.timestamp, |event| event.timestamp),
+            ),
+            unread,
+        });
+    }
+    entries.sort_by_key(|entry| std::cmp::Reverse(entry.timestamp_ms));
+    Ok(entries)
 }
 
 /// Cloneable access to the open room's timeline for spawned tasks.

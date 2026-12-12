@@ -51,7 +51,7 @@ pub(crate) fn list_diff<T: Clone, U>(
     }
 }
 
-fn user_ref(user_id: &UserId, profile: &TimelineDetails<Profile>) -> UserRef {
+pub(crate) fn user_ref(user_id: &UserId, profile: &TimelineDetails<Profile>) -> UserRef {
     let (display_name, avatar_url) = match profile {
         TimelineDetails::Ready(profile) => (
             profile.display_name.clone(),
@@ -77,7 +77,7 @@ fn send_state(state: Option<&EventSendState>) -> SendState {
 }
 
 /// Converts message-like content; `None` for state events.
-fn message_content(content: &TimelineItemContent) -> Option<(MessageContent, bool)> {
+pub(crate) fn message_content(content: &TimelineItemContent) -> Option<(MessageContent, bool)> {
     let TimelineItemContent::MsgLike(msg_like) = content else {
         return match content {
             TimelineItemContent::FailedToParseMessageLike { event_type, .. } => Some((
@@ -284,6 +284,17 @@ fn reply_preview(content: &TimelineItemContent) -> Option<ReplyPreview> {
     })
 }
 
+/// Replies of the thread the message starts, 0 if it starts none.
+fn thread_replies(content: &TimelineItemContent) -> u32 {
+    match content {
+        TimelineItemContent::MsgLike(msg_like) => msg_like
+            .thread_summary
+            .as_ref()
+            .map_or(0, |summary| summary.num_replies),
+        _ => 0,
+    }
+}
+
 fn event_item(event: &EventTimelineItem, own: &UserId) -> TimelineItemKind {
     let sender = user_ref(event.sender(), event.sender_profile());
     let timestamp_ms = millis(event.timestamp());
@@ -309,6 +320,7 @@ fn event_item(event: &EventTimelineItem, own: &UserId) -> TimelineItemKind {
                 reactions: reactions(event, own),
                 reply_to: reply_preview(event.content()),
                 editable: event.is_editable(),
+                thread_replies: thread_replies(event.content()),
                 event_id: event.event_id().map(ToString::to_string),
                 transaction_id: event.transaction_id().map(ToString::to_string),
                 sender,

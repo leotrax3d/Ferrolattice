@@ -113,6 +113,36 @@ component ChatHeader inherits Rectangle {
             }
         }
 
+        Rectangle {
+            width: 40px;
+            height: 40px;
+            y: (parent.height - self.height) / 2;
+            IconButton {
+                icon: Icons.thread;
+                label: @tr("Threads");
+                tint: AppState.thread-panel == 1 ? Theme.accent : Theme.text-secondary;
+                enabled: !AppState.invite-open;
+                clicked => {
+                    if AppState.thread-panel == 1 {
+                        AppState.close-thread-panel();
+                    } else {
+                        AppState.open-thread-list();
+                    }
+                }
+            }
+
+            if AppState.threads-unread && !AppState.invite-open: Rectangle {
+                x: parent.width - self.width - 6px;
+                y: 6px;
+                width: 10px;
+                height: 10px;
+                border-radius: 5px;
+                background: Theme.unread-badge;
+                border-width: 2px;
+                border-color: Theme.sidebar;
+            }
+        }
+
         IconButton {
             y: (parent.height - self.height) / 2;
             icon: AppState.room-muted ? Icons.mute : Icons.bell;

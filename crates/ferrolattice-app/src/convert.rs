@@ -7,12 +7,13 @@ use std::{
 
 use ferrolattice_core::{
     MediaInfo, MediaKind, MembershipChange, MessageContent, MessageItem, ReplyPreview, RoomSummary,
-    SendState, StateChange, TimelineItem, TimelineItemKind, UserRef, UtdReason,
+    SendState, SpaceChild, SpaceSummary, StateChange, ThreadEntry, TimelineItem, TimelineItemKind,
+    UserRef, UtdReason,
 };
 use slint::{Image, ModelRc, SharedString, VecModel};
 
 use crate::{
-    ReactionChip, RoomRow, TimelineRow,
+    ReactionChip, RoomRow, SpaceChildRow, SpaceRow, ThreadRow, TimelineRow,
     format::{self, Day},
     media,
 };
@@ -71,7 +72,7 @@ impl Avatars {
         self.thumbs.get(source).cloned()
     }
 
-    fn resolve(&mut self, mxc: Option<&str>, path: Option<&Path>) -> Option<Image> {
+    pub fn resolve(&mut self, mxc: Option<&str>, path: Option<&Path>) -> Option<Image> {
         if let Some(image) = self.get(mxc) {
             return Some(image);
         }
@@ -95,6 +96,8 @@ pub struct TimelineMeta {
     pub avatar_url: Option<String>,
     /// `mxc://` URI of the file of a media message (thumbnail key).
     pub media_source: Option<String>,
+    /// Event ID of the message if it starts a thread.
+    pub thread_root: Option<String>,
 }
 
 /// One or two capital letters from a name.
@@ -153,7 +156,7 @@ fn clamp_chars(text: &str, max: usize) -> String {
 }
 
 /// (text, kind) for the room list preview, see `RoomRow.preview-kind`.
-fn preview(content: &MessageContent) -> (String, i32) {
+pub fn preview(content: &MessageContent) -> (String, i32) {
     match content {
         MessageContent::Text { body, .. }
         | MessageContent::Emote { body }
@@ -276,6 +279,8 @@ fn blank_row(item: &TimelineItem) -> TimelineRow {
         reply_media: 0,
         reply_event_id: SharedString::new(),
         reactions: ModelRc::default(),
+        thread_replies: 0,
+        thread_unread: false,
     }
 }
 
@@ -352,6 +357,7 @@ fn message_row(base: TimelineRow, m: &MessageItem, group: bool, avatars: &Avatar
     let image = avatars.get(m.sender.avatar_url.as_deref());
     let live = !matches!(m.content, MessageContent::Redacted);
     let mut row = TimelineRow {
+        thread_replies: i32::try_from(m.thread_replies).unwrap_or(i32::MAX),
         can_edit: m.editable,
         can_delete: m.is_own && live,
         can_reply: m.event_id.is_some() && live,
@@ -446,6 +452,7 @@ pub fn timeline_row(
                     MessageContent::Media { info, .. } => Some(info.source.clone()),
                     _ => None,
                 },
+                thread_root: m.event_id.clone().filter(|_| m.thread_replies > 0),
             },
         ),
         TimelineItemKind::DateDivider { timestamp_ms } => {
@@ -465,6 +472,7 @@ pub fn timeline_row(
                     message: None,
                     avatar_url: None,
                     media_source: None,
+                    thread_root: None,
                 },
             )
         }
@@ -482,6 +490,7 @@ pub fn timeline_row(
                     message: None,
                     avatar_url: None,
                     media_source: None,
+                    thread_root: None,
                 },
             )
         }
@@ -491,6 +500,7 @@ pub fn timeline_row(
                 message: None,
                 avatar_url: None,
                 media_source: None,
+                thread_root: None,
             },
         ),
         // The read marker and future kinds show as a small line.
@@ -504,8 +514,93 @@ pub fn timeline_row(
                 message: None,
                 avatar_url: None,
                 media_source: None,
+                thread_root: None,
             },
         ),
+    }
+}
+
+#[allow(clippy::fn_params_excessive_bools)]
+/// A space of the space bar. `level` and `expanded` come from the fold state.
+pub fn space_row(
+    space: &SpaceSummary,
+    avatars: &mut Avatars,
+    has_children: bool,
+    expanded: bool,
+    selected: bool,
+    unread: bool,
+) -> SpaceRow {
+    let image = avatars.resolve(space.avatar_url.as_deref(), space.avatar_path.as_deref());
+    SpaceRow {
+        id: space.room_id.as_str().into(),
+        name: space.name.as_str().into(),
+        initials: initials(&space.name).into(),
+        color_index: color_index(&space.room_id),
+        has_avatar: image.is_some(),
+        avatar: image.unwrap_or_default(),
+        level: i32::from(space.depth),
+        has_children,
+        expanded,
+        selected,
+        unread,
+    }
+}
+
+/// A chat or sub-space in the browse dialog.
+pub fn space_child_row(child: &SpaceChild, avatars: &Avatars, joining: bool) -> SpaceChildRow {
+    let image = avatars.get(child.avatar_url.as_deref());
+    SpaceChildRow {
+        id: child.room_id.as_str().into(),
+        name: child.name.as_str().into(),
+        initials: initials(&child.name).into(),
+        color_index: color_index(&child.room_id),
+        has_avatar: image.is_some(),
+        avatar: image.unwrap_or_default(),
+        topic: clamp_chars(
+            &child.topic.clone().unwrap_or_default().replace('\n', " "),
+            120,
+        )
+        .into(),
+        members: i32::try_from(child.member_count).unwrap_or(i32::MAX),
+        joined: child.joined,
+        joining,
+        suggested: child.suggested,
+        is_space: child.is_space,
+    }
+}
+
+/// An entry of the thread list.
+pub fn thread_row(entry: &ThreadEntry, avatars: &Avatars) -> ThreadRow {
+    let image = avatars.get(entry.root_sender.avatar_url.as_deref());
+    let (root_text, root_kind) = preview(&entry.root);
+    let (latest_text, latest_kind) = entry.latest.as_ref().map_or((String::new(), 5), preview);
+    let (time, time_kind) = match format::day_of(entry.timestamp_ms, format::today()) {
+        Day::Today => (format::clock(entry.timestamp_ms), 0),
+        Day::Yesterday => (String::new(), 1),
+        Day::Other => (format::date(entry.timestamp_ms), 0),
+    };
+    let name = user_name(&entry.root_sender);
+    ThreadRow {
+        id: entry.root_id.as_str().into(),
+        initials: initials(&name).into(),
+        color_index: color_index(&entry.root_sender.user_id),
+        sender: name.into(),
+        has_avatar: image.is_some(),
+        avatar: image.unwrap_or_default(),
+        root_text: root_text.into(),
+        root_kind,
+        replies: i32::try_from(entry.replies).unwrap_or(i32::MAX),
+        latest_sender: entry
+            .latest_sender
+            .as_ref()
+            .map(user_name)
+            .unwrap_or_default()
+            .into(),
+        latest_text: latest_text.into(),
+        latest_kind,
+        time: time.into(),
+        time_kind,
+        unread: entry.unread,
     }
 }
 

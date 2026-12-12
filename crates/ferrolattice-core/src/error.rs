@@ -129,6 +129,12 @@ pub enum UserError {
     FileUnreadable,
     /// No microphone is available or access was refused.
     MicrophoneUnavailable,
+    /// Joining a room of a space failed.
+    JoinFailed,
+    /// The rooms of a space could not be loaded.
+    SpaceUnavailable,
+    /// A thread or the thread list could not be loaded.
+    ThreadUnavailable,
     /// Anything else; details are in the log.
     Unknown,
 }

@@ -1,0 +1,151 @@
+// Narrow bar at the far left: "All chats" and the joined spaces. Nested
+// spaces sit below their parent and fold in and out.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "globals.slint";
+import { Avatar, Icon, Icons } from "controls.slint";
+import { AppState } from "state.slint";
+import { SpaceRow } from "models.slint";
+
+component SpaceItem inherits Rectangle {
+    in property <SpaceRow> space;
+    callback clicked;
+    callback toggled;
+    property <length> avatar-size: root.space.level == 0 ? 40px : 32px;
+    height: root.space.level == 0 ? 56px : 46px;
+    accessible-role: button;
+    accessible-label: root.space.name;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    // Marker of the selected space.
+    if root.space.selected: Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: 4px;
+        height: 28px;
+        border-top-right-radius: 2px;
+        border-bottom-right-radius: 2px;
+        background: Theme.accent;
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.avatar-size;
+        height: root.avatar-size;
+        border-radius: Theme.radius-control + 2px;
+        background: root.space.selected ? Theme.accent.with-alpha(0.25) : touch.has-hover ? Theme.divider : transparent;
+        Avatar {
+            size: root.avatar-size - 6px;
+            x: 3px;
+            y: 3px;
+            source: root.space.avatar;
+            has-image: root.space.has-avatar;
+            initials: root.space.initials;
+            color-index: root.space.color-index;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+
+    if root.space.unread: Rectangle {
+        x: parent.width / 2 + root.avatar-size / 2 - 8px;
+        y: (parent.height - root.avatar-size) / 2 - 2px;
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        background: Theme.unread-badge;
+        border-width: 2px;
+        border-color: Theme.sidebar;
+    }
+    if root.space.has-children: Rectangle {
+        x: parent.width - self.width - 2px;
+        y: parent.height - self.height - 4px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: Theme.sidebar;
+        accessible-role: button;
+        accessible-label: root.space.expanded ? @tr("Hide sub-groups") : @tr("Show sub-groups");
+        Icon {
+            commands: root.space.expanded ? Icons.chevron-down : Icons.chevron-right;
+            size: 14px;
+            line: 2px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+        }
+
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.toggled();
+            }
+        }
+    }
+}
+
+export component SpaceBar inherits Rectangle {
+    width: 64px;
+    background: Theme.sidebar;
+
+    VerticalLayout {
+        // All chats
+        Rectangle {
+            height: 60px;
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 40px;
+                height: 40px;
+                border-radius: Theme.radius-control + 2px;
+                background: AppState.selected-space-id == "" ? Theme.accent : all-touch.has-hover ? Theme.divider : transparent;
+                accessible-role: button;
+                accessible-label: @tr("All chats");
+                Icon {
+                    commands: Icons.chats;
+                    size: 24px;
+                    tint: AppState.selected-space-id == "" ? Theme.accent-text : Theme.text-secondary;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+
+                all-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        AppState.space-clicked("");
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.divider;
+        }
+
+        ListView {
+            vertical-stretch: 1;
+            for space in AppState.spaces: SpaceItem {
+                space: space;
+                clicked => {
+                    AppState.space-clicked(space.id);
+                }
+                toggled => {
+                    AppState.space-toggled(space.id);
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        x: parent.width - 1px;
+        width: 1px;
+        background: Theme.divider;
+    }
+}

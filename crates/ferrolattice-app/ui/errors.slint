@@ -75,6 +75,15 @@ export global Errors {
         if code == 43 {
             return @tr("Could not find the original message. Load older messages and try again.");
         }
+        if code == 44 {
+            return @tr("You could not join this chat. Please try again.");
+        }
+        if code == 45 {
+            return @tr("The chats of this group could not be loaded.");
+        }
+        if code == 46 {
+            return @tr("The thread could not be loaded. Please try again.");
+        }
         return @tr("Something went wrong. Please try again.");
     }
 }

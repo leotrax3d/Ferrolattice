@@ -272,6 +272,48 @@ export component ChatList inherits Rectangle {
             }
         }
 
+        // The selected space: its name and a way to find more of its chats.
+        if AppState.selected-space-id != "": Rectangle {
+            height: 44px;
+            HorizontalLayout {
+                padding-left: Theme.space-4;
+                padding-right: Theme.space-3;
+                spacing: Theme.space-2;
+                Text {
+                    text: AppState.selected-space-name;
+                    color: Theme.text-primary;
+                    font-size: Theme.font-size-body;
+                    font-weight: Theme.font-weight-strong;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+
+                Rectangle {
+                    preferred-width: find-label.preferred-width + 2 * Theme.space-3;
+                    border-radius: Theme.radius-chip;
+                    background: find-touch.has-hover ? Theme.divider : transparent;
+                    accessible-role: button;
+                    accessible-label: @tr("Find chats");
+                    find-label := Text {
+                        text: @tr("Find chats");
+                        color: Theme.accent;
+                        font-size: Theme.font-size-body;
+                        font-weight: Theme.font-weight-strong;
+                        vertical-alignment: center;
+                        horizontal-alignment: center;
+                    }
+
+                    find-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            AppState.browse-space();
+                        }
+                    }
+                }
+            }
+        }
+
         Rectangle {
             vertical-stretch: 1;
             ListView {
