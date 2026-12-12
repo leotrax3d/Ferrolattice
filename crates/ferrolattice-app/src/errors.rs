@@ -28,6 +28,9 @@ pub fn code(error: UserError) -> i32 {
         UserError::MediaFailed => 40,
         UserError::FileUnreadable => 41,
         UserError::MicrophoneUnavailable => 42,
+        UserError::JoinFailed => 44,
+        UserError::SpaceUnavailable => 45,
+        UserError::ThreadUnavailable => 46,
         // `UserError` is non-exhaustive: new kinds show the generic text.
         _ => 99,
     }

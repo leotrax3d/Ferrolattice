@@ -12,7 +12,7 @@ import { Ticks } from "chat_list.slint";
 import { AppState } from "state.slint";
 import { TimelineRow } from "models.slint";
 
-global Texts {
+export global Texts {
     // Trailing non-breaking spaces reserve room for the time and ticks that are
     // drawn over the end of the last line of a bubble.
     public pure function with-room(text: string, outgoing: bool, edited: bool) -> string {
@@ -280,6 +280,56 @@ component TimelineRowView inherits Rectangle {
                                     alignment: end;
                                     MetaRow {
                                         item: root.item;
+                                    }
+                                }
+                                // The message starts a thread: opens it.
+                                if root.item.thread-replies > 0: Rectangle {
+                                    height: 28px;
+                                    accessible-role: button;
+                                    accessible-label: @tr("{n} reply" | "{n} replies" % root.item.thread-replies);
+                                    accessible-action-default => {
+                                        AppState.open-thread(root.index);
+                                    }
+                                    Rectangle {
+                                        y: 0;
+                                        height: 1px;
+                                        background: Theme.divider;
+                                    }
+
+                                    HorizontalLayout {
+                                        spacing: Theme.space-1;
+                                        padding-top: 4px;
+                                        Icon {
+                                            commands: Icons.thread;
+                                            size: 16px;
+                                            tint: Theme.accent;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+
+                                        Text {
+                                            text: @tr("{n} reply" | "{n} replies" % root.item.thread-replies);
+                                            color: Theme.accent;
+                                            font-size: Theme.font-size-caption;
+                                            font-weight: Theme.font-weight-strong;
+                                            vertical-alignment: center;
+                                        }
+
+                                        if root.item.thread-unread: Rectangle {
+                                            y: (parent.height - self.height) / 2;
+                                            width: 8px;
+                                            height: 8px;
+                                            border-radius: 4px;
+                                            background: Theme.unread-badge;
+                                            accessible-role: text;
+                                            accessible-label: @tr("Unread replies");
+                                        }
+                                    }
+
+                                    TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            AppState.open-thread(root.index);
+                                        }
                                     }
                                 }
                                 if root.item.text-kind == 5: Rectangle {

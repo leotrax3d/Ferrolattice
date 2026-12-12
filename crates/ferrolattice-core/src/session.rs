@@ -165,6 +165,10 @@ fn client_builder() -> matrix_sdk::ClientBuilder {
                 .max_concurrent_requests(NonZeroUsize::new(8)),
         )
         .with_encryption_settings(crate::crypto::encryption_settings())
+        // Thread summaries on root messages and thread-focused timelines.
+        .with_threading_support(matrix_sdk::ThreadingSupport::Enabled {
+            with_subscriptions: false,
+        })
 }
 
 /// Accepts `@alice:example.org` and plain server names / URLs.

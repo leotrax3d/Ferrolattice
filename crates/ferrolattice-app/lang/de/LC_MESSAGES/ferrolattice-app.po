@@ -1967,3 +1967,231 @@ msgstr "Chat stummschalten"
 msgctxt "ChatHeader"
 msgid "Unmute chat"
 msgstr "Stummschaltung aufheben"
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "You could not join this chat. Please try again."
+msgstr "Du konntest diesem Chat nicht beitreten. Bitte versuche es erneut."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "The chats of this group could not be loaded."
+msgstr "Die Chats dieser Gruppe konnten nicht geladen werden."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "The thread could not be loaded. Please try again."
+msgstr "Der Thread konnte nicht geladen werden. Bitte versuche es erneut."
+
+#: ui/space_bar.slint
+msgctxt "SpaceItem"
+msgid "Hide sub-groups"
+msgstr "Untergruppen ausblenden"
+
+#: ui/space_bar.slint
+msgctxt "SpaceItem"
+msgid "Show sub-groups"
+msgstr "Untergruppen anzeigen"
+
+#: ui/space_bar.slint
+msgctxt "SpaceBar"
+msgid "All chats"
+msgstr "Alle Chats"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadTexts"
+msgid "Photo"
+msgstr "Foto"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadTexts"
+msgid "Video"
+msgstr "Video"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadTexts"
+msgid "Voice message"
+msgstr "Sprachnachricht"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadTexts"
+msgid "File"
+msgstr "Datei"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadTexts"
+msgid "This message was deleted"
+msgstr "Diese Nachricht wurde gelöscht"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadTexts"
+msgid "Message could not be decrypted"
+msgstr "Nachricht konnte nicht entschlüsselt werden"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadTexts"
+msgid "New activity"
+msgstr "Neue Aktivität"
+
+#: ui/thread_panel.slint
+msgctxt "PanelHeader"
+msgid "Back to threads"
+msgstr "Zurück zu den Threads"
+
+#: ui/thread_panel.slint
+msgctxt "PanelHeader"
+msgid "Back to chat"
+msgstr "Zurück zum Chat"
+
+#: ui/thread_panel.slint
+msgctxt "PanelHeader"
+msgid "Thread"
+msgstr "Thread"
+
+#: ui/thread_panel.slint
+msgctxt "PanelHeader"
+msgid "Threads"
+msgstr "Threads"
+
+#: ui/thread_panel.slint
+msgctxt "PanelHeader"
+msgid "Close"
+msgstr "Schließen"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadItem"
+msgid "Thread from {}"
+msgstr "Thread von {}"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadItem"
+msgid "Yesterday"
+msgstr "Gestern"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadItem"
+msgid "Unread replies"
+msgstr "Ungelesene Antworten"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadList"
+msgid "Loading…"
+msgstr "Wird geladen…"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadList"
+msgid "No threads in this chat yet. Reply to a message in a thread to start one."
+msgstr "In diesem Chat gibt es noch keine Threads. Antworte auf eine Nachricht in einem Thread, um einen zu beginnen."
+
+#: ui/thread_panel.slint
+msgctxt "ThreadMessage"
+msgid "Today"
+msgstr "Heute"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadMessage"
+msgid "Yesterday"
+msgstr "Gestern"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadMessage"
+msgid "Not sent. Click to try again."
+msgstr "Nicht gesendet. Zum erneuten Versuch anklicken."
+
+#: ui/thread_panel.slint
+msgctxt "ThreadComposer"
+msgid "Reply in thread"
+msgstr "Im Thread antworten"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadComposer"
+msgid "Send"
+msgstr "Senden"
+
+#: ui/overlays.slint
+msgctxt "ContextMenu"
+msgid "Open thread"
+msgstr "Thread öffnen"
+
+#: ui/overlays.slint
+msgctxt "ContextMenu"
+msgid "Reply in thread"
+msgstr "Im Thread antworten"
+
+#: ui/overlays.slint
+msgctxt "BrowseDialog"
+msgid "Chats in {}"
+msgstr "Chats in {}"
+
+#: ui/overlays.slint
+msgctxt "BrowseDialog"
+msgid "Joined"
+msgstr "Beigetreten"
+
+#: ui/overlays.slint
+msgctxt "BrowseDialog"
+msgid "Joining…"
+msgstr "Trete bei…"
+
+#: ui/overlays.slint
+msgctxt "BrowseDialog"
+msgid "Join"
+msgstr "Beitreten"
+
+#: ui/overlays.slint
+msgctxt "BrowseDialog"
+msgid "Loading…"
+msgstr "Wird geladen…"
+
+#: ui/overlays.slint
+msgctxt "BrowseDialog"
+msgid "There are no chats in this group yet."
+msgstr "In dieser Gruppe gibt es noch keine Chats."
+
+#: ui/overlays.slint
+msgctxt "BrowseDialog"
+msgid "Close"
+msgstr "Schließen"
+
+#: ui/timeline.slint
+msgctxt "TimelineRowView"
+msgid "Unread replies"
+msgstr "Ungelesene Antworten"
+
+#: ui/chat_view.slint
+msgctxt "ChatHeader"
+msgid "Threads"
+msgstr "Threads"
+
+#: ui/chat_list.slint
+msgctxt "ChatList"
+msgid "Find chats"
+msgstr "Chats finden"
+
+#: ui/timeline.slint
+msgctxt "TimelineRowView"
+msgid "{n} reply"
+msgid_plural "{n} replies"
+msgstr[0] "{n} Antwort"
+msgstr[1] "{n} Antworten"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadItem"
+msgid "{n} reply"
+msgid_plural "{n} replies"
+msgstr[0] "{n} Antwort"
+msgstr[1] "{n} Antworten"
+
+#: ui/thread_panel.slint
+msgctxt "ThreadMessage"
+msgid "{n} reply"
+msgid_plural "{n} replies"
+msgstr[0] "{n} Antwort"
+msgstr[1] "{n} Antworten"
+
+#: ui/overlays.slint
+msgctxt "BrowseDialog"
+msgid "{n} member"
+msgid_plural "{n} members"
+msgstr[0] "{n} Mitglied"
+msgstr[1] "{n} Mitglieder"

@@ -114,4 +114,65 @@ export struct TimelineRow {
     reply-media: int,
     reply-event-id: string,
     reactions: [ReactionChip],
+
+    // ---- Threads ----
+    // Replies of the thread this message starts; 0 if it starts none.
+    thread-replies: int,
+    // The thread has replies the user has not read.
+    thread-unread: bool,
+}
+
+// One entry of the space bar.
+export struct SpaceRow {
+    id: string,
+    name: string,
+    initials: string,
+    color-index: int,
+    avatar: image,
+    has-avatar: bool,
+    // 0 for top-level spaces, 1 and more for nested ones.
+    level: int,
+    has-children: bool,
+    expanded: bool,
+    selected: bool,
+    // A chat inside has unread messages.
+    unread: bool,
+}
+
+// A chat or sub-space listed when browsing a space.
+export struct SpaceChildRow {
+    id: string,
+    name: string,
+    initials: string,
+    color-index: int,
+    avatar: image,
+    has-avatar: bool,
+    topic: string,
+    members: int,
+    joined: bool,
+    joining: bool,
+    suggested: bool,
+    is-space: bool,
+}
+
+// One entry of the thread list of a chat.
+export struct ThreadRow {
+    // Event ID of the root message.
+    id: string,
+    sender: string,
+    initials: string,
+    color-index: int,
+    avatar: image,
+    has-avatar: bool,
+    // The root message; see `ThreadTexts.preview`.
+    root-text: string,
+    root-kind: int,
+    replies: int,
+    latest-sender: string,
+    latest-text: string,
+    latest-kind: int,
+    time: string,
+    // 0 shows `time` as is, 1 shows "Yesterday".
+    time-kind: int,
+    unread: bool,
 }

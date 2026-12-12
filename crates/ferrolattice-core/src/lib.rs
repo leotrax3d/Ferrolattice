@@ -21,6 +21,7 @@ mod notifications;
 mod room;
 mod room_list;
 mod session;
+mod spaces;
 mod text;
 mod verification;
 mod voice;

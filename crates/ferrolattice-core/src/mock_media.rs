@@ -360,6 +360,7 @@ impl Mock<'_> {
                 reactions: Vec::new(),
                 reply_to,
                 editable,
+                thread_replies: 0,
             }),
         };
         open.items.push(item.clone());

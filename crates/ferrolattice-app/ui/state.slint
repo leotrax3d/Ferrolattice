@@ -2,7 +2,7 @@
 // to. Components read from and call into this global instead of passing dozens
 // of properties through every level.
 
-import { RoomRow, TimelineRow, EmojiRow } from "models.slint";
+import { RoomRow, TimelineRow, EmojiRow, SpaceRow, SpaceChildRow, ThreadRow } from "models.slint";
 
 export global AppState {
     // 0 starting / restoring, 1 login, 2 chats
@@ -140,6 +140,38 @@ export global AppState {
     callback emoji-query(string, int);
     callback open-picker(int, int);
     callback forward-query(string);
+
+    // ---- Spaces and threads (Prompt 8) ----
+    // The space bar: visible spaces in display order. `selected-space-id` is
+    // empty for "All chats".
+    in-out property <[SpaceRow]> spaces;
+    in-out property <string> selected-space-id;
+    in-out property <string> selected-space-name;
+    callback space-clicked(string);
+    callback space-toggled(string);
+    // Browsing the chats of the selected space.
+    in-out property <bool> browse-open: false;
+    in-out property <bool> browse-loading: false;
+    in-out property <string> browse-title;
+    in-out property <[SpaceChildRow]> browse-rows;
+    callback browse-space();
+    callback browse-close();
+    callback browse-join(string);
+    callback browse-open-room(string);
+    // The panel right of the chat: 0 closed, 1 thread list, 2 one thread.
+    in-out property <int> thread-panel: 0;
+    in-out property <[TimelineRow]> thread-timeline;
+    in-out property <[ThreadRow]> threads;
+    in-out property <bool> threads-loading: false;
+    // Some thread of the open chat has unread replies.
+    in-out property <bool> threads-unread: false;
+    in-out property <int> thread-scroll-token: 0;
+    callback open-thread(int);
+    callback open-thread-list();
+    callback open-thread-id(string);
+    callback thread-back();
+    callback close-thread-panel();
+    callback send-thread(string);
 
     callback room-clicked(string);
     callback back();

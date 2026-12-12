@@ -9,6 +9,8 @@ import { Icon, Icons } from "controls.slint";
 import { AppState } from "state.slint";
 import { ChatList } from "chat_list.slint";
 import { ChatView } from "chat_view.slint";
+import { SpaceBar } from "space_bar.slint";
+import { ThreadPanel } from "thread_panel.slint";
 import { LoginPage } from "login.slint";
 import { SetupWizard } from "setup.slint";
 import { Setup } from "setup_state.slint";
@@ -22,7 +24,7 @@ export { AppState } from "state.slint";
 export { Security, DeviceRow, SasEmojiRow } from "security_state.slint";
 import { Overlays } from "overlays.slint";
 
-export { RoomRow, TimelineRow, ReactionChip, EmojiRow } from "models.slint";
+export { RoomRow, TimelineRow, ReactionChip, EmojiRow, SpaceRow, SpaceChildRow, ThreadRow } from "models.slint";
 
 component Banner inherits Rectangle {
     in property <string> text;
@@ -54,6 +56,10 @@ component Chats inherits Rectangle {
     // Width of the left column, changed by dragging its right edge.
     in-out property <length> sidebar-width: 380px;
     property <bool> narrow: root.width < 700px;
+    property <bool> has-spaces: AppState.spaces.length > 0;
+    property <bool> thread-open: AppState.thread-panel != 0 && AppState.chat-open && !AppState.invite-open;
+    // The thread panel replaces the chat when there is no room for three columns.
+    property <bool> panel-replaces-chat: root.narrow || root.width < (root.has-spaces ? 64px : 0px) + root.sidebar-width + 720px;
 
     VerticalLayout {
         if AppState.offline: Banner {
@@ -67,6 +73,7 @@ component Chats inherits Rectangle {
         Rectangle {
             vertical-stretch: 1;
             if !root.narrow: HorizontalLayout {
+                if root.has-spaces: SpaceBar { }
                 ChatList {
                     width: root.sidebar-width;
                 }
@@ -84,12 +91,31 @@ component Chats inherits Rectangle {
                     }
                 }
 
-                ChatView {
+                if !(root.thread-open && root.panel-replaces-chat): ChatView {
+                    horizontal-stretch: 1;
+                }
+                if root.thread-open && !root.panel-replaces-chat: Rectangle {
+                    width: 1px;
+                    background: Theme.divider;
+                }
+                if root.thread-open && !root.panel-replaces-chat: ThreadPanel {
+                    width: 380px;
+                }
+                if root.thread-open && root.panel-replaces-chat: ThreadPanel {
+                    narrow: true;
                     horizontal-stretch: 1;
                 }
             }
-            if root.narrow && !AppState.chat-open: ChatList { }
-            if root.narrow && AppState.chat-open: ChatView {
+            if root.narrow && !AppState.chat-open: HorizontalLayout {
+                if root.has-spaces: SpaceBar { }
+                ChatList {
+                    horizontal-stretch: 1;
+                }
+            }
+            if root.narrow && AppState.chat-open && !root.thread-open: ChatView {
+                narrow: true;
+            }
+            if root.narrow && AppState.chat-open && root.thread-open: ThreadPanel {
                 narrow: true;
             }
         }

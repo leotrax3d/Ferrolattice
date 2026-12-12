@@ -28,6 +28,8 @@ mod desktop;
 #[path = "media_actions.rs"]
 mod media_actions;
 mod security;
+mod spaces;
+mod threads;
 
 pub use desktop::{install as install_desktop, shutdown as shutdown_desktop};
 
@@ -55,6 +57,8 @@ const ERROR_SECONDS: u64 = 8;
 #[derive(Default)]
 struct FilterSpec {
     mode: i32,
+    /// Only chats of the selected space (`None`: all chats).
+    space_rooms: Option<std::collections::HashSet<String>>,
     /// Lower-case search text.
     query: String,
 }
@@ -77,6 +81,8 @@ pub struct Ui {
     crypto: security::CryptoState,
     media: media_actions::MediaState,
     desktop: Option<desktop::Desktop>,
+    spaces: spaces::SpacesState,
+    threads: threads::ThreadsState,
 }
 
 /// Creates the state, hooks the models into the window and installs all
@@ -94,6 +100,11 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
                 3 => room.direct,
                 _ => true,
             };
+            let pass = pass
+                && spec
+                    .space_rooms
+                    .as_ref()
+                    .is_none_or(|rooms| rooms.contains(room.id.as_str()));
             pass && (spec.query.is_empty() || room.name.to_lowercase().contains(&spec.query))
         }),
     );
@@ -119,10 +130,16 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
         crypto: security::CryptoState::default(),
         media: media_actions::MediaState::default(),
         desktop: None,
+        spaces: spaces::SpacesState::default(),
+        threads: threads::ThreadsState::new(),
     };
+    ui.spaces.attach(&app);
+    ui.threads.attach(&app);
     UI.with(|cell| *cell.borrow_mut() = Some(ui));
     install_callbacks(&app);
     install_login_callbacks(&app);
+    spaces::install_callbacks(&app);
+    threads::install_callbacks(&app);
     security::install_callbacks(window);
     media_actions::install(&app);
     media_actions::install_drop(window);
@@ -137,10 +154,11 @@ fn install_callbacks(app: &AppState<'_>) {
     });
     app.on_filter_changed(|mode, query| {
         with(|ui| {
-            *ui.filter.borrow_mut() = FilterSpec {
-                mode,
-                query: query.to_lowercase(),
-            };
+            {
+                let mut spec = ui.filter.borrow_mut();
+                spec.mode = mode;
+                spec.query = query.to_lowercase();
+            }
             (ui.refilter)();
         });
     });
@@ -279,6 +297,7 @@ impl Ui {
         self.stop_typing();
         self.reset_media();
         self.timeline.clear();
+        self.reset_threads();
         self.open_room = None;
         self.pagination = PaginationState::Idle;
         self.group = !row.direct;
@@ -313,6 +332,7 @@ impl Ui {
         self.reset_media();
         self.open_room = None;
         self.timeline.clear();
+        self.reset_threads();
         self.send(Command::CloseRoom);
         self.app(|a| {
             a.set_chat_open(false);
@@ -415,6 +435,7 @@ impl Ui {
 
     // ---- backend events ----
 
+    #[allow(clippy::too_many_lines)]
     pub fn apply(&mut self, event: Event) {
         match event {
             Event::Ready => {
@@ -480,6 +501,19 @@ impl Ui {
                 avatar,
                 sound,
             } => self.notify(room_id, sender, body, avatar, sound),
+            Event::Spaces(spaces) => self.on_spaces(spaces),
+            Event::SpaceChildren {
+                space_id,
+                children,
+                complete,
+            } => self.on_space_children(&space_id, children, complete),
+            Event::SpaceRoomJoined { room_id } => self.on_space_room_joined(&room_id),
+            Event::ThreadTimeline {
+                room_id,
+                root_id,
+                diffs,
+            } => self.on_thread_timeline(&room_id, &root_id, diffs),
+            Event::ThreadList { room_id, threads } => self.on_thread_list(&room_id, &threads),
             Event::Crypto(event) => self.on_crypto(event),
             Event::MediaThumbnail { source, path } => self.on_media_thumbnail(&source, &path),
             Event::MediaFetched {
@@ -496,6 +530,11 @@ impl Ui {
                 position_ms,
             } => self.on_voice_playback(&item_id, state, position_ms),
             Event::Error(error) => {
+                match error {
+                    ferrolattice_core::UserError::JoinFailed => self.space_join_failed(),
+                    ferrolattice_core::UserError::ThreadUnavailable => self.threads_failed(),
+                    _ => {}
+                }
                 if matches!(error, ferrolattice_core::UserError::PaginationFailed) {
                     self.cancel_jump();
                 }
@@ -529,6 +568,8 @@ impl Ui {
                     desktop.clear();
                 }
                 self.timeline.clear();
+                self.reset_threads();
+                self.reset_spaces();
                 self.avatars.clear();
                 self.app(|a| {
                     a.set_screen(1);
@@ -603,6 +644,9 @@ impl Ui {
             self.app(|a| a.set_room_muted(row.muted));
         }
         self.update_badge();
+        if !self.spaces.is_empty() {
+            self.refresh_spaces();
+        }
     }
 
     fn on_timeline(
@@ -619,8 +663,10 @@ impl Ui {
             .is_none_or(|w| w.global::<AppState>().get_at_bottom());
         let mut reset = false;
         let mut at_end = false;
+        let mut thread_touched = false;
         let group = self.group;
         for diff in diffs {
+            thread_touched |= threads::touches_thread(&diff);
             let before = self.timeline.meta.len();
             reset |= matches!(diff, ListDiff::Reset(_));
             let avatars = &self.avatars;
@@ -636,6 +682,7 @@ impl Ui {
         if reset {
             self.refresh_groups(0, self.timeline.meta.len());
         }
+        self.after_room_timeline(thread_touched);
         if reset || (at_bottom && at_end) {
             self.app(|a| a.set_scroll_token(a.get_scroll_token().wrapping_add(1)));
             self.mark_read();
@@ -711,5 +758,7 @@ impl Ui {
                 self.timeline.model.set_row_data(i, row);
             }
         }
+        self.thread_avatar_loaded(mxc, &image);
+        self.refresh_space_avatars();
     }
 }

@@ -229,6 +229,8 @@ struct Session {
     voice: VoiceSession,
     sync: SyncHandle,
     room: Option<OpenRoom>,
+    /// The open thread of the open room.
+    thread: Option<crate::room::OpenThread>,
     crypto: crate::crypto::Crypto,
     tasks: Vec<Task>,
 }
@@ -243,6 +245,7 @@ impl Session {
 
     /// Stops syncing and closes the room; the client stays usable.
     async fn stop(&mut self) {
+        self.thread = None;
         self.room = None;
         self.voice.stop_all();
         if let SyncHandle::Sliding(service) = &self.sync {
@@ -421,7 +424,8 @@ impl Backend {
                 });
             }
             Command::OpenRoom { room_id } => {
-                // Drop the old timeline first so two are never in memory.
+                // Drop the old timelines first so two rooms are never in memory.
+                session.thread = None;
                 session.room = None;
                 session.room = Some(
                     room::open(
@@ -438,7 +442,10 @@ impl Backend {
                     session.crypto.room_opened(&room.room_id);
                 }
             }
-            Command::CloseRoom => session.room = None,
+            Command::CloseRoom => {
+                session.thread = None;
+                session.room = None;
+            }
             Command::PaginateBackwards { room_id, count } => {
                 let room = open_room(session, &room_id)?;
                 room.paginate_backwards(count);
@@ -493,6 +500,69 @@ impl Backend {
                     self.events.clone(),
                     async move { room.set_typing(typing).await },
                 );
+            }
+            Command::BrowseSpace { space_id } => {
+                let client = session.client.clone();
+                let avatars = session.avatars.clone();
+                let events = self.events.clone();
+                spawn_reporting(self.events.clone(), async move {
+                    crate::spaces::browse(&client, &space_id, &avatars, &events).await
+                });
+            }
+            Command::JoinSpaceRoom { room_id, via } => {
+                let client = session.client.clone();
+                let events = self.events.clone();
+                spawn_reporting(self.events.clone(), async move {
+                    crate::spaces::join(&client, &room_id, &via).await?;
+                    events.emit(Event::SpaceRoomJoined { room_id });
+                    Ok(())
+                });
+            }
+            Command::OpenThread {
+                room_id,
+                root_event_id,
+            } => {
+                session.thread = None;
+                let room = open_room(session, &room_id)?;
+                let thread = room
+                    .open_thread(&root_event_id, session.avatars.clone())
+                    .await?;
+                session.thread = Some(thread);
+            }
+            Command::CloseThread => session.thread = None,
+            Command::SendThreadText { room_id, body } => {
+                open_room(session, &room_id)?;
+                let thread = session
+                    .thread
+                    .as_ref()
+                    .ok_or(UserError::RoomNotOpen)?
+                    .handle();
+                spawn_reporting(
+                    self.events.clone(),
+                    async move { thread.send_text(&body).await },
+                );
+            }
+            Command::MarkThreadAsRead { room_id } => {
+                open_room(session, &room_id)?;
+                let thread = session
+                    .thread
+                    .as_ref()
+                    .ok_or(UserError::RoomNotOpen)?
+                    .handle();
+                spawn_reporting(
+                    self.events.clone(),
+                    async move { thread.mark_as_read().await },
+                );
+            }
+            Command::LoadThreads { room_id } => {
+                let room = get_room(&session.client, &room_id)?;
+                let avatars = session.avatars.clone();
+                let events = self.events.clone();
+                spawn_reporting(self.events.clone(), async move {
+                    let threads = crate::room::thread_list(&room, &avatars).await?;
+                    events.emit(Event::ThreadList { room_id, threads });
+                    Ok(())
+                });
             }
             Command::Crypto(command) => session.crypto.handle(command),
             other @ (Command::SendMedia { .. }
@@ -781,6 +851,11 @@ impl Backend {
         }
         let mut tasks = vec![self.watch_session_changes(&client, &meta)];
 
+        tasks.push(crate::spaces::watch(
+            &client,
+            avatars.clone(),
+            self.events.clone(),
+        ));
         tasks.push(
             crate::notifications::listen(&client, avatars.clone(), self.events.clone()).await,
         );
@@ -837,6 +912,7 @@ impl Backend {
             voice: VoiceSession::default(),
             sync,
             room: None,
+            thread: None,
             crypto,
             tasks,
         });

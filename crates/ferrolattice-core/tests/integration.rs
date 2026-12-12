@@ -20,7 +20,8 @@ use std::{
 use ferrolattice_core::{
     BackendConfig, BackendHandle, Command, CoreError, Event, EventReceiver, ListDiff, MediaKind,
     MediaPurpose, MessageContent, MessageItem, PaginationState, RoomSummary, Secret, SendState,
-    SessionState, SyncMode, SyncState, Text, TimelineItem, TimelineItemKind, spawn_with,
+    SessionState, SpaceChild, SpaceSummary, SyncMode, SyncState, Text, ThreadEntry, TimelineItem,
+    TimelineItemKind, spawn_with,
 };
 use matrix_sdk::{
     Client,
@@ -934,6 +935,259 @@ async fn room_order_echo_identity_pagination_and_restore() -> TestResult {
 }
 
 /// Keeps `ListDiff` in the public API surface used by the UI honest.
+/// Creates a space (or a plain room) for Alice; spaces get the `m.space` type.
+async fn create(
+    client: &Client,
+    name: &str,
+    space: bool,
+    public: bool,
+) -> Result<matrix_sdk::Room, Box<dyn std::error::Error>> {
+    use matrix_sdk::ruma::{
+        api::client::room::create_room::v3::CreationContent, room::RoomType, serde::Raw,
+    };
+    let mut request = create_room::v3::Request::new();
+    request.name = Some(name.to_owned());
+    if public {
+        request.preset = Some(create_room::v3::RoomPreset::PublicChat);
+    }
+    if space {
+        let mut content = CreationContent::new();
+        content.room_type = Some(RoomType::Space);
+        request.creation_content = Some(Raw::new(&content)?);
+    }
+    Ok(client.create_room(request).await?)
+}
+
+async fn add_child(
+    parent: &matrix_sdk::Room,
+    child: &matrix_sdk::Room,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use matrix_sdk::ruma::events::space::child::SpaceChildEventContent;
+    let server = parent
+        .client()
+        .user_id()
+        .ok_or("not logged in")?
+        .server_name()
+        .to_owned();
+    parent
+        .send_state_event_for_key(child.room_id(), SpaceChildEventContent::new(vec![server]))
+        .await?;
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
+#[allow(clippy::too_many_lines)]
+async fn spaces_hierarchy_filter_join_and_threads() -> TestResult {
+    use matrix_sdk::ruma::events::relation::Thread;
+    use matrix_sdk::ruma::events::room::message::Relation;
+    wait_for_server().await?;
+    let alice = register(&unique("alice")).await?;
+    let bob_name = unique("bob");
+    let bob = register(&bob_name).await?;
+    let bob_id = bob.user_id().ok_or("no bob id")?.to_owned();
+    drop(bob);
+
+    // Space "outer" contains the room "chat" and the sub-space "inner" with
+    // the room "deep". The public room "extra" is in "outer" but Bob has not
+    // joined it.
+    let outer = create(&alice, "Outer", true, true).await?;
+    let inner = create(&alice, "Inner", true, true).await?;
+    let chat = create(&alice, "Chat", false, false).await?;
+    let deep = create(&alice, "Deep", false, false).await?;
+    let extra = create(&alice, "Extra", false, true).await?;
+    add_child(&outer, &chat).await?;
+    add_child(&outer, &inner).await?;
+    add_child(&outer, &extra).await?;
+    add_child(&inner, &deep).await?;
+    let rooms_to_accept = [&chat, &deep];
+    for room in rooms_to_accept {
+        room.invite_user_by_id(&bob_id).await?;
+    }
+
+    let dir = tempfile::tempdir()?;
+    let mut app = App::start(config(dir.path()))?;
+    app.login(&bob_name).await?;
+    for room in rooms_to_accept {
+        let id = room.room_id().to_owned();
+        app.until("invite", |app, _| {
+            app.room(&id).is_some_and(|r| r.is_invite)
+        })
+        .await?;
+        app.send(Command::AcceptInvite {
+            room_id: id.to_string(),
+        })?;
+        app.until("joined", |app, _| {
+            app.room(&id).is_some_and(|r| !r.is_invite)
+        })
+        .await?;
+    }
+    // The (public) spaces are joined through the space command; joined
+    // spaces are not part of the room list.
+    for space in [&outer, &inner] {
+        let id = space.room_id().to_string();
+        app.send(Command::JoinSpaceRoom {
+            room_id: id.clone(),
+            via: vec![alice.user_id().ok_or("no id")?.server_name().to_string()],
+        })?;
+        app.until(
+            "space joined",
+            |_, event| matches!(event, Event::SpaceRoomJoined { room_id } if *room_id == id),
+        )
+        .await?;
+    }
+
+    // The tree: Outer > Inner, rooms collected below each space.
+    let (outer_id, inner_id) = (outer.room_id().to_string(), inner.room_id().to_string());
+    let (chat_id, deep_id) = (chat.room_id().to_string(), deep.room_id().to_string());
+    let mut spaces: Vec<SpaceSummary> = Vec::new();
+    app.until("space tree", |_, event| {
+        if let Event::Spaces(list) = event {
+            spaces.clone_from(list);
+        }
+        let find = |id: &str| spaces.iter().find(|s| s.room_id == id);
+        find(&outer_id).is_some_and(|s| s.room_ids.contains(&deep_id))
+            && find(&inner_id).is_some_and(|s| s.parent_id.as_deref() == Some(&outer_id))
+    })
+    .await?;
+    let find = |id: &str| spaces.iter().find(|s| s.room_id == id);
+    let outer_space = find(&outer_id).ok_or("no outer")?;
+    assert_eq!(outer_space.depth, 0);
+    assert!(outer_space.room_ids.contains(&chat_id));
+    assert!(outer_space.room_ids.contains(&deep_id));
+    let inner_space = find(&inner_id).ok_or("no inner")?;
+    assert_eq!(inner_space.depth, 1);
+    assert_eq!(inner_space.room_ids, std::slice::from_ref(&deep_id));
+
+    // Browsing lists the unjoined room; joining it works.
+    let extra_id = extra.room_id().to_string();
+    app.send(Command::BrowseSpace {
+        space_id: outer_id.clone(),
+    })?;
+    let mut children: Vec<SpaceChild> = Vec::new();
+    app.until("hierarchy", |_, event| {
+        if let Event::SpaceChildren {
+            space_id,
+            children: list,
+            complete: true,
+        } = event
+            && *space_id == outer_id
+        {
+            children.clone_from(list);
+            return true;
+        }
+        false
+    })
+    .await?;
+    let listed = children
+        .iter()
+        .find(|c| c.room_id == extra_id)
+        .ok_or("extra not listed")?;
+    assert!(!listed.joined);
+    assert!(children.iter().any(|c| c.room_id == chat_id && c.joined));
+    assert!(children.iter().any(|c| c.room_id == inner_id && c.is_space));
+    app.send(Command::JoinSpaceRoom {
+        room_id: extra_id.clone(),
+        via: listed.via.clone(),
+    })?;
+    app.until(
+        "joined from the space",
+        |_, event| matches!(event, Event::SpaceRoomJoined { room_id } if *room_id == extra_id),
+    )
+    .await?;
+
+    // Threads: Alice starts one in "chat", Bob reads and answers it.
+    alice
+        .sync_once(matrix_sdk::config::SyncSettings::default())
+        .await?;
+    let chat_alice = alice
+        .get_room(chat.room_id())
+        .ok_or("alice lost the room")?;
+    let root = chat_alice
+        .send(RoomMessageEventContent::text_plain("thread root"))
+        .await?
+        .response
+        .event_id;
+    let mut reply = RoomMessageEventContent::text_plain("first reply");
+    reply.relates_to = Some(Relation::Thread(Thread::plain(root.clone(), root.clone())));
+    chat_alice.send(reply).await?;
+
+    app.send(Command::OpenRoom {
+        room_id: chat_id.clone(),
+    })?;
+    app.until("root shows its reply count", |app, _| {
+        app.message(|m| m.event_id.as_deref() == Some(root.as_str()) && m.thread_replies == 1)
+            .is_some()
+    })
+    .await?;
+    // Replies stay out of the room timeline.
+    assert!(app.texts().iter().all(|(text, _)| text != "first reply"));
+
+    app.send(Command::OpenThread {
+        room_id: chat_id.clone(),
+        root_event_id: root.to_string(),
+    })?;
+    let mut thread: Vec<TimelineItem> = Vec::new();
+    let has_text = |items: &[TimelineItem], wanted: &str| {
+        items.iter().any(|item| {
+            matches!(&item.kind, TimelineItemKind::Message(m)
+                if matches!(&m.content, MessageContent::Text { body, .. } if body.as_str() == wanted))
+        })
+    };
+    app.until("thread timeline", |_, event| {
+        if let Event::ThreadTimeline { diffs, .. } = event {
+            for diff in diffs.clone() {
+                diff.apply(&mut thread);
+            }
+        }
+        has_text(&thread, "thread root") && has_text(&thread, "first reply")
+    })
+    .await?;
+    app.send(Command::SendThreadText {
+        room_id: chat_id.clone(),
+        body: Text::new("bob answers"),
+    })?;
+    app.until("own thread reply sent", |_, event| {
+        if let Event::ThreadTimeline { diffs, .. } = event {
+            for diff in diffs.clone() {
+                diff.apply(&mut thread);
+            }
+        }
+        thread.iter().any(|item| {
+            matches!(&item.kind, TimelineItemKind::Message(m)
+                if m.is_own && m.send_state == SendState::Sent
+                    && matches!(&m.content, MessageContent::Text { body, .. } if body.as_str() == "bob answers"))
+        })
+    })
+    .await?;
+    // Alice sees Bob's reply inside the thread, and the summary counts both.
+    app.send(Command::CloseThread)?;
+    app.send(Command::LoadThreads {
+        room_id: chat_id.clone(),
+    })?;
+    let mut entries: Vec<ThreadEntry> = Vec::new();
+    app.until("thread list", |_, event| {
+        if let Event::ThreadList { threads, .. } = event {
+            entries.clone_from(threads);
+            return threads
+                .iter()
+                .any(|t| t.root_id == root.as_str() && t.replies == 2);
+        }
+        false
+    })
+    .await?;
+    assert_eq!(entries.len(), 1);
+    assert!(
+        entries[0]
+            .latest_sender
+            .as_ref()
+            .is_some_and(|u| u.user_id == bob_id.as_str())
+    );
+    assert!(!entries[0].unread, "the latest reply is the user's own");
+    app.stop()?;
+    Ok(())
+}
+
 #[test]
 fn list_diff_apply_is_total() {
     let mut list = vec![1, 2, 3];
