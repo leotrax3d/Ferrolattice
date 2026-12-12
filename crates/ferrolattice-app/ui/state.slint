@@ -14,13 +14,25 @@ export global AppState {
     // Chat list menu: opens the settings page.
     callback open-settings();
     // Drop-down menus (rendered by Overlays): 0 closed, 1 chat list menu,
-    // 2 chat header menu, positioned with its top right corner at `popup-x/y`.
+    // 2 chat header menu, 3 room row menu. Anchored at `popup-x/y`.
     in-out property <int> popup-menu: 0;
     in-out property <length> popup-x: 0px;
     in-out property <length> popup-y: 0px;
+    in-out property <RoomRow> popup-room;
     in-out property <bool> leave-confirm-open: false;
-    callback leave-room();
-    callback mark-room-read();
+    in-out property <string> leave-room-id;
+    in-out property <string> leave-room-name;
+    callback leave-room(string);
+    callback set-room-pinned(string, bool);
+    callback set-room-archived(string, bool);
+    callback set-room-muted(string, bool);
+    callback set-room-unread(string, bool);
+
+    public function confirm-leave(id: string, name: string) {
+        self.leave-room-id = id;
+        self.leave-room-name = name;
+        self.leave-confirm-open = true;
+    }
 
     in-out property <string> my-name;
     in-out property <string> my-initials;
@@ -28,9 +40,20 @@ export global AppState {
     in-out property <[RoomRow]> rooms;
     in-out property <[TimelineRow]> timeline;
 
-    // Filter chips (0 all, 1 unread, 2 groups, 3 direct) and search text.
+    // Filter chips (0 all, 1 unread, 2 groups, 3 direct, 4 archived) and search text.
     in-out property <int> filter-index: 0;
     in-out property <string> search-text;
+    in-out property <bool> focus-chat-search: false;
+    callback cycle-chat(bool);
+    callback open-first-chat();
+
+    // The top visible room and offset in logical pixels, plus scroll requests.
+    in-out property <int> chat-list-top-row;
+    in-out property <float> chat-list-top-offset;
+    in-out property <int> chat-list-scroll-row;
+    in-out property <float> chat-list-scroll-offset;
+    in-out property <int> chat-list-scroll-token;
+    in-out property <bool> chat-list-ensure-visible;
 
     // The selected chat. `chat-open` is true for a chat or an invite.
     in-out property <string> selected-room-id;

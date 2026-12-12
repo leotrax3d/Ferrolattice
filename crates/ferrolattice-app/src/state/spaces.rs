@@ -69,7 +69,7 @@ impl Ui {
         if gone {
             self.select_space(None);
         } else {
-            self.apply_space_filter();
+            self.apply_space_filter(true);
         }
         self.refresh_spaces();
     }
@@ -123,7 +123,7 @@ impl Ui {
         self.spaces.rows.set_vec(rows);
     }
 
-    fn apply_space_filter(&mut self) {
+    fn apply_space_filter(&mut self, preserve_scroll: bool) {
         let rooms = self.spaces.selected.as_ref().and_then(|id| {
             self.spaces
                 .all
@@ -131,8 +131,8 @@ impl Ui {
                 .find(|s| &s.room_id == id)
                 .map(|s| s.room_ids.iter().cloned().collect::<HashSet<_>>())
         });
-        self.filter.borrow_mut().space_rooms = rooms;
-        (self.refilter)();
+        self.filter.space_rooms = rooms;
+        self.refresh_chat_list(preserve_scroll);
     }
 
     pub(super) fn select_space(&mut self, id: Option<String>) {
@@ -146,7 +146,7 @@ impl Ui {
             .map(|s| s.name.clone())
             .unwrap_or_default();
         self.spaces.selected.clone_from(&id);
-        self.apply_space_filter();
+        self.apply_space_filter(false);
         self.refresh_spaces();
         self.app(|a| {
             a.set_selected_space_id(id.unwrap_or_default().into());
@@ -280,8 +280,8 @@ impl Ui {
         self.spaces.browse_children.clear();
         self.spaces.browsing = None;
         self.spaces.joining.clear();
-        self.filter.borrow_mut().space_rooms = None;
-        (self.refilter)();
+        self.filter.space_rooms = None;
+        self.refresh_chat_list(false);
         self.app(|a| {
             a.set_selected_space_id(slint::SharedString::new());
             a.set_browse_open(false);

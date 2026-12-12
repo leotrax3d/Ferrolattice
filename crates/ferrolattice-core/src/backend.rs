@@ -500,11 +500,41 @@ impl Backend {
                 });
             }
             Command::MarkAsRead { room_id } => {
-                let room = open_room(session, &room_id)?.handle();
-                spawn_reporting(
-                    self.events.clone(),
-                    async move { room.mark_as_read().await },
-                );
+                if let Ok(room) = open_room(session, &room_id) {
+                    let room = room.handle();
+                    spawn_reporting(
+                        self.events.clone(),
+                        async move { room.mark_as_read().await },
+                    );
+                } else {
+                    let room = get_room(&session.client, &room_id)?;
+                    spawn_reporting(self.events.clone(), async move {
+                        crate::room::mark_closed_room_read(&room).await
+                    });
+                }
+            }
+            Command::SetUnread { room_id, unread } => {
+                let room = get_room(&session.client, &room_id)?;
+                spawn_reporting(self.events.clone(), async move {
+                    Ok(room.set_unread_flag(unread).await?)
+                });
+            }
+            Command::SetPinned { room_id, pinned } => {
+                let room = get_room(&session.client, &room_id)?;
+                spawn_reporting(self.events.clone(), async move {
+                    room_list::set_tag(
+                        &room,
+                        matrix_sdk::ruma::events::tag::TagName::Favorite,
+                        pinned,
+                    )
+                    .await
+                });
+            }
+            Command::SetArchived { room_id, archived } => {
+                let room = get_room(&session.client, &room_id)?;
+                spawn_reporting(self.events.clone(), async move {
+                    room_list::set_tag(&room, room_list::archive_tag(), archived).await
+                });
             }
             Command::SetTyping { room_id, typing } => {
                 let room = open_room(session, &room_id)?.handle();

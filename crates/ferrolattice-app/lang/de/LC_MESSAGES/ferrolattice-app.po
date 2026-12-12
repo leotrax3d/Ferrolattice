@@ -2642,3 +2642,35 @@ msgstr "Stummschalten"
 msgctxt "VideoViewer"
 msgid "Unmute"
 msgstr "Ton einschalten"
+
+msgctxt "ChatList"
+msgid "Archived chats"
+msgstr "Archivierte Chats"
+
+msgctxt "ChatList"
+msgid "No archived chats"
+msgstr "Keine archivierten Chats"
+
+msgctxt "PopupMenu"
+msgid "Pin chat"
+msgstr "Chat anheften"
+
+msgctxt "PopupMenu"
+msgid "Unpin chat"
+msgstr "Chat lösen"
+
+msgctxt "PopupMenu"
+msgid "Mark as unread"
+msgstr "Als ungelesen markieren"
+
+msgctxt "PopupMenu"
+msgid "Archive chat"
+msgstr "Chat archivieren"
+
+msgctxt "PopupMenu"
+msgid "Unarchive chat"
+msgstr "Chat aus Archiv holen"
+
+msgctxt "ChatList"
+msgid "All chats"
+msgstr "Alle Chats"

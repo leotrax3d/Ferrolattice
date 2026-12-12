@@ -854,7 +854,7 @@ component PickerLayer inherits Rectangle {
     }
 }
 
-// Drop-down menu of the chat list header (1) or the chat header (2).
+// Drop-down menu of the chat list header (1), chat header (2) or room row (3).
 component PopupMenu inherits Rectangle {
     property <length> panel-width: 220px;
     // Dismiss on a click anywhere else.
@@ -867,8 +867,8 @@ component PopupMenu inherits Rectangle {
     }
 
     Reveal {
-        x: clamp(AppState.popup-x - root.panel-width, Theme.space-2, root.width - root.panel-width - Theme.space-2);
-        y: AppState.popup-y;
+        x: clamp(AppState.popup-x - (AppState.popup-menu == 3 ? 0px : root.panel-width), Theme.space-2, root.width - root.panel-width - Theme.space-2);
+        y: clamp(AppState.popup-y, Theme.space-2, root.height - self.height - Theme.space-2);
         width: root.panel-width;
         height: panel.preferred-height;
         slide: Theme.motion-distance;
@@ -918,7 +918,7 @@ component PopupMenu inherits Rectangle {
                     text: @tr("Mark as read");
                     clicked => {
                         AppState.popup-menu = 0;
-                        AppState.mark-room-read();
+                        AppState.set-room-unread(AppState.selected-room-id, false);
                     }
                 }
                 if AppState.popup-menu == 2: MenuEntry {
@@ -927,7 +927,48 @@ component PopupMenu inherits Rectangle {
                     danger: true;
                     clicked => {
                         AppState.popup-menu = 0;
-                        AppState.leave-confirm-open = true;
+                        AppState.confirm-leave(AppState.selected-room-id, AppState.room-title);
+                    }
+                }
+                if AppState.popup-menu == 3: MenuEntry {
+                    icon: Icons.pin;
+                    text: AppState.popup-room.pinned ? @tr("Unpin chat") : @tr("Pin chat");
+                    clicked => {
+                        AppState.set-room-pinned(AppState.popup-room.id, !AppState.popup-room.pinned);
+                        AppState.popup-menu = 0;
+                    }
+                }
+                if AppState.popup-menu == 3: MenuEntry {
+                    icon: AppState.popup-room.muted ? Icons.bell : Icons.mute;
+                    text: AppState.popup-room.muted ? @tr("Unmute chat") : @tr("Mute chat");
+                    clicked => {
+                        AppState.set-room-muted(AppState.popup-room.id, !AppState.popup-room.muted);
+                        AppState.popup-menu = 0;
+                    }
+                }
+                if AppState.popup-menu == 3: MenuEntry {
+                    icon: AppState.popup-room.unread > 0 ? Icons.tick : Icons.chats;
+                    text: AppState.popup-room.unread > 0 ? @tr("Mark as read") : @tr("Mark as unread");
+                    clicked => {
+                        AppState.set-room-unread(AppState.popup-room.id, AppState.popup-room.unread == 0);
+                        AppState.popup-menu = 0;
+                    }
+                }
+                if AppState.popup-menu == 3: MenuEntry {
+                    icon: Icons.archive;
+                    text: AppState.popup-room.archived ? @tr("Unarchive chat") : @tr("Archive chat");
+                    clicked => {
+                        AppState.set-room-archived(AppState.popup-room.id, !AppState.popup-room.archived);
+                        AppState.popup-menu = 0;
+                    }
+                }
+                if AppState.popup-menu == 3: MenuEntry {
+                    icon: MenuIcons.logout;
+                    text: @tr("Leave chat");
+                    danger: true;
+                    clicked => {
+                        AppState.confirm-leave(AppState.popup-room.id, AppState.popup-room.name);
+                        AppState.popup-menu = 0;
                     }
                 }
             }
@@ -964,7 +1005,7 @@ component LeaveDialog inherits Rectangle {
                 }
 
                 Text {
-                    text: @tr("You will no longer receive new messages from \"{}\". You can only come back if someone invites you again.", AppState.room-title);
+                    text: @tr("You will no longer receive new messages from \"{}\". You can only come back if someone invites you again.", AppState.leave-room-name);
                     color: Theme.text-secondary;
                     font-size: Theme.font-size-body;
                     wrap: word-wrap;
@@ -985,7 +1026,7 @@ component LeaveDialog inherits Rectangle {
                         text: @tr("Leave chat");
                         clicked => {
                             AppState.leave-confirm-open = false;
-                            AppState.leave-room();
+                            AppState.leave-room(AppState.leave-room-id);
                         }
                     }
                 }

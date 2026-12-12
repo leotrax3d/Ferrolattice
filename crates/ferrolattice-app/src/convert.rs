@@ -87,6 +87,7 @@ impl Avatars {
 /// Per-room data kept next to the rows.
 pub struct RoomMeta {
     pub avatar_url: Option<String>,
+    pub timestamp_ms: u64,
 }
 
 /// Per-item data kept next to the timeline rows.
@@ -222,6 +223,8 @@ pub fn room_row(room: &RoomSummary, avatars: &mut Avatars) -> (RoomRow, RoomMeta
         time_kind,
         unread: i32::try_from(unread).unwrap_or(i32::MAX),
         muted: room.is_muted,
+        pinned: room.is_pinned,
+        archived: room.is_archived,
         invite: room.is_invite,
         direct: room.is_direct,
     };
@@ -229,6 +232,7 @@ pub fn room_row(room: &RoomSummary, avatars: &mut Avatars) -> (RoomRow, RoomMeta
         row,
         RoomMeta {
             avatar_url: room.avatar_url.clone(),
+            timestamp_ms: room.timestamp_ms,
         },
     )
 }

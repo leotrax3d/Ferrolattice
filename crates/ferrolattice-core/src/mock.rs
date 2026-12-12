@@ -289,6 +289,8 @@ fn make_rooms() -> Vec<MockRoom> {
             unread_notifications: unread,
             marked_unread: false,
             is_muted: i % 7 == 4,
+            is_pinned: matches!(i, 1 | 3),
+            is_archived: i == 7,
             last_message: (!is_invite).then(|| LastMessage {
                 sender: if is_own { me() } else { sender },
                 is_own,
@@ -530,6 +532,24 @@ impl Mock<'_> {
                 room_id,
                 transaction_id,
             } => self.cancel(&room_id, &transaction_id),
+            Command::SetPinned { room_id, pinned } => {
+                if let Some(i) = self.room_index(&room_id) {
+                    self.rooms[i].summary.is_pinned = pinned;
+                    self.emit_set(i);
+                }
+            }
+            Command::SetArchived { room_id, archived } => {
+                if let Some(i) = self.room_index(&room_id) {
+                    self.rooms[i].summary.is_archived = archived;
+                    self.emit_set(i);
+                }
+            }
+            Command::SetUnread { room_id, unread } => {
+                if let Some(i) = self.room_index(&room_id) {
+                    self.rooms[i].summary.marked_unread = unread;
+                    self.emit_set(i);
+                }
+            }
             Command::MarkAsRead { room_id } => {
                 if let Some(i) = self.room_index(&room_id) {
                     let s = &mut self.rooms[i].summary;

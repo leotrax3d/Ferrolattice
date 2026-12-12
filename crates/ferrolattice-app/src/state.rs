@@ -15,7 +15,7 @@ use ferrolattice_core::{
     BackendHandle, Command, Event, ListDiff, PaginationState, Secret, SessionState, SyncState,
     UserRef,
 };
-use slint::{ComponentHandle as _, Model as _, ModelExt as _, ModelRc, SharedString, Weak};
+use slint::{ComponentHandle as _, Model as _, ModelRc, SharedString, VecModel, Weak};
 
 use crate::{
     AppState, MainWindow, RoomRow, TimelineRow,
@@ -24,6 +24,7 @@ use crate::{
     lists::{ListState, Touched},
 };
 
+mod chat_list;
 mod desktop;
 #[path = "media_actions.rs"]
 mod media_actions;
@@ -55,37 +56,16 @@ const TYPING_REFRESH: Duration = Duration::from_secs(4);
 /// How long an error banner stays.
 const ERROR_SECONDS: u64 = 8;
 
-#[derive(Default)]
-struct FilterSpec {
-    mode: i32,
-    /// Only chats of the selected space (`None`: all chats).
-    space_rooms: Option<std::collections::HashSet<String>>,
-    /// The words of the search text (folded, see `search.rs`).
-    words: Vec<String>,
-}
-
-/// Does `room` pass the chips (all / unread / groups / direct) and the search?
-fn passes_filter(room: &RoomRow, spec: &FilterSpec) -> bool {
-    let pass = match spec.mode {
-        1 => room.unread > 0,
-        2 => !room.direct,
-        3 => room.direct,
-        _ => true,
-    };
-    pass && spec
-        .space_rooms
-        .as_ref()
-        .is_none_or(|rooms| rooms.contains(room.id.as_str()))
-        && crate::search::matches(&room.name, &spec.words)
-}
-
 pub struct Ui {
     window: Weak<MainWindow>,
     backend: Option<BackendHandle>,
     rooms: ListState<RoomRow, RoomMeta>,
-    /// Re-evaluates the filter after the chips or the search text changed.
-    refilter: Box<dyn Fn()>,
-    filter: Rc<RefCell<FilterSpec>>,
+    visible_rooms: Rc<VecModel<RoomRow>>,
+    filter: chat_list::FilterSpec,
+    /// Keep a manual unread marker on the currently displayed chat until re-entering it.
+    pause_auto_read: bool,
+    /// Keep a chat in its list position if it becomes read while it is displayed.
+    hold_read_row: bool,
     timeline: ListState<TimelineRow, TimelineMeta>,
     avatars: Avatars,
     open_room: Option<String>,
@@ -106,24 +86,21 @@ pub struct Ui {
 /// callbacks.
 pub fn install(window: &MainWindow, backend: BackendHandle) {
     let rooms = ListState::<RoomRow, RoomMeta>::new();
-    let filter = Rc::new(RefCell::new(FilterSpec::default()));
-    let spec = Rc::clone(&filter);
-    let filtered = Rc::new(
-        ModelRc::from(Rc::clone(&rooms.model))
-            .filter(move |room: &RoomRow| passes_filter(room, &spec.borrow())),
-    );
+    let visible_rooms = Rc::new(VecModel::default());
     let timeline = ListState::<TimelineRow, TimelineMeta>::new();
 
     let app = window.global::<AppState>();
-    app.set_rooms(ModelRc::from(Rc::clone(&filtered)));
+    app.set_rooms(ModelRc::from(Rc::clone(&visible_rooms)));
     app.set_timeline(ModelRc::from(Rc::clone(&timeline.model)));
 
     let ui = Ui {
         window: window.as_weak(),
         backend: Some(backend),
         rooms,
-        refilter: Box::new(move || filtered.reset()),
-        filter,
+        visible_rooms,
+        filter: chat_list::FilterSpec::default(),
+        pause_auto_read: false,
+        hold_read_row: false,
         timeline,
         avatars: Avatars::default(),
         open_room: None,
@@ -143,6 +120,7 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
     UI.with(|cell| *cell.borrow_mut() = Some(ui));
     install_callbacks(&app);
     install_login_callbacks(&app);
+    chat_list::install_callbacks(&app);
     spaces::install_callbacks(&app);
     threads::install_callbacks(&app);
     security::install_callbacks(window);
@@ -157,16 +135,6 @@ fn install_callbacks(app: &AppState<'_>) {
     });
     app.on_back(|| {
         with(Ui::close_room);
-    });
-    app.on_filter_changed(|mode, query| {
-        with(|ui| {
-            {
-                let mut spec = ui.filter.borrow_mut();
-                spec.mode = mode;
-                spec.words = crate::search::words(&query);
-            }
-            (ui.refilter)();
-        });
     });
     app.on_send(|text| {
         with(|ui| ui.send_text(&text));
@@ -210,11 +178,8 @@ fn install_callbacks(app: &AppState<'_>) {
             window.global::<crate::Setup>().set_settings_open(true);
         }
     });
-    app.on_leave_room(|| {
-        with(Ui::leave_room);
-    });
-    app.on_mark_room_read(|| {
-        with(|ui| ui.mark_read());
+    app.on_leave_room(|id| {
+        with(|ui| ui.leave_room(id.to_string()));
     });
     app.on_dismiss_error(|| {
         with(|ui| ui.app(|a| a.set_error_code(0)));
@@ -313,6 +278,8 @@ impl Ui {
             return;
         };
         self.stop_typing();
+        self.pause_auto_read = false;
+        self.hold_read_row = false;
         self.reset_media();
         self.timeline.clear();
         self.reset_threads();
@@ -335,6 +302,7 @@ impl Ui {
             a.set_loading_older(false);
             a.set_reached_start(false);
         });
+        self.refresh_chat_list(true);
         if row.invite {
             self.send(Command::CloseRoom);
         } else {
@@ -347,6 +315,7 @@ impl Ui {
 
     fn close_room(&mut self) {
         self.stop_typing();
+        self.hold_read_row = false;
         self.reset_media();
         self.open_room = None;
         self.timeline.clear();
@@ -358,6 +327,7 @@ impl Ui {
             a.set_selected_room_id(SharedString::new());
             a.set_typing_count(0);
         });
+        self.refresh_chat_list(true);
     }
 
     fn accept_invite(&mut self) {
@@ -442,16 +412,15 @@ impl Ui {
         self.send(Command::SetMuted { room_id: id, muted });
     }
 
-    fn leave_room(&mut self) {
-        let Some(id) = self.selected_id() else {
-            return;
-        };
-        self.close_room();
-        self.send(Command::LeaveRoom { room_id: id });
+    fn leave_room(&mut self, room_id: String) {
+        if self.selected_id().as_deref() == Some(&room_id) {
+            self.close_room();
+        }
+        self.send(Command::LeaveRoom { room_id });
     }
 
     fn mark_read(&self) {
-        if !self.can_mark_read() {
+        if self.pause_auto_read || !self.can_mark_read() {
             return;
         }
         if let Some(room_id) = self.open_room.clone() {
@@ -596,6 +565,10 @@ impl Ui {
                 self.media = media_actions::MediaState::default();
                 self.open_room = None;
                 self.rooms.clear();
+                self.filter = chat_list::FilterSpec::default();
+                self.visible_rooms.clear();
+                self.pause_auto_read = false;
+                self.hold_read_row = false;
                 if let Some(desktop) = &mut self.desktop {
                     desktop.clear();
                 }
@@ -609,6 +582,15 @@ impl Ui {
                     a.set_chat_open(false);
                     a.set_invite_open(false);
                     a.set_offline(false);
+                    a.set_selected_room_id(SharedString::new());
+                    a.set_search_text(SharedString::new());
+                    a.set_focus_chat_search(false);
+                    a.set_filter_index(0);
+                    a.set_popup_menu(0);
+                    a.set_popup_room(RoomRow::default());
+                    a.set_leave_confirm_open(false);
+                    a.set_leave_room_id(SharedString::new());
+                    a.set_leave_room_name(SharedString::new());
                     a.set_browser_url(SharedString::new());
                 });
             }
@@ -665,6 +647,8 @@ impl Ui {
         for diff in diffs {
             self.rooms.apply(diff, |s| convert::room_row(&s, avatars));
         }
+        self.refresh_chat_list(true);
+        self.refresh_popup_room();
         // An open room that disappeared (declined elsewhere, left).
         if let Some(id) = self.selected_id()
             && !self.rooms.model.iter().any(|r| r.id == id)
@@ -773,6 +757,13 @@ impl Ui {
             row.avatar = image.clone();
             row.has_avatar = true;
             let is_open = selected.as_deref() == Some(row.id.as_str());
+            if let Some(index) = self
+                .visible_rooms
+                .iter()
+                .position(|visible| visible.id == row.id)
+            {
+                self.visible_rooms.set_row_data(index, row.clone());
+            }
             self.rooms.model.set_row_data(i, row);
             if is_open {
                 self.app(|a| {
@@ -793,51 +784,5 @@ impl Ui {
         }
         self.thread_avatar_loaded(mxc, &image);
         self.refresh_space_avatars();
-    }
-}
-
-#[cfg(test)]
-mod filter_tests {
-    use super::*;
-
-    fn room(name: &str, unread: i32, direct: bool) -> RoomRow {
-        RoomRow {
-            name: name.into(),
-            unread,
-            direct,
-            ..RoomRow::default()
-        }
-    }
-
-    fn spec(mode: i32, query: &str) -> FilterSpec {
-        FilterSpec {
-            mode,
-            words: crate::search::words(query),
-            ..FilterSpec::default()
-        }
-    }
-
-    #[test]
-    fn search_filters_by_name() {
-        let rooms = [
-            room("Café Müller", 0, true),
-            room("Family chat", 3, false),
-            room("Book club", 0, false),
-        ];
-        let names = |spec: &FilterSpec| -> Vec<String> {
-            rooms
-                .iter()
-                .filter(|r| passes_filter(r, spec))
-                .map(|r| r.name.to_string())
-                .collect()
-        };
-        assert_eq!(names(&spec(0, "")).len(), 3);
-        assert_eq!(names(&spec(0, "MULLER")), ["Café Müller"]);
-        assert_eq!(names(&spec(0, "cafe mul")), ["Café Müller"]);
-        assert_eq!(names(&spec(0, "chat family")), ["Family chat"]);
-        assert_eq!(names(&spec(1, "")), ["Family chat"]);
-        assert_eq!(names(&spec(2, "club")), ["Book club"]);
-        assert_eq!(names(&spec(3, "club")).len(), 0);
-        assert_eq!(names(&spec(0, "zzz")).len(), 0);
     }
 }

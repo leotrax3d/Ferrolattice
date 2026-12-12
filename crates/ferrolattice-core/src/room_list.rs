@@ -13,7 +13,10 @@ use futures_util::StreamExt as _;
 use matrix_sdk::{
     Client, Room, RoomState,
     notification_settings::{NotificationSettings, RoomNotificationMode},
-    ruma::{OwnedRoomId, RoomId},
+    ruma::{
+        OwnedRoomId, RoomId,
+        events::tag::{TagEvent, TagInfo, TagName},
+    },
 };
 use matrix_sdk_ui::{
     RoomListService,
@@ -28,6 +31,37 @@ use crate::{Event, ListDiff, RoomSummary, avatars::Avatars, backend::EventSink, 
 /// Rooms per page of the sliding-sync list. All of them stay loaded; the
 /// summaries are small (a few hundred bytes each).
 const PAGE_SIZE: usize = 10_000;
+
+pub(crate) fn archive_tag() -> TagName {
+    TagName::from("u.ferrolattice.archived")
+}
+
+pub(crate) async fn set_tag(
+    room: &Room,
+    tag: TagName,
+    enabled: bool,
+) -> Result<(), crate::CoreError> {
+    if enabled {
+        room.set_tag(tag, TagInfo::default()).await?;
+    } else {
+        room.remove_tag(tag).await?;
+    }
+    Ok(())
+}
+
+// The SDK updates its tag store before dispatching room account data events.
+fn watch_tags(
+    client: &Client,
+    tx: mpsc::UnboundedSender<OwnedRoomId>,
+) -> matrix_sdk::event_handler::EventHandlerDropGuard {
+    let handle = client.add_event_handler(move |_: TagEvent, room: Room| {
+        let tx = tx.clone();
+        async move {
+            let _ = tx.send(room.room_id().to_owned());
+        }
+    });
+    client.event_handler_drop_guard(handle)
+}
 
 /// Builds the summary of `room` including a cached avatar path (or starts
 /// the avatar download).
@@ -48,6 +82,9 @@ pub(crate) async fn run_sliding(
     avatars: Avatars,
     events: EventSink,
 ) -> Result<(), crate::CoreError> {
+    let client = service.client();
+    let (tag_tx, mut tag_updates) = mpsc::unbounded_channel();
+    let _tag_guard = watch_tags(client, tag_tx);
     let all_rooms = service.all_rooms().await?;
     let (stream, controller) = all_rooms.entries_with_dynamic_adapters(PAGE_SIZE);
     controller.set_filter(Box::new(new_filter_all(vec![
@@ -57,7 +94,7 @@ pub(crate) async fn run_sliding(
     let mut stream = pin!(stream);
     // Account-data changes can arrive without any room timeline update.
     // Keep just the IDs and mute flags to address affected rows by index.
-    let settings = service.client().notification_settings().await;
+    let settings = client.notification_settings().await;
     let mut rule_updates = settings.subscribe_to_changes();
     let mut shown: Vec<(String, bool)> = Vec::new();
     loop {
@@ -66,6 +103,19 @@ pub(crate) async fn run_sliding(
                 Some(diffs) => diffs,
                 None => break,
             },
+            Some(id) = tag_updates.recv() => {
+                if let Some((index, (_, muted))) =
+                    shown.iter_mut().enumerate().find(|(_, (existing, _))| existing == id.as_str())
+                    && let Some(room) = client.get_room(&id)
+                {
+                    let value = summary(&room, &avatars, &settings).await;
+                    *muted = value.is_muted;
+                    if !events.emit(Event::RoomList(vec![ListDiff::Set { index, value }])) {
+                        break;
+                    }
+                }
+                continue;
+            }
             result = rule_updates.recv() => {
                 if matches!(result, Err(broadcast::error::RecvError::Closed)) {
                     break;
@@ -156,6 +206,8 @@ pub(crate) async fn run_classic(
     events: EventSink,
 ) {
     let mut notable = client.room_info_notable_update_receiver();
+    let (tag_tx, mut tag_updates) = mpsc::unbounded_channel();
+    let _tag_guard = watch_tags(&client, tag_tx);
     let settings = client.notification_settings().await;
     let mut rule_updates = settings.subscribe_to_changes();
     let mut cache: HashMap<OwnedRoomId, RoomSummary> = HashMap::new();
@@ -172,6 +224,7 @@ pub(crate) async fn run_classic(
                     Err(broadcast::error::RecvError::Closed) => break,
                     _ => cache.clear(),
                 },
+                Some(id) = tag_updates.recv() => { dirty.insert(id); },
                 ids = changed.recv() => match ids {
                     Some(ids) => dirty.extend(ids),
                     None => break,
@@ -185,6 +238,9 @@ pub(crate) async fn run_classic(
             // Coalesce bursts (one sync response touches many rooms).
             while let Ok(ids) = changed.try_recv() {
                 dirty.extend(ids);
+            }
+            while let Ok(id) = tag_updates.try_recv() {
+                dirty.insert(id);
             }
             while let Ok(update) = notable.try_recv() {
                 dirty.insert(update.room_id);
@@ -313,6 +369,8 @@ mod tests {
             unread_notifications: 0,
             marked_unread: false,
             is_muted: false,
+            is_pinned: false,
+            is_archived: false,
             last_message: None,
             timestamp_ms,
         }
