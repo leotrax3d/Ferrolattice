@@ -162,8 +162,10 @@ impl CoreError {
             Self::Keyring(_) => UserError::KeyringUnavailable,
             Self::Io(_) | Self::NoDataDir => UserError::StorageFailed,
             Self::Json(_) => UserError::SessionCorrupted,
-            Self::Timeline(_) | Self::SyncService(_) | Self::RoomList(_) => UserError::Unknown,
-            Self::Runtime(_)
+            Self::Timeline(_)
+            | Self::SyncService(_)
+            | Self::RoomList(_)
+            | Self::Runtime(_)
             | Self::ThreadSpawn(_)
             | Self::BackendStopped
             | Self::BackendPanicked => UserError::Unknown,

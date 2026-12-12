@@ -1,0 +1,29 @@
+# Local homeserver for the ferrolattice-core integration tests.
+#
+#   docker compose -f docker/compose.yml up -d
+#   FERROLATTICE_TEST_HOMESERVER=http://localhost:6167 \
+#     cargo test -p ferrolattice-core --test integration -- --ignored --test-threads=1
+#   docker compose -f docker/compose.yml down
+#
+# Continuwuity (Conduit/conduwuit successor): one Rust binary with an embedded
+# RocksDB, starts in about a second and supports simplified sliding sync
+# (MSC4186). Open registration and no federation: test use only, never expose
+# this port. The database lives in tmpfs, so `down` + `up` starts empty.
+# No healthcheck (the image may lack curl/wget): the tests poll
+# `/_matrix/client/versions` until the server answers.
+services:
+  homeserver:
+    image: ghcr.io/continuwuity/continuwuity:latest
+    ports:
+      - "127.0.0.1:6167:6167"
+    environment:
+      CONTINUWUITY_SERVER_NAME: localhost
+      CONTINUWUITY_ADDRESS: 0.0.0.0
+      CONTINUWUITY_PORT: "6167"
+      CONTINUWUITY_DATABASE_PATH: /var/lib/continuwuity
+      CONTINUWUITY_ALLOW_REGISTRATION: "true"
+      CONTINUWUITY_YES_I_AM_VERY_VERY_SURE_I_WANT_AN_OPEN_REGISTRATION_SERVER_PRONE_TO_ABUSE: "true"
+      CONTINUWUITY_ALLOW_FEDERATION: "false"
+      CONTINUWUITY_LOG: warn
+    tmpfs:
+      - /var/lib/continuwuity

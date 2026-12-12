@@ -26,14 +26,23 @@ Cargo workspace (edition 2024, MSRV 1.96 because `matrix-sdk` needs it, license 
   - `src/bridge.rs` — thread `ferrolattice-ui-bridge`: `blocking_recv()` on the event channel, then `slint::invoke_from_event_loop` → `apply(&MainWindow, &Event)` on the UI thread. New UI reactions to events go into `apply`.
   - `lang/<lang>/LC_MESSAGES/ferrolattice-app.po` — gettext translations (see i18n below).
 - `crates/ferrolattice-core` — Matrix backend; **no UI code, no Slint dependency**.
-  - `src/message.rs` — `Command` (UI → backend: `Ping(u64)`, `Shutdown`) and `Event` (backend → UI: `Ready`, `Pong(u64)`, `Stopped`). Both `#[non_exhaustive]`; extend them for every new feature instead of adding side channels.
-  - `src/backend.rs` — `spawn() -> (BackendHandle, EventReceiver)`: builds a current-thread tokio runtime and runs it on thread `ferrolattice-backend`. Channels are unbounded tokio mpsc (the UI never blocks on `send`). Event order guarantee: `Ready` first, `Stopped` last; the command channel is closed before `Stopped` is sent. `BackendHandle::shutdown()` (or `Drop`) sends `Shutdown` and joins the thread.
-  - `src/error.rs` — `CoreError` (`thiserror`).
-  - `matrix-sdk` / `matrix-sdk-ui` 0.20 are already dependencies (default features + `bundled-sqlite`, so Windows needs no system SQLite) but not used yet (`use … as _;` in `lib.rs` until Prompt 3).
+  - `src/message.rs` — the whole UI-facing API (details below). `Command`/`Event` are `#[non_exhaustive]`; extend them for every new feature instead of adding side channels. All payloads are plain owned structs (no SDK types), so the UI crate does not depend on `matrix-sdk`.
+  - `src/backend.rs` — `spawn()` (platform dirs + OS keyring) / `spawn_with(BackendConfig)` → `(BackendHandle, EventReceiver)`: current-thread tokio runtime on thread `ferrolattice-backend`; main loop `select!`s commands and results of spawned tasks (login, restore). Network work runs in spawned tasks, so the loop stays responsive. Channels are unbounded mpsc. Event order: `Ready`, then `Session(..)`, …, `Stopped` last; the command channel is closed before `Stopped`. `BackendHandle::shutdown()` (or `Drop`) sends `Shutdown` and joins the thread.
+  - `src/session.rs` — discovery, password / OAuth 2.0 / legacy-SSO login, persist, restore, wipe. `src/room_list.rs` (sliding + classic room list), `src/room.rs` (open room: timeline, typing, pagination, sending), `src/convert.rs` (SDK → UI structs), `src/avatars.rs`, `src/config.rs` (`BackendConfig`, `SecretStorage`), `src/text.rs` (`Text`/`Secret`: `Debug` hides content), `src/error.rs` (`CoreError` → `UserError`).
+  - `matrix-sdk` features: default + `bundled-sqlite` (no system SQLite on Windows), `markdown`, `sso-login` (localhost redirect listener, used for OAuth too).
   - Feature `mock` exists but is empty; it will supply fake data (layout work before real Matrix, scroll tests with 10,000 messages).
 - `crates/ferrolattice-theme` — color schemes; empty skeleton. Planned: schemes as TOML files (light + dark variant each) so the community can contribute; exposed to Slint as a `Theme` global with semantic tokens (background, surface, sidebar, bubble-outgoing/incoming, text-primary/secondary, accent, accent-text, divider, unread-badge, chat-wallpaper-pattern). Light/dark follows the system by default, overridable, switchable at runtime.
 
 UI and backend communicate **only** through typed Commands/Events over mpsc channels; UI updates go through `slint::invoke_from_event_loop`. Calls (MatrixRTC/LiveKit) go behind a Cargo feature `calls` so a build without them exists.
+
+### Core API (`ferrolattice-core`, Prompt 3)
+
+- **Commands:** `CheckHomeserver{server}` (→ `HomeserverChecked(HomeserverInfo)`: password / oauth / sso flags, identity providers, sliding-sync support), `LoginPassword{server, username, password: Secret}`, `LoginBrowser{server, identity_provider}` (OAuth 2.0 if the server has it, else legacy SSO; emits `LoginInBrowser{url}`), `CancelLogin`, `Logout` (server logout + wipe), `RemoveSession` (wipe only), `AcceptInvite`/`DeclineInvite{room_id}`, `OpenRoom{room_id}` (one open room at a time), `CloseRoom`, `PaginateBackwards{room_id, count}`, `SendText{room_id, body: Text}` (Markdown), `RetrySend`/`CancelSend{room_id, transaction_id}`, `MarkAsRead{room_id}`, `SetTyping{room_id, typing}`. `server` accepts a server name, a Matrix ID or a URL.
+- **Events:** `Session(LoggedOut | Restoring | LoggingIn | LoggedIn(SessionInfo))`, `Sync(Starting | Running(SlidingSync|Classic) | Offline | Stopped)`, `RoomList(Vec<ListDiff<RoomSummary>>)` (sorted by recent activity, invites included), `Timeline{room_id, diffs: Vec<ListDiff<TimelineItem>>}` (starts with `Reset`), `Pagination{room_id, state}`, `Typing{room_id, users}`, `AvatarLoaded{mxc_uri, path}`, `Error(UserError)` (non-technical kinds the UI translates).
+- **Lists** are incremental: `ListDiff` mirrors `eyeball_im::VectorDiff` (`Append`, `Clear`, `PushFront/Back`, `PopFront/Back`, `Insert`, `Set`, `Remove`, `Truncate`, `Reset`); apply the diffs of one event in order (`ListDiff::apply` is the reference). Items carry stable IDs (`RoomSummary::room_id`, `TimelineItem::id`, which survives local echo → remote). Message texts are `Text`, whose `Debug` prints only the length, so `?event` logging never leaks content.
+- **Sync:** sliding sync (`SyncService` + `RoomListService`, offline mode) if `/versions` announces MSC4186, else classic `/sync` with lazy-loaded members, own sorting and a diffing room list. Only the open room has a `Timeline`; sliding sync subscribes to just that room.
+- **Storage:** `<data>/session.json` (store ID, user ID, homeserver URL; no secrets); `<data>/stores/<store_id>/` SQLite state/crypto/event-cache stores encrypted with a random 256-bit passphrase; keyring entry service `Ferrolattice`, account `<store_id>`, holds JSON `{passphrase, auth}` (access/refresh tokens), rewritten on token refresh. Avatars: `<cache>/avatars/<server>_<media-id>.<ext>` (96 px thumbnails, SDK media cache bypassed, max. 4 parallel downloads). Logout/RemoveSession/expired token delete keyring entry, store, `session.json` and avatar cache; stores without session (failed or cancelled logins, Windows file locks) are removed on the next start. Linux needs a running Secret Service (GNOME Keyring, KWallet); otherwise `UserError::KeyringUnavailable`.
+- **Tests:** unit tests use `BackendConfig::in_dir(tmp)` with in-memory secrets, never the real keyring or data dir.
 
 ### Slint configuration
 
@@ -51,7 +60,7 @@ All user-visible strings in `.slint` use `@tr("…")`; English is the source lan
 
 - No `unwrap`/`expect`/`panic!` in `ferrolattice-core` (enforced by `#![deny(...)]` in its `lib.rs`); errors via `thiserror` (libraries) / `anyhow` (binary).
 - `clippy::pedantic` must be clean (set to `warn` in `[workspace.lints]`, CI turns warnings into errors). `unsafe_code` is denied workspace-wide (not `forbid`, because Slint's generated code needs a local `allow`).
-- `ferrolattice-core` needs tests; Matrix integration tests run against a local Conduit/Synapse container via `docker compose` in the repo.
+- `ferrolattice-core` needs tests; Matrix integration tests (`crates/ferrolattice-core/tests/integration.rs`, all `#[ignore]`d so `cargo test --workspace` needs no Docker) run against Continuwuity (Conduit successor, starts in ~1 s, supports sliding sync) from `docker/compose.yml`.
 - Never log message contents, tokens or keys.
 
 ## Commands
@@ -67,6 +76,10 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings   # pedantic comes from [workspace.lints]
 cargo test --workspace
 cargo test -p ferrolattice-core <test_name>   # single test
+docker compose -f docker/compose.yml up -d    # test homeserver on 127.0.0.1:6167 (tmpfs, open registration)
+FERROLATTICE_TEST_HOMESERVER=http://localhost:6167 \
+  cargo test -p ferrolattice-core --test integration -- --ignored --test-threads=1
+docker compose -f docker/compose.yml down
 ```
 
 Release profile (in root `Cargo.toml`): `lto = "fat"`, `codegen-units = 1`, `strip = true`, `opt-level = 3`. Release builds on Windows use the GUI subsystem (no console window); debug builds keep the console for logs. Packaging targets (Prompt 10): Windows .msi (cargo-wix) and portable .exe; Linux AppImage, .deb (cargo-deb), Flatpak (portals instead of broad permissions), AUR PKGBUILDs.

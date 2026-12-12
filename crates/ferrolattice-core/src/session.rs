@@ -12,7 +12,6 @@ use std::{io::ErrorKind, num::NonZeroUsize, path::Path};
 
 use matrix_sdk::{
     AuthSession, Client,
-    config::RequestConfig,
     authentication::{
         matrix::MatrixSession,
         oauth::{
@@ -20,6 +19,7 @@ use matrix_sdk::{
             registration::{ApplicationType, ClientMetadata, Localized, OAuthGrantType},
         },
     },
+    config::RequestConfig,
     ruma::{api::client::session::get_login_types::v3::LoginType, serde::Raw},
     sliding_sync::Version as SlidingSyncVersion,
     utils::{
