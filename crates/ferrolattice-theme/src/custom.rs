@@ -16,8 +16,9 @@ pub const CUSTOM_SCHEME_ID: &str = "custom";
 
 /// Minimum contrast for text.
 const TEXT_CONTRAST: f64 = 4.5;
-/// Minimum contrast of the accent against the chat background.
-const ACCENT_CONTRAST: f64 = 3.0;
+/// Minimum contrast of the accent against every surface: it is used as text
+/// (links, names, counters) as well as for the focus ring.
+const ACCENT_CONTRAST: f64 = 4.5;
 
 /// What the user chose: an accent plus optional overrides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,13 +169,14 @@ impl CustomScheme {
         } else {
             (shifted(0.05), shifted(0.03), shifted(-0.07))
         };
-        // Dividers are lines, not text carriers; they only need to differ.
+        // Text sits on dividers (hover backgrounds), so they must stay readable
+        // too. If the background is at the limit, go the other way.
         let divider = if divider == background {
-            Hsl {
-                l: bg.l + if dark { 0.11 } else { -0.07 },
+            fit(Hsl {
+                l: bg.l + if dark { -0.11 } else { 0.07 },
                 ..bg
             }
-            .rgb()
+            .rgb())
         } else {
             divider
         };
@@ -193,8 +195,15 @@ impl CustomScheme {
 
         // Accent: visible against the background; text on it is white or
         // near-black, whichever reads better (one of them always reaches 4.5).
+        let surfaces = [
+            background,
+            surface,
+            sidebar,
+            bubble_outgoing,
+            bubble_incoming,
+        ];
         let accent = nudge(Hsl::of(self.accent).rgb(), !dark, |c| {
-            c.contrast(background) >= ACCENT_CONTRAST
+            surfaces.iter().all(|s| c.contrast(*s) >= ACCENT_CONTRAST)
         });
         let white = Rgb {
             r: 255,
@@ -278,10 +287,19 @@ mod tests {
                 p.accent_text.contrast(p.accent) >= TEXT_CONTRAST,
                 "{tag}: accent text"
             );
-            assert!(
-                p.accent.contrast(p.background) >= ACCENT_CONTRAST,
-                "{tag}: accent"
-            );
+            for (name, bg) in p.text_backgrounds() {
+                assert!(
+                    p.accent.contrast(bg) >= ACCENT_CONTRAST,
+                    "{tag}: accent on {name}"
+                );
+                assert!(
+                    p.control_border().contrast(bg) >= 3.0,
+                    "{tag}: border on {name}"
+                );
+            }
+            for c in [p.text_primary, p.text_secondary] {
+                assert!(c.contrast(p.divider) >= TEXT_CONTRAST, "{tag}: divider");
+            }
         }
     }
 

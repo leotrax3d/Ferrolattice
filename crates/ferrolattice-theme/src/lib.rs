@@ -183,6 +183,37 @@ impl Palette {
         })
     }
 
+    /// Color for the outline of input fields, secondary buttons and other
+    /// controls: the softest tone between the background and `text_secondary`
+    /// that still reaches 3:1 (WCAG 1.4.11) on every background.
+    #[must_use]
+    pub fn control_border(&self) -> Rgb {
+        let from = self.surface;
+        let to = self.text_secondary;
+        let mut best = to;
+        for step in 0..=50u8 {
+            let t = f64::from(step) / 50.0;
+            // Rounded to the nearest 8-bit channel value.
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let mix =
+                |a: u8, b: u8| (f64::from(a) + (f64::from(b) - f64::from(a)) * t).round() as u8;
+            let c = Rgb {
+                r: mix(from.r, to.r),
+                g: mix(from.g, to.g),
+                b: mix(from.b, to.b),
+            };
+            if self
+                .text_backgrounds()
+                .iter()
+                .all(|(_, bg)| c.contrast(*bg) >= 3.05)
+            {
+                best = c;
+                break;
+            }
+        }
+        best
+    }
+
     /// Backgrounds on which `text_primary` and `text_secondary` must stay
     /// readable (WCAG AA, 4.5:1).
     #[must_use]
@@ -473,6 +504,45 @@ mod tests {
                     p.accent_text,
                     p.unread_badge,
                 );
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "contrast failures:\n{}",
+            failures.join("\n")
+        );
+    }
+
+    /// WCAG AA for the rest of the interface: the accent is used as text
+    /// (links, names, counters) and as focus ring, so it needs 4.5:1 on every
+    /// surface; the control outline needs 3:1 (non-text contrast), and
+    /// secondary text must stay readable on hover backgrounds (`divider`).
+    #[test]
+    fn accent_text_and_component_contrast_meet_wcag_aa() {
+        let mut failures = Vec::new();
+        for scheme in builtin() {
+            for dark in [false, true] {
+                let p = scheme.palette(dark);
+                let tag = format!("{} {}", scheme.id, if dark { "dark" } else { "light" });
+                for (name, bg) in p.text_backgrounds() {
+                    let r = p.accent.contrast(bg);
+                    if r < 4.5 {
+                        failures.push(format!("{tag} accent on {name}: {r:.2}"));
+                    }
+                    let r = p.control_border().contrast(bg);
+                    if r < 3.0 {
+                        failures.push(format!("{tag} control_border on {name}: {r:.2}"));
+                    }
+                }
+                for (what, c) in [
+                    ("text_primary", p.text_primary),
+                    ("text_secondary", p.text_secondary),
+                ] {
+                    let r = c.contrast(p.divider);
+                    if r < 4.5 {
+                        failures.push(format!("{tag} {what} on divider: {r:.2}"));
+                    }
+                }
             }
         }
         assert!(

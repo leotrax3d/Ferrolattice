@@ -272,11 +272,19 @@ pub(crate) fn run(
     mock.emit(Event::Stopped);
 }
 
+/// Number of generated rooms: 28, or `FERROLATTICE_MOCK_ROOMS` (28..=5000) for load tests.
+fn room_count() -> usize {
+    std::env::var("FERROLATTICE_MOCK_ROOMS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .map_or(28, |n| n.clamp(28, 5000))
+}
+
 fn make_rooms() -> Vec<MockRoom> {
     let mut rng = Rng(42);
     let now = now_ms();
     let mut rooms = Vec::new();
-    for i in 0..28usize {
+    for i in 0..room_count() {
         let group = i % 3 == 0 || i == 1;
         let people: Vec<UserRef> = if group {
             (0..3 + rng.below(4))
