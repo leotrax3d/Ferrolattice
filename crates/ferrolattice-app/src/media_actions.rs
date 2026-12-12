@@ -39,6 +39,8 @@ pub struct MediaState {
     clipboard: Option<arboard::Clipboard>,
     clipboard_temp: Option<tempfile::TempDir>,
     highlight_timer: slint::Timer,
+    jump_timer: slint::Timer,
+    pending_jump: Option<(String, u8)>,
     /// Message a reaction picked from the full picker goes to.
     picker_item: Option<String>,
 }
@@ -308,15 +310,33 @@ impl Ui {
     }
 
     pub(super) fn jump_to(&mut self, event_id: &str) {
-        if event_id.is_empty() {
-            return;
+        self.cancel_jump();
+        if !event_id.is_empty() {
+            // One click must never start an unbounded history download.
+            self.find_quote(event_id, 10);
         }
+    }
+
+    fn find_quote(&mut self, event_id: &str, pages_left: u8) {
         let Some(index) = self
             .timeline
             .model
             .iter()
             .position(|r| r.event_id == event_id)
         else {
+            use ferrolattice_core::PaginationState;
+            let remaining = match self.pagination {
+                PaginationState::Loading => pages_left,
+                PaginationState::Idle if pages_left > 0 => {
+                    self.load_older();
+                    pages_left - 1
+                }
+                _ => {
+                    self.on_error(43);
+                    return;
+                }
+            };
+            self.media.pending_jump = Some((event_id.to_owned(), remaining));
             return;
         };
         let id = self.timeline.model.row_data(index).map(|r| r.id);
@@ -793,7 +813,27 @@ impl Ui {
     }
 
     /// Forgets everything that belongs to the open chat.
+    pub(super) fn resume_jump(&mut self) {
+        let Some((target, remaining)) = self.media.pending_jump.take() else {
+            return;
+        };
+        // Give the timeline diffs from this page a chance to reach the UI.
+        self.media.jump_timer.start(
+            slint::TimerMode::SingleShot,
+            Duration::from_millis(100),
+            move || {
+                with(|ui| ui.find_quote(&target, remaining));
+            },
+        );
+    }
+
+    pub(super) fn cancel_jump(&mut self) {
+        self.media.pending_jump = None;
+        self.media.jump_timer.stop();
+    }
+
     pub(super) fn reset_media(&mut self) {
+        self.cancel_jump();
         self.media.compose = Compose::New;
         self.media.pending.clear();
         self.media.sending = None;

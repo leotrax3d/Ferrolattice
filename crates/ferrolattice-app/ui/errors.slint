@@ -72,6 +72,9 @@ export global Errors {
         if code == 42 {
             return @tr("No microphone found, or access to it was denied.");
         }
+        if code == 43 {
+            return @tr("Could not find the original message. Load older messages and try again.");
+        }
         return @tr("Something went wrong. Please try again.");
     }
 }

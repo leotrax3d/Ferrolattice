@@ -1635,3 +1635,7 @@ msgstr "Sicherheit und Geräte"
 msgctxt "TimelineRowView"
 msgid "Why?"
 msgstr "Warum?"
+
+msgctxt "Errors"
+msgid "Could not find the original message. Load older messages and try again."
+msgstr "Die ursprüngliche Nachricht wurde nicht gefunden. Lade ältere Nachrichten und versuche es erneut."

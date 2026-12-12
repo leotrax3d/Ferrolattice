@@ -403,6 +403,9 @@ impl Ui {
             Event::Pagination { room_id, state } => {
                 if self.open_room.as_deref() == Some(&room_id) {
                     self.pagination = state;
+                    if state != PaginationState::Loading {
+                        self.resume_jump();
+                    }
                     self.app(|a| {
                         a.set_loading_older(state == PaginationState::Loading);
                         a.set_reached_start(state == PaginationState::ReachedStart);
@@ -431,6 +434,9 @@ impl Ui {
                 position_ms,
             } => self.on_voice_playback(&item_id, state, position_ms),
             Event::Error(error) => {
+                if matches!(error, ferrolattice_core::UserError::PaginationFailed) {
+                    self.cancel_jump();
+                }
                 if media_actions::ends_recording(error) {
                     self.recording_failed();
                 }
