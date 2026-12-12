@@ -39,7 +39,7 @@ UI and backend communicate **only** through typed Commands/Events over mpsc chan
 
 `slint` is used with `default-features = false` and features `std`, `compat-1-2`, `backend-winit` (Wayland + X11 on Linux, Win32 on Windows), `renderer-software`, `accessibility`.
 
-Renderer choice: **Slint's software renderer**. It loads no OpenGL/Vulkan driver (GPU driver stacks typically add tens of MB of RSS per process), adds the least binary size, and needs no Skia download or C++ toolchain at build time. It redraws only dirty regions, which fits a mostly static chat UI. Measured: empty window ≈ 42 MB RSS (debug build, Linux/Wayland). Trade-off: rendering is CPU-bound, so very large/HiDPI windows and fast scrolling cost more CPU. If scrolling in big rooms (Prompt 11) turns out too slow, try `renderer-skia-software` or `renderer-femtovg` behind a feature and measure RAM before switching.
+Renderer choice: **Slint's software renderer**. It loads no OpenGL/Vulkan driver (GPU driver stacks typically add tens of MB of RSS per process), adds the least binary size, and needs no Skia download or C++ toolchain at build time. It redraws only dirty regions, which fits a mostly static chat UI. Measured with the empty window on Linux/Wayland: ≈ 24 MB RSS (release), ≈ 42 MB (debug); release binary ≈ 16 MB. Trade-off: rendering is CPU-bound, so very large/HiDPI windows and fast scrolling cost more CPU. If scrolling in big rooms (Prompt 11) turns out too slow, try `renderer-skia-software` or `renderer-femtovg` behind a feature and measure RAM before switching.
 
 Features deliberately off for now, enable them when the step needs them: `system-tray` (Prompt 7), `image-default-formats` (PNG/JPEG decoding for avatars and media, Prompt 2/5).
 
