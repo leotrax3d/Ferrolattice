@@ -106,7 +106,7 @@ impl Chat {
     }
 
     #[allow(clippy::too_many_lines)]
-    async fn run(&self, command: ChatCommand) -> Result<(), CoreError> {
+    pub(crate) async fn run(&self, command: ChatCommand) -> Result<(), CoreError> {
         match command {
             ChatCommand::SearchUsers { query } => {
                 let users = self.search(&query).await;
@@ -604,13 +604,9 @@ impl Chat {
             return None;
         }
         let request = get_media_preview::v1::Request::new(url.to_owned());
-        let response = match self.client.send(request).await {
-            Ok(response) => response,
-            Err(error) => {
-                // No URL in the log: it comes from a message.
-                tracing::debug!(%error, "link preview unavailable");
-                return None;
-            }
+        let Ok(response) = self.client.send(request).await else {
+            tracing::debug!("link preview unavailable");
+            return None;
         };
         let data: serde_json::Value = serde_json::from_str(response.data?.get()).ok()?;
         let mut preview = parse_preview(&data)?;

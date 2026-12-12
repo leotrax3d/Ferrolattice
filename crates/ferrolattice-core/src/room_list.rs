@@ -307,7 +307,7 @@ mod tests {
             is_invite: false,
             inviter: None,
             is_direct: false,
-            is_encrypted: false,
+            is_encrypted: Some(false),
             unread_messages: 0,
             unread_mentions: 0,
             unread_notifications: 0,

@@ -30,6 +30,7 @@ tempfile.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 tokio = { workspace = true, features = ["sync"] }
+url.workspace = true
 zeroize.workspace = true
 
 [build-dependencies]
@@ -47,6 +48,5 @@ zbus = { version = "5.19.0", default-features = false, features = ["tokio"] }
 
 [target.'cfg(windows)'.dependencies]
 tray-icon.workspace = true
-url.workspace = true
 windows = { version = "0.62.2", features = ["Data_Xml_Dom", "Foundation_Collections", "UI_Notifications"] }
 winreg = "0.56.0"

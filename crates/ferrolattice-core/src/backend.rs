@@ -23,8 +23,8 @@ use matrix_sdk_ui::sync_service::{self, SyncService};
 use tokio::{sync::mpsc, task::JoinHandle as TaskHandle};
 
 use crate::{
-    BackendConfig, Command, CoreError, Event, SessionInfo, SessionState, SyncMode, SyncState,
-    UserError, VoiceState,
+    BackendConfig, ChatCommand, Command, CoreError, Event, SessionInfo, SessionState, SyncMode,
+    SyncState, UserError, VoiceState,
     avatars::Avatars,
     media::MediaStore,
     room::{self, OpenRoom},
@@ -566,6 +566,10 @@ impl Backend {
                 });
             }
             Command::Crypto(command) => session.crypto.handle(command),
+            Command::Chat(command @ ChatCommand::SaveDraft { .. }) => {
+                // Commit each local change in command order, even right before shutdown.
+                session.chat.run(command).await?;
+            }
             Command::Chat(command) => session.chat.handle(command),
             other @ (Command::SendMedia { .. }
             | Command::StartVoiceRecording

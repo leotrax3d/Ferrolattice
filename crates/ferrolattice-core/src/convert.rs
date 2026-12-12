@@ -431,6 +431,7 @@ pub(crate) async fn room_summary(room: &Room, is_muted: bool) -> RoomSummary {
         _ => {}
     }
 
+    let encryption = room.encryption_state();
     RoomSummary {
         room_id: room.room_id().to_string(),
         name,
@@ -439,7 +440,7 @@ pub(crate) async fn room_summary(room: &Room, is_muted: bool) -> RoomSummary {
         is_invite,
         inviter,
         is_direct: room.is_direct().await.unwrap_or(false),
-        is_encrypted: room.encryption_state().is_encrypted(),
+        is_encrypted: (!encryption.is_unknown()).then(|| encryption.is_encrypted()),
         unread_messages: room.num_unread_messages(),
         unread_mentions: room.num_unread_mentions(),
         unread_notifications: room.num_unread_notifications(),

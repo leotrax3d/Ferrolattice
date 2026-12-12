@@ -6,6 +6,8 @@ import { Theme } from "globals.slint";
 import { Icon, IconButton, Icons } from "controls.slint";
 import { AppState } from "state.slint";
 import { MediaText } from "message_parts.slint";
+import { People } from "people_state.slint";
+import { MentionPopup } from "people_parts.slint";
 
 component BottomSlot inherits Rectangle {
     width: 40px;
@@ -130,8 +132,9 @@ export component Composer inherits Rectangle {
     // Enter sends, Shift+Enter inserts a new line.
     function submit() {
         if (input.text != "") {
-            AppState.send(input.text);
+            let text = input.text;
             input.text = "";
+            AppState.send(text);
             AppState.typing(false);
         }
     }
@@ -147,11 +150,24 @@ export component Composer inherits Rectangle {
     property <int> insert-token: AppState.composer-insert-token;
     changed insert-token => {
         input.text = input.text + AppState.composer-insert;
+        People.composer-edited(input.text, input.cursor-position-byte-offset);
         input.focus();
     }
     property <int> focus-token: AppState.focus-token;
     changed focus-token => {
         input.focus();
+    }
+    // An @mention was picked: new text with the cursor after the name.
+    property <int> mention-token: People.replace-token;
+    changed mention-token => {
+        input.text = People.replace-text;
+        input.set-selection-offsets(People.replace-cursor, People.replace-cursor);
+        input.focus();
+    }
+    if People.mention-open && !AppState.recording: MentionPopup {
+        x: Theme.space-3 + 80px;
+        width: min(420px, root.width - 2 * Theme.space-3 - 80px);
+        y: -self.height - Theme.space-1;
     }
 
     col := VerticalLayout {
@@ -217,6 +233,20 @@ export component Composer inherits Rectangle {
                         accessible-label: @tr("Type a message");
                         enabled: AppState.chat-open && !AppState.invite-open;
                         key-pressed(event) => {
+                            if People.mention-open {
+                                if event.text == Key.UpArrow || event.text == Key.DownArrow {
+                                    People.mention-move(event.text == Key.UpArrow ? -1 : 1);
+                                    return accept;
+                                }
+                                if event.text == Key.Return || event.text == Key.Tab {
+                                    People.mention-pick(People.mention-index);
+                                    return accept;
+                                }
+                                if event.text == Key.Escape {
+                                    People.mention-dismiss();
+                                    return accept;
+                                }
+                            }
                             if (event.text == Key.Return && !event.modifiers.shift) {
                                 root.submit();
                                 return accept;
@@ -235,6 +265,7 @@ export component Composer inherits Rectangle {
                         }
                         edited => {
                             AppState.typing(self.text != "");
+                            People.composer-edited(self.text, self.cursor-position-byte-offset);
                         }
                     }
                 }

@@ -12,7 +12,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use slint::ComponentHandle as _;
 
-use crate::{AppState, MainWindow, Setup};
+use crate::{AppState, MainWindow, People, Setup};
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -94,6 +94,11 @@ pub(crate) struct Preferences {
     autostart: bool,
     start_minimized: bool,
     close_to_tray: bool,
+    /// Link preview cards (fetched by the homeserver).
+    link_previews: bool,
+    /// Link preview cards in encrypted chats too (off: the server would
+    /// learn which links the user receives there).
+    link_previews_encrypted: bool,
 }
 
 impl Default for Preferences {
@@ -112,6 +117,8 @@ impl Default for Preferences {
             autostart: false,
             start_minimized: true,
             close_to_tray: true,
+            link_previews: true,
+            link_previews_encrypted: false,
         }
     }
 }
@@ -246,6 +253,9 @@ pub(crate) fn install(window: &MainWindow) -> Rc<RefCell<Store>> {
     setup.set_autostart(prefs.autostart);
     setup.set_close_to_tray(prefs.close_to_tray);
     setup.set_start_minimized(prefs.start_minimized);
+    let people = window.global::<People>();
+    people.set_link_previews(prefs.link_previews);
+    people.set_link_previews_encrypted(prefs.link_previews_encrypted);
     let weak = window.as_weak();
     setup.on_toggle_autostart(move || {
         let Some(window) = weak.upgrade() else { return };
@@ -291,6 +301,18 @@ pub(crate) fn install(window: &MainWindow) -> Rc<RefCell<Store>> {
         state.preferences.start_minimized = setup.get_start_minimized();
         state.preferences.close_to_tray = setup.get_close_to_tray();
         state.save(&setup);
+    });
+
+    let state = Rc::clone(&store);
+    let weak = window.as_weak();
+    people.on_link_options_changed(move || {
+        let Some(window) = weak.upgrade() else { return };
+        let people = window.global::<People>();
+        let mut state = state.borrow_mut();
+        state.preferences.link_previews = people.get_link_previews();
+        state.preferences.link_previews_encrypted = people.get_link_previews_encrypted();
+        state.save(&window.global::<Setup>());
+        crate::state::with(crate::state::Ui::refresh_link_previews);
     });
 
     let state = Rc::clone(&store);
@@ -360,6 +382,8 @@ mod tests {
         assert!(!prefs.preview);
         assert!(!prefs.autostart);
         assert!(prefs.close_to_tray);
+        assert!(prefs.link_previews);
+        assert!(!prefs.link_previews_encrypted);
         Ok(())
     }
 }

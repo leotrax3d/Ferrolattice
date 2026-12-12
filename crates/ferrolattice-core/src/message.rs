@@ -731,8 +731,8 @@ pub struct RoomSummary {
     pub inviter: Option<UserRef>,
     /// Direct chat with one person.
     pub is_direct: bool,
-    /// Messages are end-to-end encrypted.
-    pub is_encrypted: bool,
+    /// Whether messages are end-to-end encrypted, once known from sync.
+    pub is_encrypted: Option<bool>,
     /// Unread messages (as computed by the client).
     pub unread_messages: u64,
     /// Unread mentions of the user.

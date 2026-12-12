@@ -8,6 +8,7 @@ import { DesktopOptions, LanguageChooser, NotificationOptions } from "settings_p
 import { AppState } from "state.slint";
 import { Security } from "security_state.slint";
 import { Setup } from "setup_state.slint";
+import { PrivacyOptions } from "people_parts.slint";
 
 component Section inherits VerticalLayout {
     in property <string> title;
@@ -105,6 +106,11 @@ export component SettingsPage inherits Rectangle {
                 Section {
                     title: @tr("Desktop");
                     DesktopOptions { }
+                }
+
+                Section {
+                    title: @tr("Privacy");
+                    PrivacyOptions { }
                 }
 
                 Section {

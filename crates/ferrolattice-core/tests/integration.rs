@@ -18,10 +18,10 @@ use std::{
 };
 
 use ferrolattice_core::{
-    BackendConfig, BackendHandle, Command, CoreError, Event, EventReceiver, ListDiff, MediaKind,
-    MediaPurpose, MessageContent, MessageItem, PaginationState, RoomSummary, Secret, SendState,
-    SessionState, SpaceChild, SpaceSummary, SyncMode, SyncState, Text, ThreadEntry, TimelineItem,
-    TimelineItemKind, spawn_with,
+    BackendConfig, BackendHandle, ChatCommand, ChatEvent, Command, CoreError, Event, EventReceiver,
+    ListDiff, MediaKind, MediaPurpose, MessageContent, MessageItem, NewGroup, PaginationState,
+    RoomSummary, Secret, SendState, SessionState, SpaceChild, SpaceSummary, SyncMode, SyncState,
+    Text, ThreadEntry, TimelineItem, TimelineItemKind, spawn_with,
 };
 use matrix_sdk::{
     Client,
@@ -1204,4 +1204,104 @@ fn list_diff_apply_is_total() {
     .apply(&mut list);
     ListDiff::PopFront.apply(&mut list);
     assert_eq!(list, [2, 3]);
+}
+
+#[tokio::test]
+#[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
+async fn create_encrypted_group_invite_member_and_restore_draft() -> TestResult {
+    wait_for_server().await?;
+    let owner = unique("groupowner");
+    register(&owner).await?;
+    let guest = register(&unique("groupguest")).await?;
+    let guest_id = guest
+        .user_id()
+        .ok_or("guest did not get a Matrix ID")?
+        .as_str();
+
+    let dir = tempfile::tempdir()?;
+    let config = config(dir.path());
+    let mut app = App::start(config.clone())?;
+    app.login(&owner).await?;
+    app.until("initial drafts", |_, event| {
+        matches!(event, Event::Chat(ChatEvent::Drafts(_)))
+    })
+    .await?;
+    app.send(Command::Chat(ChatCommand::CreateGroup(NewGroup {
+        name: "Synthetic group".to_owned(),
+        topic: Some("Synthetic description".to_owned()),
+        avatar: None,
+        encrypted: true,
+        invite: vec![guest_id.to_owned()],
+    })))?;
+    let event = app
+        .until("created group", |_, event| {
+            matches!(
+                event,
+                Event::Chat(ChatEvent::ChatReady { created: true, .. })
+            )
+        })
+        .await?;
+    let Event::Chat(ChatEvent::ChatReady { room_id, .. }) = event else {
+        return Err("wrong event".into());
+    };
+
+    app.until("group in synced room list", |app, _| {
+        app.rooms
+            .iter()
+            .any(|room| room.room_id == room_id && room.name == "Synthetic group")
+    })
+    .await?;
+
+    app.send(Command::Chat(ChatCommand::LoadRoomInfo {
+        room_id: room_id.clone(),
+    }))?;
+    let event = app
+        .until("group details", |_, event| {
+            matches!(event, Event::Chat(ChatEvent::RoomInfo(_)))
+        })
+        .await?;
+    let Event::Chat(ChatEvent::RoomInfo(details)) = event else {
+        return Err("wrong event".into());
+    };
+    assert_eq!(details.room_id, room_id);
+    assert_eq!(details.name, "Synthetic group");
+    assert_eq!(details.topic.as_deref(), Some("Synthetic description"));
+    assert!(details.is_encrypted && details.can_invite);
+
+    app.send(Command::Chat(ChatCommand::LoadMembers {
+        room_id: room_id.clone(),
+    }))?;
+    let event = app
+        .until("group members", |_, event| {
+            matches!(event, Event::Chat(ChatEvent::Members { room_id: id, .. }) if id == &room_id)
+        })
+        .await?;
+    let Event::Chat(ChatEvent::Members { members, .. }) = event else {
+        return Err("wrong event".into());
+    };
+    assert!(members.iter().any(|member| member.is_own));
+    assert!(
+        members
+            .iter()
+            .any(|member| member.invited && member.user.user_id == guest_id)
+    );
+
+    for draft in ["First draft", "Most recent draft"] {
+        app.send(Command::Chat(ChatCommand::SaveDraft {
+            room_id: room_id.clone(),
+            text: Text::new(draft),
+        }))?;
+    }
+    app.stop()?;
+
+    let mut restored = App::start(config)?;
+    restored
+        .until("draft after restart", |_, event| {
+            matches!(event, Event::Chat(ChatEvent::Drafts(drafts)) if drafts.iter().any(
+                |draft| draft.room_id == room_id && draft.text.as_str() == "Most recent draft"
+            ))
+        })
+        .await?;
+    restored.stop()?;
+    Ok(())
 }

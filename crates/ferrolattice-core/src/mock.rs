@@ -287,7 +287,7 @@ fn make_rooms() -> Vec<MockRoom> {
             is_invite,
             inviter: is_invite.then(|| people[0].clone()),
             is_direct: !group,
-            is_encrypted: i % 2 == 0,
+            is_encrypted: Some(i % 2 == 0),
             unread_messages: unread,
             unread_mentions: 0,
             unread_notifications: unread,

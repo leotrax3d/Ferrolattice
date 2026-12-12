@@ -1,0 +1,493 @@
+// Dialogs to start a direct chat, create a group and invite people to the
+// open chat. All share the person search (user directory of the server).
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "globals.slint";
+import { Avatar, Button, Icon, IconButton, Icons, Spinner, SwitchRow, TextField } from "controls.slint";
+import { People, PeopleIcons, UserRow } from "people_state.slint";
+
+export component PeopleScrim inherits Rectangle {
+    callback dismissed;
+    background: Theme.text-primary.with-alpha(0.5);
+    TouchArea {
+        clicked => {
+            root.dismissed();
+        }
+    }
+}
+
+// A person in the search results.
+component PersonItem inherits Rectangle {
+    in property <UserRow> user;
+    // Show a check box (picking several people).
+    in property <bool> multi;
+    callback clicked;
+    height: 56px;
+    border-radius: 6px;
+    background: touch.has-hover ? Theme.divider : transparent;
+    accessible-role: button;
+    accessible-label: root.user.name;
+    accessible-description: root.user.id;
+    accessible-action-default => {
+        root.clicked();
+    }
+    HorizontalLayout {
+        padding: Theme.space-2;
+        spacing: Theme.space-3;
+        Avatar {
+            size: 40px;
+            y: (parent.height - self.height) / 2;
+            source: root.user.avatar;
+            has-image: root.user.has-avatar;
+            initials: root.user.initials;
+            color-index: root.user.color-index;
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: root.user.name;
+                color: Theme.text-primary;
+                font-size: Theme.font-size-body;
+                overflow: elide;
+            }
+
+            if root.user.name != root.user.id: Text {
+                text: root.user.id;
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+                overflow: elide;
+            }
+        }
+
+        if root.multi: Rectangle {
+            width: 22px;
+            height: 22px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 11px;
+            border-width: root.user.selected ? 0px : 2px;
+            border-color: Theme.divider;
+            background: root.user.selected ? Theme.accent : transparent;
+            if root.user.selected: Icon {
+                x: 3px;
+                y: 3px;
+                commands: Icons.tick;
+                size: 16px;
+                line: 2.2px;
+                tint: Theme.accent-text;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// A picked person as a removable chip.
+component PersonChip inherits Rectangle {
+    in property <UserRow> user;
+    height: 32px;
+    width: row.preferred-width;
+    border-radius: 16px;
+    background: Theme.divider;
+    row := HorizontalLayout {
+        padding-right: Theme.space-1;
+        spacing: Theme.space-1;
+        Avatar {
+            size: 32px;
+            source: root.user.avatar;
+            has-image: root.user.has-avatar;
+            initials: root.user.initials;
+            color-index: root.user.color-index;
+        }
+
+        Text {
+            text: root.user.name;
+            color: Theme.text-primary;
+            font-size: Theme.font-size-caption;
+            vertical-alignment: center;
+            max-width: 140px;
+            overflow: elide;
+        }
+
+        IconButton {
+            button-size: 28px;
+            y: 2px;
+            icon: Icons.close;
+            label: @tr("Remove {}", root.user.name);
+            clicked => {
+                People.toggle-pick(root.user.id);
+            }
+        }
+    }
+}
+
+// Search field, hint and results; used by all three dialogs.
+component PersonSearch inherits VerticalLayout {
+    in property <bool> multi;
+    spacing: Theme.space-3;
+    field := TextField {
+        placeholder: @tr("Search name or Matrix ID");
+        text: People.query;
+        edited(text) => {
+            People.search(text);
+        }
+        accepted(text) => {
+            People.search(text);
+        }
+    }
+
+    if root.multi && People.picked.length > 0: Flickable {
+        height: 32px;
+        content-width: chips.preferred-width;
+        chips := HorizontalLayout {
+            spacing: Theme.space-2;
+            alignment: start;
+            for user in People.picked: PersonChip {
+                user: user;
+            }
+        }
+    }
+
+    Rectangle {
+        vertical-stretch: 1;
+        min-height: 120px;
+        ListView {
+            for user in People.results: PersonItem {
+                user: user;
+                multi: root.multi;
+                clicked => {
+                    if root.multi {
+                        People.toggle-pick(user.id);
+                    } else {
+                        People.start-chat(user.id);
+                    }
+                }
+            }
+        }
+
+        if People.results.length == 0: Text {
+            x: Theme.space-2;
+            width: parent.width - 2 * Theme.space-2;
+            text: People.searching ? @tr("Searching…") : People.query == "" ? @tr("Search people by name, or enter a full Matrix ID like @name:example.org.") : @tr("Nobody found. Check the spelling or enter the full Matrix ID.");
+            color: Theme.text-secondary;
+            font-size: Theme.font-size-body;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    init => {
+        field.focus();
+    }
+}
+
+component DialogTitle inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> back;
+    callback back-clicked;
+    spacing: Theme.space-2;
+    if root.back: IconButton {
+        icon: Icons.back;
+        label: @tr("Back");
+        clicked => {
+            root.back-clicked();
+        }
+    }
+    Text {
+        text: root.text;
+        color: Theme.text-primary;
+        font-size: Theme.font-size-title;
+        font-weight: Theme.font-weight-strong;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+        overflow: elide;
+    }
+
+    IconButton {
+        icon: Icons.close;
+        label: @tr("Close");
+        clicked => {
+            People.close-dialog();
+        }
+    }
+}
+
+// Choose the people for a new group (dialog 2) or an invite (dialog 4).
+component PickPeople inherits VerticalLayout {
+    spacing: Theme.space-3;
+    DialogTitle {
+        text: People.dialog == 4 ? @tr("Invite people") : @tr("New group");
+        back: People.dialog == 2;
+        back-clicked => {
+            People.open-dialog(1);
+        }
+    }
+
+    PersonSearch {
+        multi: true;
+        vertical-stretch: 1;
+    }
+
+    if People.invite-failed != "": Text {
+        text: @tr("Could not invite: {}", People.invite-failed);
+        color: Theme.accent;
+        font-size: Theme.font-size-caption;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: Theme.space-3;
+        if People.busy: Spinner {
+            size: 24px;
+            y: (parent.height - self.height) / 2;
+            label: @tr("Please wait…");
+        }
+        Button {
+            text: @tr("Cancel");
+            primary: false;
+            clicked => {
+                People.close-dialog();
+            }
+        }
+
+        Button {
+            text: People.dialog == 4 ? @tr("Invite") : @tr("Next");
+            enabled: !People.busy && (People.dialog == 2 || People.picked.length > 0);
+            clicked => {
+                if People.dialog == 4 {
+                    People.invite-picked();
+                } else {
+                    People.open-dialog(3);
+                }
+            }
+        }
+    }
+}
+
+// Name, description, picture and encryption of a new group (dialog 3).
+component GroupDetails inherits VerticalLayout {
+    spacing: Theme.space-4;
+    DialogTitle {
+        text: @tr("New group");
+        back: true;
+        back-clicked => {
+            People.open-dialog(2);
+        }
+    }
+
+    HorizontalLayout {
+        spacing: Theme.space-4;
+        Rectangle {
+            width: 72px;
+            height: 72px;
+            accessible-role: button;
+            accessible-label: @tr("Choose a group picture");
+            accessible-action-default => {
+                People.pick-group-avatar();
+            }
+            Avatar {
+                size: 72px;
+                source: People.group-avatar;
+                has-image: People.group-has-avatar;
+                initials: "";
+                color-index: 2;
+            }
+
+            if !People.group-has-avatar: Icon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                commands: Icons.photo;
+                size: 28px;
+                tint: Theme.accent-text;
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    People.pick-group-avatar();
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: Theme.space-2;
+            alignment: center;
+            horizontal-stretch: 1;
+            name := TextField {
+                placeholder: @tr("Group name");
+                text <=> People.group-name;
+            }
+
+            TextField {
+                placeholder: @tr("Description (optional)");
+                text <=> People.group-topic;
+            }
+        }
+    }
+
+    SwitchRow {
+        label: @tr("End-to-end encryption");
+        checked: People.group-encrypted;
+        toggled => {
+            People.group-encrypted = !People.group-encrypted;
+        }
+    }
+
+    Text {
+        text: People.group-encrypted ? @tr("Only the members can read the messages. Encryption cannot be turned off later.") : @tr("Without encryption the server can read the messages. Use this only for public groups.");
+        color: Theme.text-secondary;
+        font-size: Theme.font-size-caption;
+        wrap: word-wrap;
+    }
+
+    Text {
+        text: @tr("{n} person will be invited." | "{n} people will be invited." % People.picked.length);
+        color: Theme.text-secondary;
+        font-size: Theme.font-size-caption;
+    }
+
+    Rectangle {
+        vertical-stretch: 1;
+    }
+
+    HorizontalLayout {
+        alignment: end;
+        spacing: Theme.space-3;
+        if People.busy: Spinner {
+            size: 24px;
+            y: (parent.height - self.height) / 2;
+            label: @tr("Creating the group…");
+        }
+        Button {
+            text: @tr("Cancel");
+            primary: false;
+            clicked => {
+                People.close-dialog();
+            }
+        }
+
+        Button {
+            text: @tr("Create group");
+            enabled: !People.busy && People.group-name != "";
+            clicked => {
+                People.create-group();
+            }
+        }
+    }
+
+    init => {
+        name.focus();
+    }
+}
+
+// Search a person to chat with, or go to "New group" (dialog 1).
+component NewChat inherits VerticalLayout {
+    spacing: Theme.space-3;
+    DialogTitle {
+        text: @tr("New chat");
+    }
+
+    Rectangle {
+        height: 52px;
+        border-radius: 6px;
+        background: group-touch.has-hover ? Theme.divider : transparent;
+        accessible-role: button;
+        accessible-label: @tr("New group");
+        accessible-action-default => {
+            People.open-dialog(2);
+        }
+        HorizontalLayout {
+            padding: Theme.space-2;
+            spacing: Theme.space-3;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 20px;
+                background: Theme.accent;
+                Icon {
+                    x: 8px;
+                    y: 8px;
+                    commands: PeopleIcons.group;
+                    size: 24px;
+                    tint: Theme.accent-text;
+                }
+            }
+
+            Text {
+                text: @tr("New group");
+                color: Theme.text-primary;
+                font-size: Theme.font-size-body;
+                font-weight: Theme.font-weight-strong;
+                vertical-alignment: center;
+            }
+        }
+
+        group-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                People.open-dialog(2);
+            }
+        }
+    }
+
+    PersonSearch {
+        multi: false;
+        vertical-stretch: 1;
+    }
+
+    if People.busy: HorizontalLayout {
+        alignment: center;
+        Spinner {
+            size: 24px;
+            label: @tr("Opening the chat…");
+        }
+    }
+}
+
+export component PeopleDialog inherits Rectangle {
+    PeopleScrim {
+        dismissed => {
+            People.close-dialog();
+        }
+    }
+
+    Rectangle {
+        width: min(440px, parent.width - 2 * Theme.space-4);
+        height: min(600px, parent.height - 2 * Theme.space-4);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        background: Theme.surface;
+        border-radius: Theme.radius-control;
+        // Swallow clicks so they do not dismiss the dialog.
+        TouchArea { }
+
+        FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Escape {
+                    People.close-dialog();
+                    return accept;
+                }
+                return reject;
+            }
+            VerticalLayout {
+                padding: Theme.space-4;
+                if People.dialog == 1: NewChat {
+                    vertical-stretch: 1;
+                }
+                if People.dialog == 2 || People.dialog == 4: PickPeople {
+                    vertical-stretch: 1;
+                }
+                if People.dialog == 3: GroupDetails {
+                    vertical-stretch: 1;
+                }
+            }
+        }
+    }
+}

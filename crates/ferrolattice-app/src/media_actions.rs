@@ -234,6 +234,7 @@ impl Ui {
         if !row.can_edit {
             return;
         }
+        self.reset_composer_extras();
         self.media.compose = Compose::Edit(row.id.to_string());
         self.app(|a| {
             a.set_compose_mode(2);
@@ -246,13 +247,11 @@ impl Ui {
     pub(super) fn cancel_compose(&mut self) {
         let was_edit = matches!(self.media.compose, Compose::Edit(_));
         self.media.compose = Compose::New;
-        self.app(|a| {
-            a.set_compose_mode(0);
-            if was_edit {
-                a.set_composer_prefill(SharedString::new());
-                a.set_composer_prefill_token(a.get_composer_prefill_token().wrapping_add(1));
-            }
-        });
+        self.app(|a| a.set_compose_mode(0));
+        if was_edit {
+            self.close_mentions();
+            self.draft_restore();
+        }
     }
 
     /// Sends the composer text as a message, reply or edit.

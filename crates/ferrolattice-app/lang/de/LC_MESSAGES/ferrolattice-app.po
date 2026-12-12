@@ -2520,3 +2520,379 @@ msgstr "Schritt {} von 5"
 msgctxt "Timeline"
 msgid "Loading older messages…"
 msgstr "Ältere Nachrichten werden geladen …"
+
+msgctxt "RoleTexts"
+msgid "Owner"
+msgstr "Ersteller"
+
+msgctxt "RoleTexts"
+msgid "Admin"
+msgstr "Admin"
+
+msgctxt "RoleTexts"
+msgid "Moderator"
+msgstr "Moderator"
+
+msgctxt "MemberItem"
+msgid "You"
+msgstr "Du"
+
+msgctxt "MemberItem"
+msgid "Invited"
+msgstr "Eingeladen"
+
+msgctxt "MemberItem"
+msgid "Blocked"
+msgstr "Blockiert"
+
+msgctxt "MemberItem"
+msgid "Send message"
+msgstr "Nachricht senden"
+
+msgctxt "MemberItem"
+msgid "Make admin"
+msgstr "Zum Admin machen"
+
+msgctxt "MemberItem"
+msgid "Make moderator"
+msgstr "Zum Moderator machen"
+
+msgctxt "MemberItem"
+msgid "Remove role"
+msgstr "Rolle entfernen"
+
+msgctxt "MemberItem"
+msgid "Withdraw invitation"
+msgstr "Einladung zurückziehen"
+
+msgctxt "MemberItem"
+msgid "Remove from chat"
+msgstr "Aus dem Chat entfernen"
+
+msgctxt "MemberItem"
+msgid "Ban from chat"
+msgstr "Aus dem Chat ausschließen"
+
+msgctxt "MemberItem"
+msgid "Unblock"
+msgstr "Blockierung aufheben"
+
+msgctxt "MemberItem"
+msgid "Block"
+msgstr "Blockieren"
+
+msgctxt "InfoHeader"
+msgid "Change the chat picture"
+msgstr "Chatbild ändern"
+
+msgctxt "InfoHeader"
+msgid "Remove picture"
+msgstr "Bild entfernen"
+
+msgctxt "InfoHeader"
+msgid "Rename chat"
+msgstr "Chat umbenennen"
+
+msgctxt "InfoHeader"
+msgid "Chat name"
+msgstr "Chatname"
+
+msgctxt "InfoHeader"
+msgid "Save"
+msgstr "Speichern"
+
+msgctxt "InfoHeader"
+msgid "Group · {n} member"
+msgid_plural "Group · {n} members"
+msgstr[0] "Gruppe · {n} Mitglied"
+msgstr[1] "Gruppe · {n} Mitglieder"
+
+msgctxt "InfoHeader"
+msgid "Add a description"
+msgstr "Beschreibung hinzufügen"
+
+msgctxt "InfoHeader"
+msgid "Change description"
+msgstr "Beschreibung ändern"
+
+msgctxt "InfoHeader"
+msgid "Description"
+msgstr "Beschreibung"
+
+msgctxt "InfoHeader"
+msgid "Messages are end-to-end encrypted. Only the people in this chat can read them."
+msgstr "Nachrichten sind Ende-zu-Ende-verschlüsselt. Nur die Personen in diesem Chat können sie lesen."
+
+msgctxt "InfoHeader"
+msgid "Messages in this chat are not encrypted."
+msgstr "Nachrichten in diesem Chat sind nicht verschlüsselt."
+
+msgctxt "InfoHeader"
+msgid "Mute notifications"
+msgstr "Benachrichtigungen stummschalten"
+
+msgctxt "InfoHeader"
+msgid "Invite people"
+msgstr "Personen einladen"
+
+msgctxt "InfoHeader"
+msgid "Unblock {}"
+msgstr "Blockierung für {} aufheben"
+
+msgctxt "InfoHeader"
+msgid "Block {}"
+msgstr "{} blockieren"
+
+msgctxt "InfoHeader"
+msgid "Leave chat"
+msgstr "Chat verlassen"
+
+msgctxt "InfoHeader"
+msgid "Members"
+msgstr "Mitglieder"
+
+msgctxt "InfoHeader"
+msgid "Loading members…"
+msgstr "Mitglieder werden geladen…"
+
+msgctxt "ChatInfoPanel"
+msgid "Close"
+msgstr "Schließen"
+
+msgctxt "ChatInfoPanel"
+msgid "Contact info"
+msgstr "Kontaktinfo"
+
+msgctxt "ChatInfoPanel"
+msgid "Group info"
+msgstr "Gruppeninfo"
+
+msgctxt "ConfirmDialog"
+msgid "Leave “{}”?"
+msgstr "„{}“ verlassen?"
+
+msgctxt "ConfirmDialog"
+msgid "Remove {} from this chat?"
+msgstr "{} aus diesem Chat entfernen?"
+
+msgctxt "ConfirmDialog"
+msgid "Ban {} from this chat?"
+msgstr "{} aus diesem Chat ausschließen?"
+
+msgctxt "ConfirmDialog"
+msgid "Block {}?"
+msgstr "{} blockieren?"
+
+msgctxt "ConfirmDialog"
+msgid "You will no longer receive messages from this chat. To come back, someone has to invite you again."
+msgstr "Du erhältst keine Nachrichten mehr aus diesem Chat. Um zurückzukehren, brauchst du eine neue Einladung."
+
+msgctxt "ConfirmDialog"
+msgid "They can come back if someone invites them again."
+msgstr "Die Person kann mit einer neuen Einladung zurückkehren."
+
+msgctxt "ConfirmDialog"
+msgid "They cannot come back until an admin lifts the ban."
+msgstr "Die Person kann erst zurückkehren, wenn ein Admin die Sperre aufhebt."
+
+msgctxt "ConfirmDialog"
+msgid "You will no longer see their messages or invitations. They are not told about it. You can undo this in Settings."
+msgstr "Du siehst keine Nachrichten oder Einladungen dieser Person mehr. Die Person wird darüber nicht informiert. Du kannst die Blockierung in den Einstellungen aufheben."
+
+msgctxt "ConfirmDialog"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgctxt "ConfirmDialog"
+msgid "Leave"
+msgstr "Verlassen"
+
+msgctxt "ConfirmDialog"
+msgid "Remove"
+msgstr "Entfernen"
+
+msgctxt "ConfirmDialog"
+msgid "Ban"
+msgstr "Ausschließen"
+
+msgctxt "ConfirmDialog"
+msgid "Block"
+msgstr "Blockieren"
+
+msgctxt "Errors"
+msgid "This person could not be found. Please check the Matrix ID."
+msgstr "Diese Person wurde nicht gefunden. Prüfe die Matrix-ID."
+
+msgctxt "Errors"
+msgid "The chat could not be created. Please try again."
+msgstr "Der Chat konnte nicht erstellt werden. Versuche es erneut."
+
+msgctxt "Errors"
+msgid "Searching for people did not work. You can still enter a full Matrix ID."
+msgstr "Die Personensuche ist fehlgeschlagen. Du kannst weiterhin eine vollständige Matrix-ID eingeben."
+
+msgctxt "Errors"
+msgid "The change could not be saved. Please try again."
+msgstr "Die Änderung konnte nicht gespeichert werden. Versuche es erneut."
+
+msgctxt "PersonChip"
+msgid "Remove {}"
+msgstr "{} entfernen"
+
+msgctxt "PersonSearch"
+msgid "Search name or Matrix ID"
+msgstr "Nach Namen oder Matrix-ID suchen"
+
+msgctxt "PersonSearch"
+msgid "Searching…"
+msgstr "Suche läuft…"
+
+msgctxt "PersonSearch"
+msgid "Search people by name, or enter a full Matrix ID like @name:example.org."
+msgstr "Suche nach einem Namen oder gib eine vollständige Matrix-ID wie @name:example.org ein."
+
+msgctxt "PersonSearch"
+msgid "Nobody found. Check the spelling or enter the full Matrix ID."
+msgstr "Niemand gefunden. Prüfe die Schreibweise oder gib die vollständige Matrix-ID ein."
+
+msgctxt "DialogTitle"
+msgid "Back"
+msgstr "Zurück"
+
+msgctxt "DialogTitle"
+msgid "Close"
+msgstr "Schließen"
+
+msgctxt "PickPeople"
+msgid "Invite people"
+msgstr "Personen einladen"
+
+msgctxt "PickPeople"
+msgid "New group"
+msgstr "Neue Gruppe"
+
+msgctxt "PickPeople"
+msgid "Could not invite: {}"
+msgstr "Einladung fehlgeschlagen für {}"
+
+msgctxt "PickPeople"
+msgid "Please wait…"
+msgstr "Bitte warten…"
+
+msgctxt "PickPeople"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgctxt "PickPeople"
+msgid "Invite"
+msgstr "Einladen"
+
+msgctxt "PickPeople"
+msgid "Next"
+msgstr "Weiter"
+
+msgctxt "GroupDetails"
+msgid "New group"
+msgstr "Neue Gruppe"
+
+msgctxt "GroupDetails"
+msgid "Choose a group picture"
+msgstr "Gruppenbild wählen"
+
+msgctxt "GroupDetails"
+msgid "Group name"
+msgstr "Gruppenname"
+
+msgctxt "GroupDetails"
+msgid "Description (optional)"
+msgstr "Beschreibung (optional)"
+
+msgctxt "GroupDetails"
+msgid "End-to-end encryption"
+msgstr "Ende-zu-Ende-Verschlüsselung"
+
+msgctxt "GroupDetails"
+msgid "Only the members can read the messages. Encryption cannot be turned off later."
+msgstr "Nur die Mitglieder können die Nachrichten lesen. Die Verschlüsselung lässt sich später nicht abschalten."
+
+msgctxt "GroupDetails"
+msgid "Without encryption the server can read the messages. Use this only for public groups."
+msgstr "Ohne Verschlüsselung kann der Server die Nachrichten lesen. Nutze das nur für öffentliche Gruppen."
+
+msgctxt "GroupDetails"
+msgid "{n} person will be invited."
+msgid_plural "{n} people will be invited."
+msgstr[0] "{n} Person wird eingeladen."
+msgstr[1] "{n} Personen werden eingeladen."
+
+msgctxt "GroupDetails"
+msgid "Creating the group…"
+msgstr "Gruppe wird erstellt…"
+
+msgctxt "GroupDetails"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgctxt "GroupDetails"
+msgid "Create group"
+msgstr "Gruppe erstellen"
+
+msgctxt "NewChat"
+msgid "New chat"
+msgstr "Neuer Chat"
+
+msgctxt "NewChat"
+msgid "New group"
+msgstr "Neue Gruppe"
+
+msgctxt "NewChat"
+msgid "Opening the chat…"
+msgstr "Chat wird geöffnet…"
+
+msgctxt "MentionPopup"
+msgid "People in this chat"
+msgstr "Personen in diesem Chat"
+
+msgctxt "MentionTag"
+msgid "Mentions you"
+msgstr "Erwähnt dich"
+
+msgctxt "DraftLabel"
+msgid "Draft:"
+msgstr "Entwurf:"
+
+msgctxt "NewChatButton"
+msgid "New chat"
+msgstr "Neuer Chat"
+
+msgctxt "PrivacyOptions"
+msgid "Link previews"
+msgstr "Link-Vorschauen"
+
+msgctxt "PrivacyOptions"
+msgid "Link previews in encrypted chats"
+msgstr "Link-Vorschauen in verschlüsselten Chats"
+
+msgctxt "PrivacyOptions"
+msgid "For a preview, your server loads the linked page. In encrypted chats this would tell your server which links you receive, so previews are off there unless you turn them on."
+msgstr "Für eine Vorschau lädt dein Server die verlinkte Seite. In verschlüsselten Chats erfährt er dadurch, welche Links du erhältst. Deshalb sind Vorschauen dort standardmäßig ausgeschaltet."
+
+msgctxt "PrivacyOptions"
+msgid "Blocked people"
+msgstr "Blockierte Personen"
+
+msgctxt "PrivacyOptions"
+msgid "You have not blocked anyone. Blocked people cannot reach you: you will not see their messages or invitations."
+msgstr "Du hast niemanden blockiert. Nachrichten und Einladungen blockierter Personen werden ausgeblendet."
+
+msgctxt "PrivacyOptions"
+msgid "You will not see messages or invitations from these people."
+msgstr "Nachrichten und Einladungen dieser Personen werden ausgeblendet."
+
+msgctxt "PrivacyOptions"
+msgid "Unblock"
+msgstr "Blockierung aufheben"
+
+msgctxt "SettingsPage"
+msgid "Privacy"
+msgstr "Datenschutz"
