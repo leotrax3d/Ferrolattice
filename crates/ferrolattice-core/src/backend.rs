@@ -65,8 +65,32 @@ pub struct BackendHandle {
 ///
 /// Fails if there is no data directory, or if the runtime cannot be built or
 /// the thread cannot be spawned.
+#[cfg(not(feature = "mock"))]
 pub fn spawn() -> Result<(BackendHandle, EventReceiver), CoreError> {
     spawn_with(BackendConfig::platform_default()?)
+}
+
+/// Starts the mock backend (feature `mock`): same commands and events, but
+/// generated fake data and no network, keyring or disk access.
+///
+/// # Errors
+///
+/// Fails if the thread cannot be spawned.
+#[cfg(feature = "mock")]
+pub fn spawn() -> Result<(BackendHandle, EventReceiver), CoreError> {
+    let (command_tx, command_rx) = mpsc::unbounded_channel();
+    let (event_tx, event_rx) = mpsc::unbounded_channel();
+    let thread = thread::Builder::new()
+        .name(THREAD_NAME.to_owned())
+        .spawn(move || crate::mock::run(command_rx, &event_tx))
+        .map_err(CoreError::ThreadSpawn)?;
+    Ok((
+        BackendHandle {
+            commands: command_tx,
+            thread: Some(thread),
+        },
+        event_rx,
+    ))
 }
 
 /// Starts the backend with an explicit configuration (tests, portable mode).

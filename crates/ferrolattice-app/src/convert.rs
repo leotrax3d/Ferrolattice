@@ -1,0 +1,353 @@
+//! Core structs -> Slint rows. Only plain data conversion, no UI logic.
+
+use std::{collections::HashMap, path::Path};
+
+use ferrolattice_core::{
+    MembershipChange, MessageContent, MessageItem, RoomSummary, SendState, StateChange,
+    TimelineItem, TimelineItemKind, UserRef,
+};
+use slint::{Image, SharedString};
+
+use crate::{
+    RoomRow, TimelineRow,
+    format::{self, Day},
+};
+
+/// Decoded avatar images by `mxc://` URI.
+#[derive(Default)]
+pub struct Avatars {
+    images: HashMap<String, Image>,
+}
+
+impl Avatars {
+    pub fn insert(&mut self, mxc: &str, path: &Path) -> Option<Image> {
+        let image = Image::load_from_path(path).ok()?;
+        self.images.insert(mxc.to_owned(), image.clone());
+        Some(image)
+    }
+
+    pub fn get(&self, mxc: Option<&str>) -> Option<Image> {
+        self.images.get(mxc?).cloned()
+    }
+
+    pub fn clear(&mut self) {
+        self.images.clear();
+    }
+
+    fn resolve(&mut self, mxc: Option<&str>, path: Option<&Path>) -> Option<Image> {
+        if let Some(image) = self.get(mxc) {
+            return Some(image);
+        }
+        let path = path?;
+        match mxc {
+            Some(mxc) => self.insert(mxc, path),
+            None => Image::load_from_path(path).ok(),
+        }
+    }
+}
+
+/// Per-room data kept next to the rows.
+pub struct RoomMeta {
+    pub avatar_url: Option<String>,
+}
+
+/// Per-item data kept next to the timeline rows.
+pub struct TimelineMeta {
+    /// `Some(sender, outgoing)` for messages; they group with equal neighbors.
+    pub message: Option<(String, bool)>,
+    pub avatar_url: Option<String>,
+}
+
+/// One or two capital letters from a name.
+pub fn initials(name: &str) -> String {
+    let name = name.trim_start_matches(['@', '#', '!']);
+    let mut letters = name
+        .split(|c: char| !c.is_alphanumeric())
+        .filter_map(|w| w.chars().next())
+        .flat_map(char::to_uppercase);
+    let mut out = String::new();
+    out.extend(letters.next());
+    out.extend(letters.next());
+    if out.is_empty() {
+        out.push('?');
+    }
+    out
+}
+
+/// A stable number 0..8 for an ID, picks the avatar color.
+pub fn color_index(id: &str) -> i32 {
+    let hash = id
+        .bytes()
+        .fold(5381u32, |h, b| h.wrapping_mul(33) ^ u32::from(b));
+    i32::try_from(hash % 8).unwrap_or(0)
+}
+
+/// Display name, else the part of the Matrix ID before the colon.
+pub fn user_name(user: &UserRef) -> String {
+    user.display_name
+        .as_deref()
+        .filter(|n| !n.is_empty())
+        .map_or_else(
+            || {
+                user.user_id
+                    .trim_start_matches('@')
+                    .split(':')
+                    .next()
+                    .unwrap_or_default()
+                    .to_owned()
+            },
+            str::to_owned,
+        )
+}
+
+fn send_state(state: SendState, read: bool) -> i32 {
+    match state {
+        SendState::Sending => 1,
+        SendState::Failed { .. } => 2,
+        _ if read => 3,
+        _ => 0,
+    }
+}
+
+fn clamp_chars(text: &str, max: usize) -> String {
+    text.chars().take(max).collect()
+}
+
+/// (text, kind) for the room list preview, see `RoomRow.preview-kind`.
+fn preview(content: &MessageContent) -> (String, i32) {
+    match content {
+        MessageContent::Text { body, .. }
+        | MessageContent::Emote { body }
+        | MessageContent::Notice { body } => (clamp_chars(&body.replace('\n', " "), 120), 0),
+        MessageContent::Media { .. } => (String::new(), 1),
+        MessageContent::Redacted => (String::new(), 2),
+        MessageContent::UnableToDecrypt => (String::new(), 3),
+        _ => (String::new(), 4),
+    }
+}
+
+pub fn room_row(room: &RoomSummary, avatars: &mut Avatars) -> (RoomRow, RoomMeta) {
+    let image = avatars.resolve(room.avatar_url.as_deref(), room.avatar_path.as_deref());
+    let (preview_text, preview_kind, is_own, state) = if room.is_invite {
+        (
+            room.inviter.as_ref().map(user_name).unwrap_or_default(),
+            10,
+            false,
+            0,
+        )
+    } else if let Some(last) = &room.last_message {
+        let (text, kind) = preview(&last.content);
+        (text, kind, last.is_own, send_state(last.send_state, false))
+    } else {
+        (String::new(), 5, false, 0)
+    };
+    let (time, time_kind) = if room.timestamp_ms == 0 {
+        (String::new(), 0)
+    } else {
+        match format::day_of(room.timestamp_ms, format::today()) {
+            Day::Today => (format::clock(room.timestamp_ms), 0),
+            Day::Yesterday => (String::new(), 1),
+            Day::Other => (format::date(room.timestamp_ms), 0),
+        }
+    };
+    let unread = if room.is_invite {
+        0
+    } else {
+        room.unread_notifications
+            .max(room.unread_messages)
+            .max(u64::from(room.marked_unread))
+    };
+    let row = RoomRow {
+        id: room.room_id.as_str().into(),
+        name: room.name.as_str().into(),
+        initials: initials(&room.name).into(),
+        color_index: color_index(&room.room_id),
+        has_avatar: image.is_some(),
+        avatar: image.unwrap_or_default(),
+        preview: preview_text.into(),
+        preview_kind,
+        is_own,
+        send_state: state,
+        time: time.into(),
+        time_kind,
+        unread: i32::try_from(unread).unwrap_or(i32::MAX),
+        muted: room.is_muted,
+        invite: room.is_invite,
+        direct: room.is_direct,
+    };
+    (
+        row,
+        RoomMeta {
+            avatar_url: room.avatar_url.clone(),
+        },
+    )
+}
+
+fn blank_row(item: &TimelineItem) -> TimelineRow {
+    TimelineRow {
+        kind: 2,
+        id: item.id.as_str().into(),
+        sender: SharedString::new(),
+        initials: SharedString::new(),
+        color_index: 0,
+        avatar: Image::default(),
+        has_avatar: false,
+        text: SharedString::new(),
+        text_kind: 0,
+        time: SharedString::new(),
+        outgoing: false,
+        send_state: 0,
+        first_in_group: true,
+        last_in_group: true,
+        show_sender: false,
+        transaction_id: SharedString::new(),
+        date_kind: 0,
+        system_kind: 0,
+    }
+}
+
+fn message_row(base: TimelineRow, m: &MessageItem, group: bool, avatars: &Avatars) -> TimelineRow {
+    let name = user_name(&m.sender);
+    let (text, text_kind) = match &m.content {
+        MessageContent::Text { body, .. } => (body.as_str().to_owned(), 0),
+        MessageContent::Emote { body } => (body.as_str().to_owned(), 1),
+        MessageContent::Notice { body } => (body.as_str().to_owned(), 2),
+        MessageContent::Media { body } => (body.as_str().to_owned(), 3),
+        MessageContent::Redacted => (String::new(), 4),
+        MessageContent::UnableToDecrypt => (String::new(), 5),
+        _ => (String::new(), 6),
+    };
+    let image = avatars.get(m.sender.avatar_url.as_deref());
+    TimelineRow {
+        kind: 0,
+        initials: initials(&name).into(),
+        color_index: color_index(&m.sender.user_id),
+        sender: name.into(),
+        has_avatar: image.is_some(),
+        avatar: image.unwrap_or_default(),
+        text: text.into(),
+        text_kind,
+        time: format::clock(m.timestamp_ms).into(),
+        outgoing: m.is_own,
+        send_state: send_state(m.send_state, !m.read_by.is_empty()),
+        show_sender: group && !m.is_own,
+        transaction_id: m.transaction_id.clone().unwrap_or_default().into(),
+        ..base
+    }
+}
+
+fn system_kind(change: &StateChange) -> (i32, Option<&UserRef>) {
+    match change {
+        StateChange::Membership { user, change } => (
+            match change {
+                MembershipChange::Joined => 1,
+                MembershipChange::Left | MembershipChange::InviteRejected => 2,
+                MembershipChange::Invited => 3,
+                MembershipChange::Kicked | MembershipChange::InviteRevoked => 4,
+                MembershipChange::Banned => 5,
+                _ => 99,
+            },
+            Some(user),
+        ),
+        StateChange::Profile { user, .. } => (15, Some(user)),
+        StateChange::RoomCreated => (10, None),
+        StateChange::RoomName { .. } => (11, None),
+        StateChange::RoomTopic => (12, None),
+        StateChange::RoomAvatar => (13, None),
+        StateChange::EncryptionEnabled => (14, None),
+        _ => (99, None),
+    }
+}
+
+/// Converts a timeline item. `group` is true in rooms with several people.
+/// The group flags (`first-in-group`, ...) are set later from the neighbors.
+pub fn timeline_row(
+    item: &TimelineItem,
+    group: bool,
+    avatars: &Avatars,
+) -> (TimelineRow, TimelineMeta) {
+    let base = blank_row(item);
+    match &item.kind {
+        TimelineItemKind::Message(m) => (
+            message_row(base, m, group, avatars),
+            TimelineMeta {
+                message: Some((m.sender.user_id.clone(), m.is_own)),
+                avatar_url: m.sender.avatar_url.clone(),
+            },
+        ),
+        TimelineItemKind::DateDivider { timestamp_ms } => {
+            let day = format::day_of(*timestamp_ms, format::today());
+            (
+                TimelineRow {
+                    kind: 1,
+                    date_kind: match day {
+                        Day::Today => 1,
+                        Day::Yesterday => 2,
+                        Day::Other => 0,
+                    },
+                    text: format::date(*timestamp_ms).into(),
+                    ..base
+                },
+                TimelineMeta {
+                    message: None,
+                    avatar_url: None,
+                },
+            )
+        }
+        TimelineItemKind::StateChange(s) => {
+            let (kind, subject) = system_kind(&s.change);
+            let who = user_name(subject.unwrap_or(&s.sender));
+            (
+                TimelineRow {
+                    kind: 2,
+                    system_kind: kind,
+                    sender: who.into(),
+                    ..base
+                },
+                TimelineMeta {
+                    message: None,
+                    avatar_url: None,
+                },
+            )
+        }
+        TimelineItemKind::TimelineStart => (
+            TimelineRow { kind: 3, ..base },
+            TimelineMeta {
+                message: None,
+                avatar_url: None,
+            },
+        ),
+        // The read marker and future kinds show as a small line.
+        _ => (
+            TimelineRow {
+                kind: 2,
+                system_kind: 20,
+                ..base
+            },
+            TimelineMeta {
+                message: None,
+                avatar_url: None,
+            },
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn initials_of_names() {
+        assert_eq!(initials("Alex Meyer"), "AM");
+        assert_eq!(initials("alex"), "A");
+        assert_eq!(initials("@bot:example.org"), "BE");
+        assert_eq!(initials("   "), "?");
+    }
+
+    #[test]
+    fn color_index_is_stable_and_in_range() {
+        let a = color_index("!room:example.org");
+        assert_eq!(a, color_index("!room:example.org"));
+        assert!((0..8).contains(&a));
+    }
+}

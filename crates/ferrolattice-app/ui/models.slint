@@ -1,0 +1,55 @@
+// Row types of the two list models. They are flat and cheap on purpose: the
+// Rust side (src/rooms.rs, src/timeline.rs) fills them from the core events.
+
+export struct RoomRow {
+    id: string,
+    name: string,
+    initials: string,
+    color-index: int,
+    avatar: image,
+    has-avatar: bool,
+    // Text of the last message; see `preview-kind`.
+    preview: string,
+    // 0 text, 1 media, 2 deleted, 3 undecryptable, 4 other, 5 none, 10 invite
+    // (then `preview` holds the inviter's name).
+    preview-kind: int,
+    is-own: bool,
+    // 0 sent, 1 sending, 2 failed, 3 read
+    send-state: int,
+    time: string,
+    // 0 shows `time` as is, 1 shows "Yesterday".
+    time-kind: int,
+    unread: int,
+    muted: bool,
+    invite: bool,
+    direct: bool,
+}
+
+export struct TimelineRow {
+    // 0 message, 1 date divider, 2 system line, 3 start of the chat
+    kind: int,
+    id: string,
+    sender: string,
+    initials: string,
+    color-index: int,
+    avatar: image,
+    has-avatar: bool,
+    // The message text; see `text-kind`.
+    text: string,
+    // 0 text, 1 action ("* name waves"), 2 notice, 3 media, 4 deleted,
+    // 5 undecryptable, 6 unsupported
+    text-kind: int,
+    time: string,
+    outgoing: bool,
+    // 0 sent, 1 sending, 2 failed, 3 read
+    send-state: int,
+    first-in-group: bool,
+    last-in-group: bool,
+    // Show the sender's name and avatar (incoming messages in group chats).
+    show-sender: bool,
+    transaction-id: string,
+    // Date divider: 0 shows `text` as is, 1 "Today", 2 "Yesterday".
+    date-kind: int,
+    // System line: what happened; `sender` is the person.
+    system-kind: int,
+}

@@ -4,10 +4,15 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod bridge;
+mod convert;
+mod errors;
+mod format;
+mod lists;
+mod state;
 mod theme;
+mod wallpaper;
 
 use anyhow::Context as _;
-use ferrolattice_core::Command;
 use slint::ComponentHandle as _;
 
 slint::include_modules!();
@@ -24,15 +29,16 @@ fn main() -> anyhow::Result<()> {
     let _theme_timer = theme::init(&window);
 
     let (backend, events) = ferrolattice_core::spawn().context("could not start the backend")?;
-    let bridge = bridge::spawn(window.as_weak(), events)?;
+    let bridge = bridge::spawn(events)?;
 
-    backend
-        .send(Command::Ping(0))
-        .context("backend stopped right after starting")?;
+    state::install(&window, backend);
 
     window.run().context("the UI event loop failed")?;
 
-    backend.shutdown().context("backend did not stop cleanly")?;
+    // Take the handle out of the UI state again: shutting down joins the thread.
+    if let Some(backend) = state::take_backend() {
+        backend.shutdown().context("backend did not stop cleanly")?;
+    }
     bridge
         .join()
         .map_err(|_| anyhow::anyhow!("event bridge thread panicked"))?;

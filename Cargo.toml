@@ -16,6 +16,7 @@ ferrolattice-core = { path = "crates/ferrolattice-core" }
 ferrolattice-theme = { path = "crates/ferrolattice-theme" }
 
 anyhow = "1.0.105"
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
 dark-light = "3.0.0"
 serde = { version = "1.0.230", features = ["derive"] }
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde"] }
@@ -36,6 +37,8 @@ slint = { version = "1.19.1", default-features = false, features = [
     "backend-winit",
     "renderer-software",
     "accessibility",
+    # PNG/JPEG decoding for avatars (and later media).
+    "image-default-formats",
 ] }
 serde_json = "1.0.157"
 slint-build = "1.19.1"

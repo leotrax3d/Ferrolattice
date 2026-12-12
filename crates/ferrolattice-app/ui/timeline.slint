@@ -1,0 +1,277 @@
+// Message history: bubbles with grouping, date dividers, system lines.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "globals.slint";
+import { Bubble, ChatWallpaper } from "components.slint";
+import { Avatar, Icon, Icons } from "controls.slint";
+import { Ticks } from "chat_list.slint";
+import { AppState } from "state.slint";
+import { TimelineRow } from "models.slint";
+
+global Texts {
+    // Trailing non-breaking spaces reserve room for the time and ticks that are
+    // drawn over the end of the last line of a bubble.
+    public pure function with-room(text: string, outgoing: bool) -> string {
+        return text + (outgoing ? "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}" : "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}");
+    }
+
+    public pure function system-text(kind: int, who: string) -> string {
+        if kind == 1 {
+            return @tr("{} joined", who);
+        }
+        if kind == 2 {
+            return @tr("{} left", who);
+        }
+        if kind == 3 {
+            return @tr("{} was invited", who);
+        }
+        if kind == 4 {
+            return @tr("{} was removed", who);
+        }
+        if kind == 5 {
+            return @tr("{} was blocked", who);
+        }
+        if kind == 10 {
+            return @tr("{} created this chat", who);
+        }
+        if kind == 11 {
+            return @tr("{} changed the chat name", who);
+        }
+        if kind == 12 {
+            return @tr("{} changed the chat topic", who);
+        }
+        if kind == 13 {
+            return @tr("{} changed the chat picture", who);
+        }
+        if kind == 20 {
+            return @tr("Unread messages");
+        }
+        if kind == 14 {
+            return @tr("Messages in this chat are end-to-end encrypted");
+        }
+        if kind == 15 {
+            return @tr("{} changed their profile", who);
+        }
+        return @tr("This chat was updated");
+    }
+
+    public pure function body-text(row: TimelineRow) -> string {
+        if row.text-kind == 1 {
+            return "* " + row.sender + " " + row.text;
+        }
+        if row.text-kind == 3 {
+            return @tr("Photo, video or file: {}", row.text);
+        }
+        if row.text-kind == 4 {
+            return @tr("This message was deleted");
+        }
+        if row.text-kind == 5 {
+            return @tr("This message could not be decrypted");
+        }
+        if row.text-kind == 6 {
+            return @tr("This message type is not supported yet");
+        }
+        return row.text;
+    }
+}
+
+component TimelineRowView inherits Rectangle {
+    in property <TimelineRow> item;
+    in property <bool> group;
+    callback retry(string);
+    property <length> max-text-width: min(520px, root.width * 0.7 - 2 * Theme.space-3);
+    height: col.preferred-height;
+
+    col := VerticalLayout {
+        padding-left: Theme.space-4 + Theme.bubble-tail-width;
+        padding-right: Theme.space-4 + Theme.bubble-tail-width;
+        padding-top: root.item.kind == 0 ? (root.item.first-in-group ? 8px : 2px) : 10px;
+        padding-bottom: root.item.kind == 0 ? 0px : 6px;
+
+        if root.item.kind == 1: HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                background: Theme.surface;
+                border-radius: Theme.radius-control;
+                preferred-width: day.preferred-width + 2 * Theme.space-3;
+                height: 26px;
+                day := Text {
+                    text: root.item.date-kind == 1 ? @tr("Today") : root.item.date-kind == 2 ? @tr("Yesterday") : root.item.text;
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-size-caption;
+                }
+            }
+        }
+        if root.item.kind == 2 || root.item.kind == 3: HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                background: Theme.surface;
+                border-radius: Theme.radius-control;
+                preferred-width: sys.preferred-width + 2 * Theme.space-3;
+                height: 26px;
+                sys := Text {
+                    text: root.item.kind == 3 ? @tr("This is the beginning of the chat") : Texts.system-text(root.item.system-kind, root.item.sender);
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-size-caption;
+                }
+            }
+        }
+        if root.item.kind == 0: HorizontalLayout {
+            spacing: Theme.space-2;
+            if root.item.outgoing: Rectangle {
+                horizontal-stretch: 1;
+            }
+            if !root.item.outgoing && root.group: Rectangle {
+                width: 32px;
+                horizontal-stretch: 0;
+                if root.item.first-in-group: Avatar {
+                    y: 0;
+                    size: 32px;
+                    source: root.item.avatar;
+                    has-image: root.item.has-avatar;
+                    initials: root.item.initials;
+                    color-index: root.item.color-index;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 0;
+                Bubble {
+                    outgoing: root.item.outgoing;
+                    tail: root.item.first-in-group;
+                    VerticalLayout {
+                        spacing: 2px;
+                        if root.item.show-sender && root.item.first-in-group: Text {
+                            text: root.item.sender;
+                            color: Theme.accent.mix(Theme.text-primary, root.item.color-index * 0.06);
+                            font-size: Theme.font-size-caption;
+                            font-weight: Theme.font-weight-strong;
+                            overflow: elide;
+                            max-width: root.max-text-width;
+                        }
+                        Rectangle {
+                            preferred-width: msg.width;
+                            height: msg.height;
+                            msg := Text {
+                                text: Texts.with-room(Texts.body-text(root.item), root.item.outgoing);
+                                wrap: word-wrap;
+                                width: min(self.preferred-width, root.max-text-width);
+                                height: self.preferred-height;
+                                color: root.item.text-kind == 4 || root.item.text-kind == 5 || root.item.text-kind == 6 ? Theme.text-secondary : Theme.text-primary;
+                                font-size: Theme.font-size-body;
+                                font-italic: root.item.text-kind == 1 || root.item.text-kind == 4 || root.item.text-kind == 5 || root.item.text-kind == 6;
+                            }
+
+                            HorizontalLayout {
+                                width: self.preferred-width;
+                                height: self.preferred-height;
+                                x: parent.width - self.width;
+                                y: parent.height - self.height;
+                                spacing: 3px;
+                                Text {
+                                    text: root.item.time;
+                                    color: Theme.text-secondary;
+                                    font-size: 11px;
+                                    vertical-alignment: bottom;
+                                }
+
+                                if root.item.outgoing: Ticks {
+                                    state: root.item.send-state;
+                                }
+                            }
+                        }
+
+                        if root.item.send-state == 2: Rectangle {
+                            height: 22px;
+                            Text {
+                                text: @tr("Not sent. Click to try again.");
+                                color: Theme.accent;
+                                font-size: Theme.font-size-caption;
+                                font-weight: Theme.font-weight-strong;
+                                vertical-alignment: center;
+                            }
+
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.retry(root.item.transaction-id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if !root.item.outgoing: Rectangle {
+                horizontal-stretch: 1;
+            }
+        }
+    }
+}
+
+export component Timeline inherits Rectangle {
+    // The ListView only knows the heights of rows it has laid out, so the
+    // bottom moves while it settles: scroll to the bottom a few times.
+    property <int> settle: 0;
+    function to-bottom() {
+        if (lv.content-height > lv.height) {
+            lv.content-y = lv.height - lv.content-height;
+        } else {
+            lv.content-y = 0;
+        }
+    }
+    function check-position() {
+        AppState.at-bottom = lv.content-height + lv.content-y <= lv.height + 40px;
+        if lv.content-y > -600px && !AppState.loading-older && !AppState.reached-start && lv.content-height > 0 {
+            AppState.load-older();
+        }
+    }
+
+    ChatWallpaper { }
+
+    lv := ListView {
+        for row[i] in AppState.timeline: TimelineRowView {
+            item: row;
+            group: !AppState.room-direct;
+            retry(txn) => {
+                AppState.retry(txn);
+            }
+        }
+        changed content-y => {
+            root.check-position();
+        }
+        changed content-height => {
+            root.check-position();
+        }
+    }
+
+    // Reaction to `scroll-token`.
+    property <int> token: AppState.scroll-token;
+    changed token => {
+        root.settle = 20;
+        root.to-bottom();
+    }
+
+    Timer {
+        interval: 60ms;
+        running: root.settle > 0;
+        triggered => {
+            root.to-bottom();
+            root.settle -= 1;
+        }
+    }
+
+    if AppState.loading-older: Rectangle {
+        y: Theme.space-2;
+        x: (parent.width - self.width) / 2;
+        width: 36px;
+        height: 36px;
+        border-radius: 18px;
+        background: Theme.surface;
+        Icon {
+            commands: Icons.clock;
+            size: 20px;
+            x: 8px;
+            y: 8px;
+        }
+    }
+}

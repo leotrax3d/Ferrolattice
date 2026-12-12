@@ -1,24 +1,104 @@
-// Main window of Ferrolattice. The chat layout comes in a later step; for now
-// it shows a themed placeholder, or the theme demo (`--theme-demo`).
+// Main window of Ferrolattice: login, or the chat layout (chat list on the
+// left, chat on the right; a single column below 700 px). `--theme-demo`
+// shows the design tokens instead.
 
 import { Theme } from "globals.slint";
 import { ThemeDemo } from "theme-demo.slint";
 import { ChatWallpaper } from "components.slint";
+import { Icon, Icons } from "controls.slint";
+import { AppState } from "state.slint";
+import { ChatList } from "chat_list.slint";
+import { ChatView } from "chat_view.slint";
+import { LoginPage } from "login.slint";
+import { Errors } from "errors.slint";
 
 export { Theme, Swatch } from "globals.slint";
+export { AppState } from "state.slint";
+export { RoomRow, TimelineRow } from "models.slint";
+
+component Banner inherits Rectangle {
+    in property <string> text;
+    in property <bool> dismissable: true;
+    height: 36px;
+    background: Theme.accent;
+    HorizontalLayout {
+        padding-left: Theme.space-4;
+        padding-right: Theme.space-4;
+        Text {
+            text: root.text;
+            color: Theme.accent-text;
+            font-size: Theme.font-size-body;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+
+    if root.dismissable: TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            AppState.dismiss-error();
+        }
+    }
+}
+
+component Chats inherits Rectangle {
+    // Width of the left column, changed by dragging its right edge.
+    in-out property <length> sidebar-width: 380px;
+    property <bool> narrow: root.width < 700px;
+
+    VerticalLayout {
+        if AppState.offline: Banner {
+            text: @tr("No connection. Trying to reconnect…");
+            dismissable: false;
+        }
+        if AppState.error-code != 0: Banner {
+            text: Errors.text(AppState.error-code);
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if !root.narrow: HorizontalLayout {
+                ChatList {
+                    width: root.sidebar-width;
+                }
+
+                Rectangle {
+                    width: 1px;
+                    background: Theme.divider;
+                    TouchArea {
+                        x: -3px;
+                        width: 7px;
+                        mouse-cursor: col-resize;
+                        moved => {
+                            root.sidebar-width = clamp(root.sidebar-width + (self.mouse-x - self.pressed-x), 300px, 480px);
+                        }
+                    }
+                }
+
+                ChatView {
+                    horizontal-stretch: 1;
+                }
+            }
+            if root.narrow && !AppState.chat-open: ChatList { }
+            if root.narrow && AppState.chat-open: ChatView {
+                narrow: true;
+            }
+        }
+    }
+}
 
 export component MainWindow inherits Window {
     title: @tr("Ferrolattice");
     preferred-width: 1100px;
     preferred-height: 720px;
-    min-width: 640px;
+    min-width: 400px;
     min-height: 480px;
     background: Theme.background;
     default-font-family: Theme.font-family;
 
     // Set by the app once the backend has reported `Event::Ready`.
     in property <bool> backend-ready: false;
-    // Show the theme demo page instead of the (still empty) main layout.
+    // Show the theme demo page instead of the main layout.
     in property <bool> show-theme-demo: false;
 
     // The user picked a scheme (index into Theme.scheme-names) / appearance
@@ -34,5 +114,37 @@ export component MainWindow inherits Window {
             root.mode-selected(i);
         }
     }
-    if !root.show-theme-demo: ChatWallpaper { }
+    if !root.show-theme-demo && AppState.screen == 0: Rectangle {
+        ChatWallpaper { }
+        Icon {
+            commands: Icons.logo;
+            size: 64px;
+            line: 1.2px;
+            tint: Theme.accent;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+    if !root.show-theme-demo && AppState.screen == 1: LoginPage {
+        busy: AppState.login-busy;
+        checking: AppState.server-checking;
+        checked: AppState.server-checked;
+        supports-password: AppState.supports-password;
+        supports-browser: AppState.supports-browser;
+        error-code: AppState.error-code;
+        browser-url: AppState.browser-url;
+        check-server(s) => {
+            AppState.check-server(s);
+        }
+        login-password(s, u, p) => {
+            AppState.login-password(s, u, p);
+        }
+        login-browser(s) => {
+            AppState.login-browser(s);
+        }
+        cancel => {
+            AppState.cancel-login();
+        }
+    }
+    if !root.show-theme-demo && AppState.screen == 2: Chats { }
 }

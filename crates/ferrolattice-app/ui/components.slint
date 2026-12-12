@@ -2,20 +2,16 @@
 
 import { Theme } from "globals.slint";
 
-// Chat area background: flat color plus a thin lattice pattern.
+// Chat area background: flat color plus a thin lattice pattern (tiled image).
 export component ChatWallpaper inherits Rectangle {
     background: Theme.background;
     clip: true;
-    Path {
-        x: 0;
-        y: 0;
-        width: 4096px;
-        height: 2304px;
-        viewbox-width: 4096;
-        viewbox-height: 2304;
-        commands: Theme.chat-wallpaper-path;
-        stroke: Theme.chat-wallpaper-pattern;
-        stroke-width: 1px;
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: Theme.chat-wallpaper-tile;
+        horizontal-tiling: repeat;
+        vertical-tiling: repeat;
     }
 }
 
@@ -23,6 +19,8 @@ export component ChatWallpaper inherits Rectangle {
 // the sender's side. Put the message content inside.
 export component Bubble inherits Rectangle {
     in property <bool> outgoing;
+    // Draw the tail (first bubble of a run of messages).
+    in property <bool> tail: true;
     property <color> fill: outgoing ? Theme.bubble-outgoing : Theme.bubble-incoming;
 
     // The tail sticks out of the layout box by its own width.
@@ -42,7 +40,7 @@ export component Bubble inherits Rectangle {
         }
     }
 
-    Rectangle {
+    if root.tail: Rectangle {
         x: root.outgoing ? root.width - Theme.radius-bubble : 0px;
         y: 0;
         width: Theme.radius-bubble;
@@ -50,7 +48,7 @@ export component Bubble inherits Rectangle {
         background: root.fill;
     }
 
-    Path {
+    if root.tail: Path {
         x: root.outgoing ? root.width : -Theme.bubble-tail-width;
         y: 0;
         width: Theme.bubble-tail-width;

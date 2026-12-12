@@ -345,6 +345,10 @@ pub(crate) async fn room_summary(room: &Room) -> RoomSummary {
         unread_mentions: room.num_unread_mentions(),
         unread_notifications: room.num_unread_notifications(),
         marked_unread: room.is_marked_unread(),
+        is_muted: matches!(
+            room.cached_user_defined_notification_mode(),
+            Some(matrix_sdk::notification_settings::RoomNotificationMode::Mute)
+        ),
         last_message,
         timestamp_ms: room.latest_event_timestamp().map_or(0, millis),
     }

@@ -1,0 +1,31 @@
+//! Maps the backend's `UserError` kinds to the codes `ui/errors.slint`
+//! translates. No texts here: all user-visible strings live in Slint.
+
+use ferrolattice_core::UserError;
+
+pub fn code(error: UserError) -> i32 {
+    match error {
+        UserError::HomeserverNotFound => 1,
+        UserError::ServerUnreachable => 2,
+        UserError::LoginMethodUnsupported => 3,
+        UserError::InvalidCredentials => 4,
+        UserError::AccountDeactivated => 5,
+        UserError::RateLimited => 6,
+        UserError::LoginCancelled => 7,
+        UserError::BrowserUnavailable => 8,
+        UserError::AlreadyLoggedIn => 9,
+        UserError::NotLoggedIn => 10,
+        UserError::KeyringUnavailable => 11,
+        UserError::SessionCorrupted => 12,
+        UserError::SessionExpired => 13,
+        UserError::StorageFailed => 14,
+        UserError::RoomNotFound => 15,
+        UserError::RoomNotOpen => 16,
+        UserError::Forbidden => 17,
+        UserError::InviteFailed => 18,
+        UserError::SendFailed => 19,
+        UserError::PaginationFailed => 20,
+        // `UserError` is non-exhaustive: new kinds show the generic text.
+        _ => 99,
+    }
+}

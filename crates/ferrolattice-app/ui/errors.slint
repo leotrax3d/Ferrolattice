@@ -1,0 +1,68 @@
+// Translated, non-technical texts for the `UserError` kinds of the backend.
+// The Rust side maps each kind to its code (src/errors.rs).
+
+export global Errors {
+    public pure function text(code: int) -> string {
+        if code == 1 {
+            return @tr("This server could not be found. Please check the address.");
+        }
+        if code == 2 {
+            return @tr("No connection to the server. Please check your internet connection.");
+        }
+        if code == 3 {
+            return @tr("This server offers no sign-in method that Ferrolattice supports.");
+        }
+        if code == 4 {
+            return @tr("The username or password is wrong.");
+        }
+        if code == 5 {
+            return @tr("This account has been deactivated or locked.");
+        }
+        if code == 6 {
+            return @tr("Too many attempts. Please wait a moment and try again.");
+        }
+        if code == 7 {
+            return @tr("The sign-in in the browser was cancelled or did not work.");
+        }
+        if code == 8 {
+            return @tr("The browser could not be opened. Please open the link shown below yourself.");
+        }
+        if code == 9 {
+            return @tr("You are already signed in.");
+        }
+        if code == 10 {
+            return @tr("Please sign in first.");
+        }
+        if code == 11 {
+            return @tr("The password storage of your computer is not available. Ferrolattice needs it to keep your data safe.");
+        }
+        if code == 12 {
+            return @tr("The saved sign-in is damaged. Please sign in again.");
+        }
+        if code == 13 {
+            return @tr("You were signed out by the server. Please sign in again.");
+        }
+        if code == 14 {
+            return @tr("Your data could not be saved on this computer.");
+        }
+        if code == 15 {
+            return @tr("This chat could not be found.");
+        }
+        if code == 16 {
+            return @tr("This chat is not open.");
+        }
+        if code == 17 {
+            return @tr("You are not allowed to do this.");
+        }
+        if code == 18 {
+            return @tr("The invitation could not be answered. Please try again.");
+        }
+        if code == 19 {
+            return @tr("The message could not be sent.");
+        }
+        if code == 20 {
+            return @tr("Older messages could not be loaded.");
+        }
+        return @tr("Something went wrong. Please try again.");
+    }
+}

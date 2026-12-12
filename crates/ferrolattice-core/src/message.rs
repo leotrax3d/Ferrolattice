@@ -418,6 +418,8 @@ pub struct RoomSummary {
     pub unread_notifications: u64,
     /// The user marked the room as unread manually.
     pub marked_unread: bool,
+    /// Notifications for the room are muted.
+    pub is_muted: bool,
     /// Preview of the newest message.
     pub last_message: Option<LastMessage>,
     /// Time of the newest activity, milliseconds since the Unix epoch.
