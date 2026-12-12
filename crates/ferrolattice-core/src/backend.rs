@@ -175,7 +175,7 @@ impl EventSink {
         self.0.send(event).is_ok()
     }
 
-    fn error(&self, error: &CoreError) {
+    pub(crate) fn error(&self, error: &CoreError) {
         let user_error = error.user_error();
         // `Display` of `CoreError` never contains secrets or message texts.
         tracing::warn!(%error, ?user_error, "operation failed");
@@ -232,6 +232,7 @@ struct Session {
     /// The open thread of the open room.
     thread: Option<crate::room::OpenThread>,
     crypto: crate::crypto::Crypto,
+    chat: crate::chat::Chat,
     tasks: Vec<Task>,
 }
 
@@ -565,6 +566,7 @@ impl Backend {
                 });
             }
             Command::Crypto(command) => session.crypto.handle(command),
+            Command::Chat(command) => session.chat.handle(command),
             other @ (Command::SendMedia { .. }
             | Command::StartVoiceRecording
             | Command::StopVoiceRecording { .. }
@@ -904,6 +906,13 @@ impl Backend {
         }
 
         let crypto = crate::crypto::Crypto::start(&client, &self.events);
+        let chat = crate::chat::Chat::new(
+            client.clone(),
+            avatars.clone(),
+            self.events.clone(),
+            self.config.media_dir().join("previews"),
+        );
+        tasks.push(chat.start());
         self.session = Some(Session {
             client,
             meta,
@@ -914,6 +923,7 @@ impl Backend {
             room: None,
             thread: None,
             crypto,
+            chat,
             tasks,
         });
     }

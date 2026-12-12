@@ -316,7 +316,14 @@ fn event_item(event: &EventTimelineItem, own: &UserId) -> TimelineItemKind {
                 .filter(|user| *user != sender_id)
                 .map(ToString::to_string)
                 .collect();
+            let mentions_me = event.is_highlighted()
+                || event
+                    .content()
+                    .as_message()
+                    .and_then(|message| message.mentions())
+                    .is_some_and(|mentions| mentions.user_ids.contains(own));
             TimelineItemKind::Message(MessageItem {
+                mentions_me,
                 reactions: reactions(event, own),
                 reply_to: reply_preview(event.content()),
                 editable: event.is_editable(),

@@ -10,7 +10,9 @@ use std::{fmt, path::PathBuf};
 pub use crate::error::UserError;
 pub use crate::text::{Secret, Text};
 
+mod chat;
 mod crypto;
+pub use chat::*;
 pub use crypto::*;
 
 /// A request from the UI to the backend.
@@ -286,6 +288,9 @@ pub enum Command {
         /// The room ID.
         room_id: String,
     },
+    // ---- People and chat management ----
+    /// User search, new chats, members, moderation, drafts, link previews.
+    Chat(ChatCommand),
 }
 
 /// What a fetched media file is needed for ([`Command::FetchMedia`]).
@@ -454,6 +459,9 @@ pub enum Event {
         /// Position in the message.
         position_ms: u64,
     },
+    // ---- People and chat management ----
+    /// Answers to [`Command::Chat`] and related updates.
+    Chat(ChatEvent),
 }
 
 /// Playback speed of voice messages.
@@ -786,6 +794,8 @@ pub enum TimelineItemKind {
 }
 
 /// A message in the timeline.
+// Flat flags bind directly to UI properties.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MessageItem {
     /// Server event ID, once known.
@@ -817,6 +827,9 @@ pub struct MessageItem {
     /// Number of replies if the message starts a thread, else 0. Replies are
     /// not part of the room timeline; see [`Command::OpenThread`].
     pub thread_replies: u32,
+    /// The message mentions the user (intentional mention or a push rule
+    /// asked to highlight it).
+    pub mentions_me: bool,
 }
 
 /// All reactions with the same emoji on a message.
