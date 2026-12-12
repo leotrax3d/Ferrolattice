@@ -189,7 +189,8 @@ msgstr "Keine Verbindung zum Server. Bitte prüfe deine Internetverbindung."
 #: ui/errors.slint
 msgctxt "Errors"
 msgid "This server offers no sign-in method that Ferrolattice supports."
-msgstr "Dieser Server bietet keine Anmeldemethode an, die Ferrolattice unterstützt."
+msgstr ""
+"Dieser Server bietet keine Anmeldemethode an, die Ferrolattice unterstützt."
 
 #: ui/errors.slint
 msgctxt "Errors"
@@ -209,12 +210,16 @@ msgstr "Zu viele Versuche. Bitte warte einen Moment und versuche es erneut."
 #: ui/errors.slint
 msgctxt "Errors"
 msgid "The sign-in in the browser was cancelled or did not work."
-msgstr "Die Anmeldung im Browser wurde abgebrochen oder hat nicht funktioniert."
+msgstr ""
+"Die Anmeldung im Browser wurde abgebrochen oder hat nicht funktioniert."
 
 #: ui/errors.slint
 msgctxt "Errors"
-msgid "The browser could not be opened. Please open the link shown below yourself."
-msgstr "Der Browser konnte nicht geöffnet werden. Bitte öffne den unten angezeigten Link selbst."
+msgid ""
+"The browser could not be opened. Please open the link shown below yourself."
+msgstr ""
+"Der Browser konnte nicht geöffnet werden. Bitte öffne den unten angezeigten "
+"Link selbst."
 
 #: ui/errors.slint
 msgctxt "Errors"
@@ -228,8 +233,12 @@ msgstr "Bitte melde dich zuerst an."
 
 #: ui/errors.slint
 msgctxt "Errors"
-msgid "The password storage of your computer is not available. Ferrolattice needs it to keep your data safe."
-msgstr "Der Passwortspeicher deines Computers ist nicht verfügbar. Ferrolattice braucht ihn, um deine Daten zu schützen."
+msgid ""
+"The password storage of your computer is not available. Ferrolattice needs "
+"it to keep your data safe."
+msgstr ""
+"Der Passwortspeicher deines Computers ist nicht verfügbar. Ferrolattice "
+"braucht ihn, um deine Daten zu schützen."
 
 #: ui/errors.slint
 msgctxt "Errors"
@@ -264,7 +273,8 @@ msgstr "Das ist dir nicht erlaubt."
 #: ui/errors.slint
 msgctxt "Errors"
 msgid "The invitation could not be answered. Please try again."
-msgstr "Die Einladung konnte nicht beantwortet werden. Bitte versuche es erneut."
+msgstr ""
+"Die Einladung konnte nicht beantwortet werden. Bitte versuche es erneut."
 
 #: ui/errors.slint
 msgctxt "Errors"
@@ -878,38 +888,73 @@ msgstr "Warte auf diese Nachricht. Das kann einen Moment dauern."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
-msgid "Messages in this chat are encrypted. You only get the keys to read messages that were sent after you joined, so older messages stay locked for you."
-msgstr "Die Nachrichten in diesem Chat sind verschlüsselt. Du erhältst nur die Schlüssel für Nachrichten ab deinem Beitritt. Ältere Nachrichten bleiben für dich gesperrt."
+msgid ""
+"Messages in this chat are encrypted. You only get the keys to read messages "
+"that were sent after you joined, so older messages stay locked for you."
+msgstr ""
+"Die Nachrichten in diesem Chat sind verschlüsselt. Du erhältst nur die "
+"Schlüssel für Nachrichten ab deinem Beitritt. Ältere Nachrichten bleiben für "
+"dich gesperrt."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
-msgid "This message was sent before you signed in on this device. To read it here, confirm that this device is yours, with another signed-in device or with your recovery key."
-msgstr "Diese Nachricht wurde vor deiner Anmeldung auf diesem Gerät gesendet. Bestätige es mit einem anderen angemeldeten Gerät oder deinem Wiederherstellungsschlüssel, um sie hier zu lesen."
+msgid ""
+"This message was sent before you signed in on this device. To read it here, "
+"confirm that this device is yours, with another signed-in device or with "
+"your recovery key."
+msgstr ""
+"Diese Nachricht wurde vor deiner Anmeldung auf diesem Gerät gesendet. "
+"Bestätige es mit einem anderen angemeldeten Gerät oder deinem "
+"Wiederherstellungsschlüssel, um sie hier zu lesen."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
-msgid "This message was sent before you signed in on this device, and your messages are not backed up yet. If you still have another signed-in device, confirm this device with it. Then turn on the backup in \"Security & devices\"."
-msgstr "Diese Nachricht wurde vor deiner Anmeldung auf diesem Gerät gesendet. Deine Nachrichten sind noch nicht gesichert. Bestätige dieses Gerät möglichst mit einem anderen angemeldeten Gerät. Aktiviere dann die Sicherung unter „Sicherheit und Geräte“."
+msgid ""
+"This message was sent before you signed in on this device, and your messages "
+"are not backed up yet. If you still have another signed-in device, confirm "
+"this device with it. Then turn on the backup in \"Security & devices\"."
+msgstr ""
+"Diese Nachricht wurde vor deiner Anmeldung auf diesem Gerät gesendet. Deine "
+"Nachrichten sind noch nicht gesichert. Bestätige dieses Gerät möglichst mit "
+"einem anderen angemeldeten Gerät. Aktiviere dann die Sicherung unter "
+"„Sicherheit und Geräte“."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
-msgid "The sender's app did not share the key for this message with this device, for example because this device was not confirmed at that time."
-msgstr "Die App der anderen Person hat den Schlüssel für diese Nachricht nicht an dieses Gerät gesendet. Vielleicht war dieses Gerät damals noch nicht bestätigt."
+msgid ""
+"The sender's app did not share the key for this message with this device, "
+"for example because this device was not confirmed at that time."
+msgstr ""
+"Die App der anderen Person hat den Schlüssel für diese Nachricht nicht an "
+"dieses Gerät gesendet. Vielleicht war dieses Gerät damals noch nicht "
+"bestätigt."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
-msgid "The sender's device is not confirmed, so Ferrolattice does not trust messages from it. The sender should confirm their device."
-msgstr "Das Gerät der anderen Person ist nicht bestätigt. Ferrolattice vertraut seinen Nachrichten daher nicht. Bitte die Person, ihr Gerät zu bestätigen."
+msgid ""
+"The sender's device is not confirmed, so Ferrolattice does not trust "
+"messages from it. The sender should confirm their device."
+msgstr ""
+"Das Gerät der anderen Person ist nicht bestätigt. Ferrolattice vertraut "
+"seinen Nachrichten daher nicht. Bitte die Person, ihr Gerät zu bestätigen."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
-msgid "Messages are encrypted, and the key to unlock this one has not arrived on this device yet. It usually shows up within a few seconds. If it does not, confirming this device can help."
-msgstr "Der Schlüssel zum Lesen dieser verschlüsselten Nachricht ist noch nicht angekommen. Meist dauert das nur wenige Sekunden. Falls es länger dauert, kann es helfen, dieses Gerät zu bestätigen."
+msgid ""
+"Messages are encrypted, and the key to unlock this one has not arrived on "
+"this device yet. It usually shows up within a few seconds. If it does not, "
+"confirming this device can help."
+msgstr ""
+"Der Schlüssel zum Lesen dieser verschlüsselten Nachricht ist noch nicht "
+"angekommen. Meist dauert das nur wenige Sekunden. Falls es länger dauert, "
+"kann es helfen, dieses Gerät zu bestätigen."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
 msgid "This recovery key is not correct. Please check it and try again."
-msgstr "Der Wiederherstellungsschlüssel stimmt nicht. Bitte prüfe ihn und versuche es erneut."
+msgstr ""
+"Der Wiederherstellungsschlüssel stimmt nicht. Bitte prüfe ihn und versuche "
+"es erneut."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
@@ -918,18 +963,28 @@ msgstr "Das hat nicht geklappt. Bitte versuche es gleich noch einmal."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
-msgid "Your messages are already backed up by another device. Confirm this device first, with that device or your recovery key."
-msgstr "Ein anderes Gerät sichert deine Nachrichten bereits. Bestätige dieses Gerät zuerst mit dem anderen Gerät oder deinem Wiederherstellungsschlüssel."
+msgid ""
+"Your messages are already backed up by another device. Confirm this device "
+"first, with that device or your recovery key."
+msgstr ""
+"Ein anderes Gerät sichert deine Nachrichten bereits. Bestätige dieses Gerät "
+"zuerst mit dem anderen Gerät oder deinem Wiederherstellungsschlüssel."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
 msgid "The verification could not be started or continued. Please try again."
-msgstr "Die Verifizierung konnte nicht gestartet oder fortgesetzt werden. Bitte versuche es erneut."
+msgstr ""
+"Die Verifizierung konnte nicht gestartet oder fortgesetzt werden. Bitte "
+"versuche es erneut."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
-msgid "This person cannot be verified yet, because their app has not set up encryption."
-msgstr "Diese Person hat die Verschlüsselung noch nicht eingerichtet. Du kannst sie deshalb noch nicht verifizieren."
+msgid ""
+"This person cannot be verified yet, because their app has not set up "
+"encryption."
+msgstr ""
+"Diese Person hat die Verschlüsselung noch nicht eingerichtet. Du kannst sie "
+"deshalb noch nicht verifizieren."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
@@ -958,8 +1013,14 @@ msgstr "Die andere Seite hat die Verifizierung abgebrochen."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
-msgid "The emojis did not match, so the verification was stopped. Someone may be trying to listen in. Try again, and if it happens again, do not trust this connection."
-msgstr "Die Emojis stimmen nicht überein. Die Verifizierung wurde abgebrochen. Möglicherweise versucht jemand mitzulesen. Versuche es erneut. Wenn es wieder passiert, vertraue dieser Verbindung nicht."
+msgid ""
+"The emojis did not match, so the verification was stopped. Someone may be "
+"trying to listen in. Try again, and if it happens again, do not trust this "
+"connection."
+msgstr ""
+"Die Emojis stimmen nicht überein. Die Verifizierung wurde abgebrochen. "
+"Möglicherweise versucht jemand mitzulesen. Versuche es erneut. Wenn es "
+"wieder passiert, vertraue dieser Verbindung nicht."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
@@ -983,18 +1044,32 @@ msgstr "Du hast diese Person verifiziert. Eure Nachrichten sind geschützt."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
-msgid "This person's security keys have changed since you verified them. This happens when they reset their encryption, but it can also mean someone is pretending to be them. Verify them again to be sure."
-msgstr "Die Sicherheitsschlüssel dieser Person haben sich seit der letzten Verifizierung geändert. Vielleicht hat sie ihre Verschlüsselung zurückgesetzt oder jemand gibt sich für sie aus. Verifiziere sie zur Sicherheit erneut."
+msgid ""
+"This person's security keys have changed since you verified them. This "
+"happens when they reset their encryption, but it can also mean someone is "
+"pretending to be them. Verify them again to be sure."
+msgstr ""
+"Die Sicherheitsschlüssel dieser Person haben sich seit der letzten "
+"Verifizierung geändert. Vielleicht hat sie ihre Verschlüsselung "
+"zurückgesetzt oder jemand gibt sich für sie aus. Verifiziere sie zur "
+"Sicherheit erneut."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
-msgid "You have not verified this person yet. Verify them to make sure you are talking to the right person: you both compare a few emojis on your screens."
-msgstr "Du hast diese Person noch nicht verifiziert. Um sicherzugehen, dass du mit der richtigen Person sprichst, vergleicht ihr gemeinsam einige Emojis auf euren Bildschirmen."
+msgid ""
+"You have not verified this person yet. Verify them to make sure you are "
+"talking to the right person: you both compare a few emojis on your screens."
+msgstr ""
+"Du hast diese Person noch nicht verifiziert. Um sicherzugehen, dass du mit "
+"der richtigen Person sprichst, vergleicht ihr gemeinsam einige Emojis auf "
+"euren Bildschirmen."
 
 #: ui/security.slint
 msgctxt "SecurityTexts"
 msgid "This person has not set up encryption yet, so they cannot be verified."
-msgstr "Diese Person hat die Verschlüsselung noch nicht eingerichtet und kann daher nicht verifiziert werden."
+msgstr ""
+"Diese Person hat die Verschlüsselung noch nicht eingerichtet und kann daher "
+"nicht verifiziert werden."
 
 #: ui/security.slint
 msgctxt "SessionBanner"
@@ -1023,8 +1098,12 @@ msgstr "Bestätige deine Identität"
 
 #: ui/security.slint
 msgctxt "VerifySessionCard"
-msgid "Your messages are end-to-end encrypted: only your confirmed devices can read them. Confirm this new device so it can read your messages too."
-msgstr "Deine Nachrichten sind Ende-zu-Ende-verschlüsselt. Nur bestätigte Geräte können sie lesen. Bestätige auch dieses neue Gerät."
+msgid ""
+"Your messages are end-to-end encrypted: only your confirmed devices can read "
+"them. Confirm this new device so it can read your messages too."
+msgstr ""
+"Deine Nachrichten sind Ende-zu-Ende-verschlüsselt. Nur bestätigte Geräte "
+"können sie lesen. Bestätige auch dieses neue Gerät."
 
 #: ui/security.slint
 msgctxt "VerifySessionCard"
@@ -1034,7 +1113,9 @@ msgstr "Anderes Gerät verwenden"
 #: ui/security.slint
 msgctxt "VerifySessionCard"
 msgid "No other signed-in device found. Use your recovery key instead."
-msgstr "Kein anderes angemeldetes Gerät gefunden. Verwende deinen Wiederherstellungsschlüssel."
+msgstr ""
+"Kein anderes angemeldetes Gerät gefunden. Verwende deinen "
+"Wiederherstellungsschlüssel."
 
 #: ui/security.slint
 msgctxt "VerifySessionCard"
@@ -1053,8 +1134,14 @@ msgstr "Wiederherstellungsschlüssel eingeben"
 
 #: ui/security.slint
 msgctxt "RecoveryInputCard"
-msgid "You got the recovery key when you set up the backup of your messages. It is 48 letters and numbers in groups of four. With it, this device is confirmed and your older messages are restored."
-msgstr "Du hast diesen Schlüssel beim Einrichten der Nachrichtensicherung erhalten. Er besteht aus 48 Buchstaben und Ziffern in Vierergruppen. Damit bestätigst du dieses Gerät und stellst ältere Nachrichten wieder her."
+msgid ""
+"You got the recovery key when you set up the backup of your messages. It is "
+"48 letters and numbers in groups of four. With it, this device is confirmed "
+"and your older messages are restored."
+msgstr ""
+"Du hast diesen Schlüssel beim Einrichten der Nachrichtensicherung erhalten. "
+"Er besteht aus 48 Buchstaben und Ziffern in Vierergruppen. Damit bestätigst "
+"du dieses Gerät und stellst ältere Nachrichten wieder her."
 
 #: ui/security.slint
 msgctxt "RecoveryInputCard"
@@ -1093,18 +1180,27 @@ msgstr "{} verifizieren"
 
 #: ui/security.slint
 msgctxt "VerificationCard"
-msgid "Your device \"{}\" wants to be confirmed. Only accept if you just started this yourself."
-msgstr "Dein Gerät „{}“ bittet um Bestätigung. Nimm die Anfrage nur an, wenn du sie gerade selbst gestartet hast."
+msgid ""
+"Your device \"{}\" wants to be confirmed. Only accept if you just started "
+"this yourself."
+msgstr ""
+"Dein Gerät „{}“ bittet um Bestätigung. Nimm die Anfrage nur an, wenn du sie "
+"gerade selbst gestartet hast."
 
 #: ui/security.slint
 msgctxt "VerificationCard"
 msgid "{} wants to verify you. You will compare a few emojis with them."
-msgstr "{} möchte dich verifizieren. Ihr vergleicht dazu gemeinsam einige Emojis."
+msgstr ""
+"{} möchte dich verifizieren. Ihr vergleicht dazu gemeinsam einige Emojis."
 
 #: ui/security.slint
 msgctxt "VerificationCard"
-msgid "Open Ferrolattice (or another Matrix app) on your other device and accept the request there."
-msgstr "Öffne Ferrolattice oder eine andere Matrix-App auf deinem anderen Gerät und nimm dort die Anfrage an."
+msgid ""
+"Open Ferrolattice (or another Matrix app) on your other device and accept "
+"the request there."
+msgstr ""
+"Öffne Ferrolattice oder eine andere Matrix-App auf deinem anderen Gerät und "
+"nimm dort die Anfrage an."
 
 #: ui/security.slint
 msgctxt "VerificationCard"
@@ -1113,13 +1209,19 @@ msgstr "Warte auf die Zustimmung von {}…"
 
 #: ui/security.slint
 msgctxt "VerificationCard"
-msgid "Check that the same emojis appear in the same order on your other device."
-msgstr "Prüfe, ob dein anderes Gerät dieselben Emojis in derselben Reihenfolge zeigt."
+msgid ""
+"Check that the same emojis appear in the same order on your other device."
+msgstr ""
+"Prüfe, ob dein anderes Gerät dieselben Emojis in derselben Reihenfolge zeigt."
 
 #: ui/security.slint
 msgctxt "VerificationCard"
-msgid "Check that {} sees the same emojis in the same order. Compare them together, in person or on a call."
-msgstr "Prüfe, ob {} dieselben Emojis in derselben Reihenfolge sieht. Vergleicht sie persönlich oder am Telefon."
+msgid ""
+"Check that {} sees the same emojis in the same order. Compare them together, "
+"in person or on a call."
+msgstr ""
+"Prüfe, ob {} dieselben Emojis in derselben Reihenfolge sieht. Vergleicht sie "
+"persönlich oder am Telefon."
 
 #: ui/security.slint
 msgctxt "VerificationCard"
@@ -1129,7 +1231,8 @@ msgstr "Warte auf die Bestätigung der anderen Seite…"
 #: ui/security.slint
 msgctxt "VerificationCard"
 msgid "This device is confirmed. It can now read your encrypted messages."
-msgstr "Dieses Gerät ist bestätigt und kann deine verschlüsselten Nachrichten lesen."
+msgstr ""
+"Dieses Gerät ist bestätigt und kann deine verschlüsselten Nachrichten lesen."
 
 #: ui/security.slint
 msgctxt "VerificationCard"
@@ -1173,8 +1276,15 @@ msgstr "Dein Wiederherstellungsschlüssel"
 
 #: ui/security.slint
 msgctxt "RecoveryKeyCard"
-msgid "Keep this key in a safe place, for example in a password manager or printed out. You need it to read your messages on a new device if you no longer have your other devices. It is shown only now."
-msgstr "Bewahre diesen Schlüssel sicher auf, zum Beispiel in einem Passwortmanager oder als Ausdruck. Wenn du deine anderen Geräte verlierst, brauchst du ihn, um deine Nachrichten auf einem neuen Gerät zu lesen. Er wird nur jetzt angezeigt."
+msgid ""
+"Keep this key in a safe place, for example in a password manager or printed "
+"out. You need it to read your messages on a new device if you no longer have "
+"your other devices. It is shown only now."
+msgstr ""
+"Bewahre diesen Schlüssel sicher auf, zum Beispiel in einem Passwortmanager "
+"oder als Ausdruck. Wenn du deine anderen Geräte verlierst, brauchst du ihn, "
+"um deine Nachrichten auf einem neuen Gerät zu lesen. Er wird nur jetzt "
+"angezeigt."
 
 #: ui/security.slint
 msgctxt "RecoveryKeyCard"
@@ -1184,7 +1294,8 @@ msgstr "Gespeichert unter {}"
 #: ui/security.slint
 msgctxt "RecoveryKeyCard"
 msgid "The file could not be saved. Please choose another place."
-msgstr "Datei konnte nicht gespeichert werden. Bitte wähle einen anderen Speicherort."
+msgstr ""
+"Datei konnte nicht gespeichert werden. Bitte wähle einen anderen Speicherort."
 
 #: ui/security.slint
 msgctxt "RecoveryKeyCard"
@@ -1289,12 +1400,16 @@ msgstr "Dieses Gerät"
 #: ui/security.slint
 msgctxt "SettingsCard"
 msgid "This device is confirmed and can read your encrypted messages."
-msgstr "Dieses Gerät ist bestätigt und kann deine verschlüsselten Nachrichten lesen."
+msgstr ""
+"Dieses Gerät ist bestätigt und kann deine verschlüsselten Nachrichten lesen."
 
 #: ui/security.slint
 msgctxt "SettingsCard"
-msgid "This device is not confirmed yet, so it cannot read older encrypted messages."
-msgstr "Dieses Gerät ist noch nicht bestätigt und kann ältere verschlüsselte Nachrichten nicht lesen."
+msgid ""
+"This device is not confirmed yet, so it cannot read older encrypted messages."
+msgstr ""
+"Dieses Gerät ist noch nicht bestätigt und kann ältere verschlüsselte "
+"Nachrichten nicht lesen."
 
 #: ui/security.slint
 msgctxt "SettingsCard"
@@ -1313,18 +1428,31 @@ msgstr "Nachrichtensicherung"
 
 #: ui/security.slint
 msgctxt "SettingsCard"
-msgid "Your messages are backed up, encrypted. With your recovery key you can read them on any new device."
-msgstr "Deine Nachrichten werden verschlüsselt gesichert. Mit deinem Wiederherstellungsschlüssel kannst du sie auf jedem neuen Gerät lesen."
+msgid ""
+"Your messages are backed up, encrypted. With your recovery key you can read "
+"them on any new device."
+msgstr ""
+"Deine Nachrichten werden verschlüsselt gesichert. Mit deinem "
+"Wiederherstellungsschlüssel kannst du sie auf jedem neuen Gerät lesen."
 
 #: ui/security.slint
 msgctxt "SettingsCard"
-msgid "Your messages are backed up, but this device needs your recovery key to use the backup."
-msgstr "Deine Nachrichten sind gesichert. Dieses Gerät braucht deinen Wiederherstellungsschlüssel, um die Sicherung zu verwenden."
+msgid ""
+"Your messages are backed up, but this device needs your recovery key to use "
+"the backup."
+msgstr ""
+"Deine Nachrichten sind gesichert. Dieses Gerät braucht deinen "
+"Wiederherstellungsschlüssel, um die Sicherung zu verwenden."
 
 #: ui/security.slint
 msgctxt "SettingsCard"
-msgid "Your messages are not fully backed up yet. Set up a recovery key so you do not lose them if you lose your devices."
-msgstr "Deine Nachrichten sind noch nicht vollständig gesichert. Richte einen Wiederherstellungsschlüssel ein, damit deine Nachrichten beim Verlust deiner Geräte erhalten bleiben."
+msgid ""
+"Your messages are not fully backed up yet. Set up a recovery key so you do "
+"not lose them if you lose your devices."
+msgstr ""
+"Deine Nachrichten sind noch nicht vollständig gesichert. Richte einen "
+"Wiederherstellungsschlüssel ein, damit deine Nachrichten beim Verlust deiner "
+"Geräte erhalten bleiben."
 
 #: ui/security.slint
 msgctxt "SettingsCard"
@@ -1343,8 +1471,11 @@ msgstr "Neuen Wiederherstellungsschlüssel erstellen"
 
 #: ui/security.slint
 msgctxt "SettingsCard"
-msgid "Lost your recovery key? Create a new one; the old key then stops working."
-msgstr "Schlüssel verloren? Erstelle einen neuen Wiederherstellungsschlüssel. Der alte wird dadurch ungültig."
+msgid ""
+"Lost your recovery key? Create a new one; the old key then stops working."
+msgstr ""
+"Schlüssel verloren? Erstelle einen neuen Wiederherstellungsschlüssel. Der "
+"alte wird dadurch ungültig."
 
 #: ui/security.slint
 msgctxt "SettingsCard"
@@ -1353,8 +1484,12 @@ msgstr "Deine Geräte"
 
 #: ui/security.slint
 msgctxt "SettingsCard"
-msgid "Devices where you are signed in. Sign out devices you do not know or no longer use."
-msgstr "Hier bist du angemeldet. Melde Geräte ab, die du nicht kennst oder nicht mehr verwendest."
+msgid ""
+"Devices where you are signed in. Sign out devices you do not know or no "
+"longer use."
+msgstr ""
+"Hier bist du angemeldet. Melde Geräte ab, die du nicht kennst oder nicht "
+"mehr verwendest."
 
 #: ui/security.slint
 msgctxt "SettingsCard"
@@ -1418,13 +1553,18 @@ msgstr "Konto im Browser erstellen"
 
 #: ui/login.slint
 msgctxt "LoginPage"
-msgid "To create an account, follow this homeserver’s registration instructions or choose another server."
-msgstr "Folge zum Erstellen eines Kontos den Registrierungshinweisen dieses Servers oder wähle einen anderen Server."
+msgid ""
+"To create an account, follow this homeserver’s registration instructions or "
+"choose another server."
+msgstr ""
+"Folge zum Erstellen eines Kontos den Registrierungshinweisen dieses Servers "
+"oder wähle einen anderen Server."
 
 #: ui/login.slint
 msgctxt "LoginPage"
 msgid "Continue in your browser. If it did not open, copy this link:"
-msgstr "Fahre im Browser fort. Falls er sich nicht geöffnet hat, kopiere diesen Link:"
+msgstr ""
+"Fahre im Browser fort. Falls er sich nicht geöffnet hat, kopiere diesen Link:"
 
 #: ui/security.slint
 msgctxt "SettingsCard"
@@ -1509,7 +1649,9 @@ msgstr "Diese Sitzung ist bestätigt."
 #: ui/setup.slint
 msgctxt "SecurityStep"
 msgid "Verify this session to access your encrypted messages."
-msgstr "Bestätige diese Sitzung, um auf deine verschlüsselten Nachrichten zuzugreifen."
+msgstr ""
+"Bestätige diese Sitzung, um auf deine verschlüsselten Nachrichten "
+"zuzugreifen."
 
 #: ui/setup.slint
 msgctxt "SecurityStep"
@@ -1529,12 +1671,18 @@ msgstr "Die verschlüsselte Nachrichtensicherung ist eingerichtet."
 #: ui/setup.slint
 msgctxt "SecurityStep"
 msgid "Enter your recovery key to use your existing backup on this device."
-msgstr "Gib deinen Wiederherstellungsschlüssel ein, um die vorhandene Sicherung auf diesem Gerät zu nutzen."
+msgstr ""
+"Gib deinen Wiederherstellungsschlüssel ein, um die vorhandene Sicherung auf "
+"diesem Gerät zu nutzen."
 
 #: ui/setup.slint
 msgctxt "SecurityStep"
-msgid "Set up an encrypted message backup so you can recover your chats on a new device."
-msgstr "Richte eine verschlüsselte Nachrichtensicherung ein, um deine Chats auf einem neuen Gerät wiederherzustellen."
+msgid ""
+"Set up an encrypted message backup so you can recover your chats on a new "
+"device."
+msgstr ""
+"Richte eine verschlüsselte Nachrichtensicherung ein, um deine Chats auf "
+"einem neuen Gerät wiederherzustellen."
 
 #: ui/setup.slint
 msgctxt "SecurityStep"
@@ -1639,12 +1787,18 @@ msgstr "Du bist als {} angemeldet."
 #: ui/setup.slint
 msgctxt "SetupWizard"
 msgid "You can reopen the setup wizard from Settings at any time."
-msgstr "Du kannst den Einrichtungsassistenten jederzeit in den Einstellungen erneut öffnen."
+msgstr ""
+"Du kannst den Einrichtungsassistenten jederzeit in den Einstellungen erneut "
+"öffnen."
 
 #: ui/setup.slint
 msgctxt "SetupWizard"
-msgid "Could not save your settings. Try again when your settings folder is writable."
-msgstr "Deine Einstellungen konnten nicht gespeichert werden. Versuche es erneut, sobald der Einstellungsordner beschreibbar ist."
+msgid ""
+"Could not save your settings. Try again when your settings folder is "
+"writable."
+msgstr ""
+"Deine Einstellungen konnten nicht gespeichert werden. Versuche es erneut, "
+"sobald der Einstellungsordner beschreibbar ist."
 
 #: ui/setup.slint
 msgctxt "SetupWizard"
@@ -1684,7 +1838,9 @@ msgstr "Server"
 #: ui/login.slint
 msgctxt "LoginPage"
 msgid "Finish signing in in your browser. If it did not open, copy this link:"
-msgstr "Schließe die Anmeldung im Browser ab. Falls er sich nicht geöffnet hat, kopiere diesen Link:"
+msgstr ""
+"Schließe die Anmeldung im Browser ab. Falls er sich nicht geöffnet hat, "
+"kopiere diesen Link:"
 
 #: ui/chat_list.slint
 msgctxt "RoomItem"
@@ -1918,7 +2074,9 @@ msgstr "Abbrechen"
 
 msgctxt "Errors"
 msgid "Could not find the original message. Load older messages and try again."
-msgstr "Die ursprüngliche Nachricht wurde nicht gefunden. Lade ältere Nachrichten und versuche es erneut."
+msgstr ""
+"Die ursprüngliche Nachricht wurde nicht gefunden. Lade ältere Nachrichten "
+"und versuche es erneut."
 
 msgctxt "Setup"
 msgid "Open Ferrolattice"
@@ -1954,7 +2112,8 @@ msgstr "Warte auf die Bestätigung des Systems…"
 
 msgctxt "NotificationStep"
 msgid "Could not change automatic startup. Check your system settings."
-msgstr "Der Autostart konnte nicht geändert werden. Prüfe deine Systemeinstellungen."
+msgstr ""
+"Der Autostart konnte nicht geändert werden. Prüfe deine Systemeinstellungen."
 
 msgctxt "NotificationStep"
 msgid "Keep running in the tray when the window closes"
@@ -2084,8 +2243,11 @@ msgstr "Wird geladen…"
 
 #: ui/thread_panel.slint
 msgctxt "ThreadList"
-msgid "No threads in this chat yet. Reply to a message in a thread to start one."
-msgstr "In diesem Chat gibt es noch keine Threads. Antworte auf eine Nachricht in einem Thread, um einen zu beginnen."
+msgid ""
+"No threads in this chat yet. Reply to a message in a thread to start one."
+msgstr ""
+"In diesem Chat gibt es noch keine Threads. Antworte auf eine Nachricht in "
+"einem Thread, um einen zu beginnen."
 
 #: ui/thread_panel.slint
 msgctxt "ThreadMessage"
@@ -2422,8 +2584,12 @@ msgstr "Sicherheit & Geräte"
 
 #: ui/settings.slint
 msgctxt "SettingsPage"
-msgid "Confirm this device, back up your messages and manage the devices where you are signed in."
-msgstr "Bestätige dieses Gerät, sichere deine Nachrichten und verwalte die Geräte, auf denen du angemeldet bist."
+msgid ""
+"Confirm this device, back up your messages and manage the devices where you "
+"are signed in."
+msgstr ""
+"Bestätige dieses Gerät, sichere deine Nachrichten und verwalte die Geräte, "
+"auf denen du angemeldet bist."
 
 #: ui/settings.slint
 msgctxt "SettingsPage"
@@ -2493,7 +2659,9 @@ msgstr "Warten auf die Bestätigung deines Systems …"
 #: ui/settings_parts.slint
 msgctxt "DesktopOptions"
 msgid "Could not change automatic startup. Check your system settings."
-msgstr "Der automatische Start konnte nicht geändert werden. Prüfe deine Systemeinstellungen."
+msgstr ""
+"Der automatische Start konnte nicht geändert werden. Prüfe deine "
+"Systemeinstellungen."
 
 #: ui/settings_parts.slint
 msgctxt "DesktopOptions"
@@ -2508,7 +2676,9 @@ msgstr "Kein Infobereich gefunden. Ferrolattice öffnet sich in einem Fenster."
 #: ui/setup.slint
 msgctxt "AppearanceStep"
 msgid "Pick the colors you like. You can change all of this later in Settings."
-msgstr "Wähle die Farben, die dir gefallen. Du kannst das alles später in den Einstellungen ändern."
+msgstr ""
+"Wähle die Farben, die dir gefallen. Du kannst das alles später in den "
+"Einstellungen ändern."
 
 #: ui/setup.slint
 msgctxt "AppearanceStep"
@@ -2577,8 +2747,12 @@ msgstr "Diesen Chat verlassen?"
 
 #: ui/*.slint
 msgctxt "LeaveDialog"
-msgid "You will no longer receive new messages from \"{}\". You can only come back if someone invites you again."
-msgstr "Du erhältst keine neuen Nachrichten mehr aus „{}“. Du kannst nur zurückkehren, wenn dich jemand erneut einlädt."
+msgid ""
+"You will no longer receive new messages from \"{}\". You can only come back "
+"if someone invites you again."
+msgstr ""
+"Du erhältst keine neuen Nachrichten mehr aus „{}“. Du kannst nur "
+"zurückkehren, wenn dich jemand erneut einlädt."
 
 #: ui/*.slint
 msgctxt "LeaveDialog"
@@ -2594,11 +2768,6 @@ msgstr "Chat verlassen"
 msgctxt "Errors"
 msgid "You could not leave this chat. Please try again."
 msgstr "Du konntest den Chat nicht verlassen. Bitte versuche es noch einmal."
-
-#: ui/*.slint
-msgctxt "Errors"
-msgid "This video format cannot be played in Ferrolattice. It opens in your video player instead."
-msgstr "Dieses Videoformat kann in Ferrolattice nicht abgespielt werden. Es wird stattdessen in deinem Videoprogramm geöffnet."
 
 #: ui/*.slint
 msgctxt "VideoViewer"
@@ -2667,7 +2836,9 @@ msgstr "Namen speichern"
 
 msgctxt "SettingsPage"
 msgid "Could not update your public profile. Please try again."
-msgstr "Dein öffentliches Profil konnte nicht aktualisiert werden. Bitte versuche es erneut."
+msgstr ""
+"Dein öffentliches Profil konnte nicht aktualisiert werden. Bitte versuche es "
+"erneut."
 
 msgctxt "RoleTexts"
 msgid "Owner"
@@ -2768,8 +2939,12 @@ msgid "Description"
 msgstr "Beschreibung"
 
 msgctxt "InfoHeader"
-msgid "Messages are end-to-end encrypted. Only the people in this chat can read them."
-msgstr "Nachrichten sind Ende-zu-Ende-verschlüsselt. Nur die Personen in diesem Chat können sie lesen."
+msgid ""
+"Messages are end-to-end encrypted. Only the people in this chat can read "
+"them."
+msgstr ""
+"Nachrichten sind Ende-zu-Ende-verschlüsselt. Nur die Personen in diesem Chat "
+"können sie lesen."
 
 msgctxt "InfoHeader"
 msgid "Messages in this chat are not encrypted."
@@ -2832,8 +3007,12 @@ msgid "Block {}?"
 msgstr "{} blockieren?"
 
 msgctxt "ConfirmDialog"
-msgid "You will no longer receive messages from this chat. To come back, someone has to invite you again."
-msgstr "Du erhältst keine Nachrichten mehr aus diesem Chat. Um zurückzukehren, brauchst du eine neue Einladung."
+msgid ""
+"You will no longer receive messages from this chat. To come back, someone "
+"has to invite you again."
+msgstr ""
+"Du erhältst keine Nachrichten mehr aus diesem Chat. Um zurückzukehren, "
+"brauchst du eine neue Einladung."
 
 msgctxt "ConfirmDialog"
 msgid "They can come back if someone invites them again."
@@ -2844,8 +3023,13 @@ msgid "They cannot come back until an admin lifts the ban."
 msgstr "Die Person kann erst zurückkehren, wenn ein Admin die Sperre aufhebt."
 
 msgctxt "ConfirmDialog"
-msgid "You will no longer see their messages or invitations. They are not told about it. You can undo this in Settings."
-msgstr "Du siehst keine Nachrichten oder Einladungen dieser Person mehr. Die Person wird darüber nicht informiert. Du kannst die Blockierung in den Einstellungen aufheben."
+msgid ""
+"You will no longer see their messages or invitations. They are not told "
+"about it. You can undo this in Settings."
+msgstr ""
+"Du siehst keine Nachrichten oder Einladungen dieser Person mehr. Die Person "
+"wird darüber nicht informiert. Du kannst die Blockierung in den "
+"Einstellungen aufheben."
 
 msgctxt "ConfirmDialog"
 msgid "Cancel"
@@ -2876,8 +3060,11 @@ msgid "The chat could not be created. Please try again."
 msgstr "Der Chat konnte nicht erstellt werden. Versuche es erneut."
 
 msgctxt "Errors"
-msgid "Searching for people did not work. You can still enter a full Matrix ID."
-msgstr "Die Personensuche ist fehlgeschlagen. Du kannst weiterhin eine vollständige Matrix-ID eingeben."
+msgid ""
+"Searching for people did not work. You can still enter a full Matrix ID."
+msgstr ""
+"Die Personensuche ist fehlgeschlagen. Du kannst weiterhin eine vollständige "
+"Matrix-ID eingeben."
 
 msgctxt "Errors"
 msgid "The change could not be saved. Please try again."
@@ -2896,12 +3083,17 @@ msgid "Searching…"
 msgstr "Suche läuft…"
 
 msgctxt "PersonSearch"
-msgid "Search people by name, or enter a full Matrix ID like @name:example.org."
-msgstr "Suche nach einem Namen oder gib eine vollständige Matrix-ID wie @name:example.org ein."
+msgid ""
+"Search people by name, or enter a full Matrix ID like @name:example.org."
+msgstr ""
+"Suche nach einem Namen oder gib eine vollständige Matrix-ID wie "
+"@name:example.org ein."
 
 msgctxt "PersonSearch"
 msgid "Nobody found. Check the spelling or enter the full Matrix ID."
-msgstr "Niemand gefunden. Prüfe die Schreibweise oder gib die vollständige Matrix-ID ein."
+msgstr ""
+"Niemand gefunden. Prüfe die Schreibweise oder gib die vollständige Matrix-ID "
+"ein."
 
 msgctxt "DialogTitle"
 msgid "Back"
@@ -2960,12 +3152,20 @@ msgid "End-to-end encryption"
 msgstr "Ende-zu-Ende-Verschlüsselung"
 
 msgctxt "GroupDetails"
-msgid "Only the members can read the messages. Encryption cannot be turned off later."
-msgstr "Nur die Mitglieder können die Nachrichten lesen. Die Verschlüsselung lässt sich später nicht abschalten."
+msgid ""
+"Only the members can read the messages. Encryption cannot be turned off "
+"later."
+msgstr ""
+"Nur die Mitglieder können die Nachrichten lesen. Die Verschlüsselung lässt "
+"sich später nicht abschalten."
 
 msgctxt "GroupDetails"
-msgid "Without encryption the server can read the messages. Use this only for public groups."
-msgstr "Ohne Verschlüsselung kann der Server die Nachrichten lesen. Nutze das nur für öffentliche Gruppen."
+msgid ""
+"Without encryption the server can read the messages. Use this only for "
+"public groups."
+msgstr ""
+"Ohne Verschlüsselung kann der Server die Nachrichten lesen. Nutze das nur "
+"für öffentliche Gruppen."
 
 msgctxt "GroupDetails"
 msgid "{n} person will be invited."
@@ -3022,16 +3222,26 @@ msgid "Link previews in encrypted chats"
 msgstr "Link-Vorschauen in verschlüsselten Chats"
 
 msgctxt "PrivacyOptions"
-msgid "For a preview, your server loads the linked page. In encrypted chats this would tell your server which links you receive, so previews are off there unless you turn them on."
-msgstr "Für eine Vorschau lädt dein Server die verlinkte Seite. In verschlüsselten Chats erfährt er dadurch, welche Links du erhältst. Deshalb sind Vorschauen dort standardmäßig ausgeschaltet."
+msgid ""
+"For a preview, your server loads the linked page. In encrypted chats this "
+"would tell your server which links you receive, so previews are off there "
+"unless you turn them on."
+msgstr ""
+"Für eine Vorschau lädt dein Server die verlinkte Seite. In verschlüsselten "
+"Chats erfährt er dadurch, welche Links du erhältst. Deshalb sind Vorschauen "
+"dort standardmäßig ausgeschaltet."
 
 msgctxt "PrivacyOptions"
 msgid "Blocked people"
 msgstr "Blockierte Personen"
 
 msgctxt "PrivacyOptions"
-msgid "You have not blocked anyone. Blocked people cannot reach you: you will not see their messages or invitations."
-msgstr "Du hast niemanden blockiert. Nachrichten und Einladungen blockierter Personen werden ausgeblendet."
+msgid ""
+"You have not blocked anyone. Blocked people cannot reach you: you will not "
+"see their messages or invitations."
+msgstr ""
+"Du hast niemanden blockiert. Nachrichten und Einladungen blockierter "
+"Personen werden ausgeblendet."
 
 msgctxt "PrivacyOptions"
 msgid "You will not see messages or invitations from these people."
@@ -3137,8 +3347,13 @@ msgstr "Suche schließen"
 
 #: ui/*.slint
 msgctxt "MessageSearchPanel"
-msgid "This chat is encrypted, so only messages stored on this device are searched. Older messages may not be found."
-msgstr "Dieser Chat ist verschlüsselt, deshalb werden nur Nachrichten durchsucht, die auf diesem Gerät gespeichert sind. Ältere Nachrichten werden eventuell nicht gefunden."
+msgid ""
+"This chat is encrypted, so only messages stored on this device are searched. "
+"Older messages may not be found."
+msgstr ""
+"Dieser Chat ist verschlüsselt, deshalb werden nur Nachrichten durchsucht, "
+"die auf diesem Gerät gespeichert sind. Ältere Nachrichten werden eventuell "
+"nicht gefunden."
 
 #: ui/*.slint
 msgctxt "MessageSearchPanel"
@@ -3159,3 +3374,41 @@ msgstr "Gib ein Wort ein, um Nachrichten in diesem Chat zu finden."
 msgctxt "Errors"
 msgid "The search did not work. Please try again."
 msgstr "Die Suche hat nicht geklappt. Bitte versuche es noch einmal."
+
+#: ui/*.slint
+msgctxt "SettingsPage"
+msgid "About"
+msgstr "Über Ferrolattice"
+
+#: ui/*.slint
+msgctxt "SettingsPage"
+msgid "Ferrolattice, version {}"
+msgstr "Ferrolattice, Version {}"
+
+#: ui/*.slint
+msgctxt "SettingsPage"
+msgid ""
+"A lightweight Matrix chat app written in Rust. Free software under the MIT "
+"or Apache 2.0 license, at your option."
+msgstr ""
+"Eine schlanke Matrix-Chat-App, geschrieben in Rust. Freie Software unter der "
+"MIT- oder der Apache-2.0-Lizenz, nach deiner Wahl."
+
+#: ui/*.slint
+msgctxt "SettingsPage"
+msgid ""
+"Emoji pictures: Twemoji, © Twitter, Inc and other contributors, licensed "
+"under CC-BY 4.0. Font: Inter, licensed under the SIL Open Font License 1.1."
+msgstr ""
+"Emoji-Bilder: Twemoji, © Twitter, Inc und weitere Mitwirkende, lizenziert "
+"unter CC-BY 4.0. Schrift: Inter, lizenziert unter der SIL Open Font License "
+"1.1."
+
+#: ui/*.slint
+msgctxt "SettingsPage"
+msgid ""
+"Ferrolattice uses third-party open-source components. Their licenses are "
+"listed in the file THIRD-PARTY-LICENSES that comes with the app."
+msgstr ""
+"Ferrolattice verwendet Open-Source-Komponenten von Dritten. Ihre Lizenzen "
+"stehen in der Datei THIRD-PARTY-LICENSES, die der App beiliegt."

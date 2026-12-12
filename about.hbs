@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ferrolattice third-party licenses</title>
+<style>
+body { font-family: sans-serif; max-width: 60em; margin: 2em auto; padding: 0 1em; }
+pre { white-space: pre-wrap; background: #f4f4f4; padding: 1em; }
+.used-by { font-size: 0.9em; }
+</style>
+</head>
+<body>
+<h1>Third-party licenses</h1>
+<p>Ferrolattice itself is licensed under MIT OR Apache-2.0. It uses the following Rust crates.
+Slint is used under the Slint Royalty-free Desktop, Mobile and Web Application License 2.0 (<a href="https://slint.dev/terms-and-conditions#royalty-free">terms</a>; its text is not part of the crates, so it is not repeated below).
+The Twemoji graphics (CC-BY 4.0) and the Inter font (SIL OFL 1.1) are credited in the README.</p>
+<h2>Overview</h2>
+<ul>
+{{#each overview}}
+<li><a href="#{{id}}">{{name}}</a> ({{count}})</li>
+{{/each}}
+</ul>
+<h2>Licenses</h2>
+{{#each licenses}}
+<div class="license">
+<h3 id="{{id}}">{{name}}</h3>
+<p class="used-by">Used by:</p>
+<ul class="used-by">
+{{#each used_by}}
+<li><a href="{{#if crate.repository}}{{crate.repository}}{{else}}https://crates.io/crates/{{crate.name}}{{/if}}">{{crate.name}} {{crate.version}}</a></li>
+{{/each}}
+</ul>
+<pre>{{text}}</pre>
+</div>
+{{/each}}
+</body>
+</html>

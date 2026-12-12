@@ -44,6 +44,7 @@ modules:
       - install -Dm755 target/release/ferrolattice -t /app/bin
       - install -Dm644 assets/io.github.leotrax3d.Ferrolattice.desktop -t /app/share/applications
       - install -Dm644 packaging/flatpak/io.github.leotrax3d.Ferrolattice.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 LICENSE-MIT LICENSE-APACHE THIRD-PARTY-LICENSES.html -t /app/share/licenses/io.github.leotrax3d.Ferrolattice
       - install -Dm644 assets/icons/io.github.leotrax3d.Ferrolattice.svg -t /app/share/icons/hicolor/scalable/apps
       - |
         for s in 16 24 32 48 64 128 256 512; do

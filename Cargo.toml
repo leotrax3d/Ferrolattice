@@ -14,7 +14,6 @@ publish = false
 [workspace.dependencies]
 ferrolattice-core = { path = "crates/ferrolattice-core" }
 ferrolattice-theme = { path = "crates/ferrolattice-theme" }
-ferrolattice-video = { path = "crates/ferrolattice-video" }
 
 anyhow = "1.0.105"
 mime = "0.3.17"

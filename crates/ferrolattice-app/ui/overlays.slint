@@ -9,7 +9,6 @@ import { TimelineRow } from "models.slint";
 import { EmojiGlyph } from "emoji_image.slint";
 import { Latch, Reveal } from "motion.slint";
 import { Security } from "security_state.slint";
-import { VideoViewer } from "video.slint";
 
 // Icons of the drop-down menus.
 global MenuIcons {
@@ -1097,10 +1096,6 @@ export component Overlays inherits Rectangle {
         open: AppState.viewer-open;
     }
 
-    video-latch := Latch {
-        open: AppState.video-open;
-    }
-
     if menu-latch.alive: ContextMenu {
         open: AppState.menu-open;
         width: parent.width;
@@ -1159,11 +1154,6 @@ export component Overlays inherits Rectangle {
     }
     if viewer-latch.alive: ImageViewer {
         open: AppState.viewer-open;
-        width: parent.width;
-        height: parent.height;
-    }
-    if video-latch.alive: VideoViewer {
-        open: AppState.video-open;
         width: parent.width;
         height: parent.height;
     }
