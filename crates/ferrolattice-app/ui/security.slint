@@ -463,7 +463,7 @@ component RecoveryKeyCard inherits VerticalLayout {
         background: Theme.background;
         border-radius: Theme.radius-control;
         border-width: 1px;
-        border-color: Theme.divider;
+        border-color: Theme.control-border;
         height: key.preferred-height + 2 * Theme.space-3;
         key := TextInput {
             x: Theme.space-3;
@@ -906,26 +906,40 @@ export component SecurityDialogs inherits Rectangle {
     background: Security.dialog != 0 ? Theme.text-primary.with-alpha(0.45) : transparent;
     // Swallow clicks on the dimmed background.
     if Security.dialog != 0: TouchArea { }
-    if Security.dialog != 0: Rectangle {
-        width: min(parent.width - 2 * Theme.space-4, Security.dialog == 7 ? 560px : 460px);
-        height: Security.dialog == 7 ? min(parent.height - 2 * Theme.space-6, 680px) : min(parent.height - 2 * Theme.space-6, card.preferred-height);
-        background: Theme.surface;
-        border-radius: Theme.radius-bubble;
-        border-width: 1px;
-        border-color: Theme.divider;
-        clip: true;
-        card := VerticalLayout {
-            padding: Theme.space-6;
-            if Security.dialog == 1: VerifySessionCard { }
-            if Security.dialog == 2: RecoveryInputCard { }
-            if Security.dialog == 3: VerificationCard { }
-            if Security.dialog == 4: RecoveryKeyCard { }
-            if Security.dialog == 5: UtdCard { }
-            if Security.dialog == 6: PersonCard { }
-            if Security.dialog == 7: SettingsCard { }
-            if Security.dialog == 8: PasswordCard { }
-            if Security.dialog == 9: QrPanel {
-                close => { Security.close-dialog(); }
+    // Escape closes the dialog; the scope sits around the card so that keys
+    // pressed in its fields reach it.
+    if Security.dialog != 0: FocusScope {
+        init => {
+            self.focus();
+        }
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                Security.close-dialog();
+                return accept;
+            }
+            return reject;
+        }
+        if Security.dialog != 0: Rectangle {
+            width: min(parent.width - 2 * Theme.space-4, Security.dialog == 7 ? 560px : 460px);
+            height: Security.dialog == 7 ? min(parent.height - 2 * Theme.space-6, 680px) : min(parent.height - 2 * Theme.space-6, card.preferred-height);
+            background: Theme.surface;
+            border-radius: Theme.radius-bubble;
+            border-width: 1px;
+            border-color: Theme.divider;
+            clip: true;
+            card := VerticalLayout {
+                padding: Theme.space-6;
+                if Security.dialog == 1: VerifySessionCard { }
+                if Security.dialog == 2: RecoveryInputCard { }
+                if Security.dialog == 3: VerificationCard { }
+                if Security.dialog == 4: RecoveryKeyCard { }
+                if Security.dialog == 5: UtdCard { }
+                if Security.dialog == 6: PersonCard { }
+                if Security.dialog == 7: SettingsCard { }
+                if Security.dialog == 8: PasswordCard { }
+                if Security.dialog == 9: QrPanel {
+                    close => { Security.close-dialog(); }
+                }
             }
         }
     }

@@ -5,7 +5,7 @@
 
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
-import { Avatar, Button, Icon, IconButton, Icons, Spinner, SwitchRow, TextField } from "controls.slint";
+import { Avatar, Button, Icon, IconButton, Icons, Spinner, SwitchRow, TextField, KeyFocus } from "controls.slint";
 import { AppState } from "state.slint";
 import { MemberRow, People, PeopleIcons } from "people_state.slint";
 import { PeopleScrim } from "new_chat.slint";
@@ -44,6 +44,12 @@ component MenuEntry inherits Rectangle {
         vertical-alignment: center;
     }
 
+    KeyFocus {
+        activated => {
+            root.clicked();
+        }
+    }
+
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -65,6 +71,14 @@ component MemberItem inherits Rectangle {
             menu.show();
         }
     }
+    KeyFocus {
+        activated => {
+            if !root.member.own {
+                menu.show();
+            }
+        }
+    }
+
     touch := TouchArea {
         mouse-cursor: root.member.own ? default : pointer;
         clicked => {
@@ -221,6 +235,14 @@ component InfoLine inherits Rectangle {
         }
     }
 
+    KeyFocus {
+        activated => {
+            if root.clickable {
+                root.clicked();
+            }
+        }
+    }
+
     touch := TouchArea {
         mouse-cursor: root.clickable ? pointer : default;
         clicked => {
@@ -274,7 +296,13 @@ component InfoHeader inherits VerticalLayout {
                     tint: Theme.accent-text;
                 }
             }
-            if People.info-can-avatar: TouchArea {
+            if People.info-can-avatar:                                        KeyFocus {
+                                           activated => {
+                    People.change-avatar();
+                }
+                                       }
+
+                                       TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
                     People.change-avatar();
@@ -296,6 +324,12 @@ component InfoHeader inherits VerticalLayout {
                 font-size: Theme.font-size-caption;
                 horizontal-alignment: center;
                 vertical-alignment: center;
+            }
+
+            KeyFocus {
+                activated => {
+                    People.remove-avatar();
+                }
             }
 
             TouchArea {

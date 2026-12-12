@@ -5,7 +5,7 @@
 //! are not stored twice.
 
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, PoisonError},
 };
@@ -37,6 +37,9 @@ struct Inner {
     client: Client,
     events: EventSink,
     in_flight: Mutex<HashSet<String>>,
+    /// Avatars known to be on disk: room updates ask for the same few
+    /// hundred URIs again and again, which would cost several `stat` calls each.
+    on_disk: Mutex<HashMap<String, PathBuf>>,
     permits: Semaphore,
 }
 
@@ -48,6 +51,7 @@ impl Avatars {
                 client,
                 events,
                 in_flight: Mutex::new(HashSet::new()),
+                on_disk: Mutex::new(HashMap::new()),
                 permits: Semaphore::new(MAX_PARALLEL_DOWNLOADS),
             }),
         }
@@ -56,7 +60,17 @@ impl Avatars {
     /// Returns the cached file for `mxc_uri` if present; otherwise starts a
     /// background download that ends with [`Event::AvatarLoaded`].
     pub(crate) async fn get(&self, mxc_uri: &str) -> Option<PathBuf> {
+        if let Some(path) = self
+            .inner
+            .on_disk
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(mxc_uri)
+        {
+            return Some(path.clone());
+        }
         if let Some(path) = cached_path(&self.inner.dir, mxc_uri).await {
+            self.remember(mxc_uri, &path);
             return Some(path);
         }
         let first = self
@@ -71,6 +85,7 @@ impl Avatars {
             tokio::spawn(async move {
                 match this.download(&mxc_uri).await {
                     Ok(path) => {
+                        this.remember(&mxc_uri, &path);
                         this.inner.events.emit(Event::AvatarLoaded {
                             mxc_uri: mxc_uri.clone(),
                             path,
@@ -87,6 +102,14 @@ impl Avatars {
             });
         }
         None
+    }
+
+    fn remember(&self, mxc_uri: &str, path: &Path) {
+        self.inner
+            .on_disk
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(mxc_uri.to_owned(), path.to_path_buf());
     }
 
     async fn download(&self, mxc_uri: &str) -> Result<PathBuf, crate::CoreError> {

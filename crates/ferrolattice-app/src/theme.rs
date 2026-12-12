@@ -90,6 +90,7 @@ fn apply_palette(window: &MainWindow, state: &State, p: &Palette) {
     theme.set_accent(color(p.accent));
     theme.set_accent_text(color(p.accent_text));
     theme.set_divider(color(p.divider));
+    theme.set_control_border(color(p.control_border()));
     theme.set_unread_badge(color(p.unread_badge));
     theme.set_chat_wallpaper_pattern(color(p.chat_wallpaper_pattern));
 

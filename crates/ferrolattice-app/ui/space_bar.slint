@@ -3,7 +3,7 @@
 
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
-import { Avatar, Icon, Icons } from "controls.slint";
+import { Avatar, Icon, Icons, KeyFocus } from "controls.slint";
 import { AppState } from "state.slint";
 import { SpaceRow } from "models.slint";
 
@@ -56,6 +56,12 @@ component SpaceItem inherits Rectangle {
         }
     }
 
+    KeyFocus {
+        activated => {
+            root.clicked();
+        }
+    }
+
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -88,6 +94,12 @@ component SpaceItem inherits Rectangle {
             line: 2px;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
+        }
+
+        KeyFocus {
+            activated => {
+                root.toggled();
+            }
         }
 
         TouchArea {
@@ -126,6 +138,12 @@ export component SpaceBar inherits Rectangle {
                     tint: AppState.selected-space-id == "" ? Theme.accent-text : Theme.text-secondary;
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
+                }
+
+                KeyFocus {
+                    activated => {
+                        AppState.space-clicked("");
+                    }
                 }
 
                 all-touch := TouchArea {

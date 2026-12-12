@@ -87,7 +87,7 @@ component RecordingBar inherits Rectangle {
             y: (parent.height - self.height) / 2;
             border-radius: 6px;
             // Blinks twice per second.
-            background: Math.mod(animation-tick() / 500ms, 2.0) < 1.0 ? #d9382c : #d9382c55;
+            background: Theme.reduced-motion || Math.mod(animation-tick() / 500ms, 2.0) < 1.0 ? #d9382c : #d9382c55;
         }
 
         Text {
@@ -110,7 +110,7 @@ component RecordingBar inherits Rectangle {
                 border-radius: 4px;
                 background: Theme.accent;
                 animate width {
-                    duration: 90ms;
+                    duration: Theme.motion-fast;
                 }
             }
         }
@@ -204,7 +204,7 @@ export component Composer inherits Rectangle {
                     border-radius: 22px;
                     background: Theme.surface;
                     border-width: 1px;
-                    border-color: input.has-focus ? Theme.accent : Theme.divider;
+                    border-color: input.has-focus ? Theme.accent : Theme.control-border;
 
                     if input.text == "": Text {
                         x: Theme.space-4;

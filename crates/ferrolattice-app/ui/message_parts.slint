@@ -2,7 +2,7 @@
 // the quote of a reply and the reaction chips.
 
 import { Theme } from "globals.slint";
-import { Icon, Icons, Button } from "controls.slint";
+import { Icon, Icons, Button, KeyFocus } from "controls.slint";
 import { People } from "people_state.slint";
 import { AppState } from "state.slint";
 import { TimelineRow, PollAnswerRow } from "models.slint";
@@ -50,7 +50,7 @@ component BusyBar inherits Rectangle {
     Rectangle {
         width: parent.width * 0.35;
         height: parent.height;
-        x: (parent.width - self.width) * (0.5 - 0.5 * Math.cos(animation-tick() / 450ms * 1rad));
+        x: Theme.reduced-motion ? (parent.width - self.width) / 2 : (parent.width - self.width) * (0.5 - 0.5 * Math.cos(animation-tick() / 450ms * 1rad));
         background: Theme.accent;
     }
 }
@@ -124,6 +124,12 @@ export component PictureBlock inherits Rectangle {
             vertical-alignment: center;
         }
     }
+    KeyFocus {
+        activated => {
+            AppState.media-clicked(root.index);
+        }
+    }
+
     TouchArea {
         mouse-cursor: pointer;
         pointer-event(e) => {
@@ -163,6 +169,12 @@ export component VoiceBlock inherits Rectangle {
                 size: 22px;
                 x: (parent.width - self.width) / 2 + (root.playing ? 0px : 1px);
                 y: (parent.height - self.height) / 2;
+            }
+
+            KeyFocus {
+                activated => {
+                    AppState.voice-toggle(root.index);
+                }
             }
 
             TouchArea {
@@ -231,6 +243,12 @@ export component VoiceBlock inherits Rectangle {
                 vertical-alignment: center;
             }
 
+            KeyFocus {
+                activated => {
+                    AppState.voice-speed-clicked();
+                }
+            }
+
             TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
@@ -257,6 +275,12 @@ export component FileBlock inherits Rectangle {
     clip: true;
     accessible-role: button;
     accessible-label: root.item.file-name;
+
+    KeyFocus {
+        activated => {
+            AppState.media-clicked(root.index);
+        }
+    }
 
     TouchArea {
         mouse-cursor: pointer;
@@ -323,6 +347,16 @@ export component FileBlock inherits Rectangle {
                 y: (parent.height - self.height) / 2;
             }
 
+            KeyFocus {
+                activated => {
+                    if root.item.file-state == 2 {
+                        AppState.show-in-folder(root.index);
+                    } else {
+                        AppState.save-media(root.index);
+                    }
+                }
+            }
+
             folder-touch := TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
@@ -376,7 +410,21 @@ export component ReplyQuote inherits Rectangle {
         }
     }
 
+    KeyFocus {
+        enabled: root.item.reply-event-id != "";
+        ring-offset: -2px;
+        activated => {
+            AppState.jump-to(root.item.reply-event-id);
+        }
+    }
+
     TouchArea {
+        accessible-role: button;
+        accessible-label: @tr("Go to the original message");
+        accessible-enabled: root.item.reply-event-id != "";
+        accessible-action-default => {
+            AppState.jump-to(root.item.reply-event-id);
+        }
         mouse-cursor: root.item.reply-event-id != "" ? pointer : default;
         clicked => {
             AppState.jump-to(root.item.reply-event-id);
@@ -416,6 +464,12 @@ export component ReactionRow inherits HorizontalLayout {
                 color: Theme.text-primary;
                 font-size: Theme.font-size-caption;
                 vertical-alignment: center;
+            }
+        }
+
+        KeyFocus {
+            activated => {
+                AppState.react(root.index, reaction.key);
             }
         }
 
@@ -557,6 +611,12 @@ export component PollBlock inherits Rectangle {
                 }
             }
 
+            KeyFocus {
+                activated => {
+                    AppState.vote-poll(root.index, answer.id);
+                }
+            }
+
             touch := TouchArea {
                 enabled: !root.item.poll-ended;
                 mouse-cursor: pointer;
@@ -590,6 +650,12 @@ export component PollBlock inherits Rectangle {
                     font-size: Theme.font-size-caption;
                     font-weight: Theme.font-weight-strong;
                     vertical-alignment: center;
+                }
+
+                KeyFocus {
+                    activated => {
+                        AppState.end-poll(root.index);
+                    }
                 }
 
                 TouchArea {

@@ -5,7 +5,7 @@
 import { Theme } from "globals.slint";
 import { ThemeDemo } from "theme-demo.slint";
 import { ChatWallpaper } from "components.slint";
-import { Icon, Icons, Spinner } from "controls.slint";
+import { Icon, Icons, KeyFocus, Spinner } from "controls.slint";
 import { AppState } from "state.slint";
 import { ChatList } from "chat_list.slint";
 import { ChatView } from "chat_view.slint";
@@ -39,6 +39,8 @@ component Banner inherits Rectangle {
     in property <bool> dismissable: true;
     height: 36px;
     background: Theme.accent;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
     HorizontalLayout {
         padding-left: Theme.space-4;
         padding-right: Theme.space-4;
@@ -52,7 +54,20 @@ component Banner inherits Rectangle {
         }
     }
 
+    if root.dismissable: KeyFocus {
+        ring-offset: -3px;
+        ring-radius: 0px;
+        ring-color: Theme.accent-text;
+        activated => {
+            AppState.dismiss-error();
+        }
+    }
     if root.dismissable: TouchArea {
+        accessible-role: button;
+        accessible-label: @tr("Dismiss");
+        accessible-action-default => {
+            AppState.dismiss-error();
+        }
         mouse-cursor: pointer;
         clicked => {
             AppState.dismiss-error();
@@ -168,6 +183,12 @@ export component MainWindow inherits Window {
         focus-on-tab-navigation: false;
 
         changed chats-active => {
+            if self.chats-active {
+                self.focus();
+            }
+        }
+        property <int> refocus: AppState.refocus-token;
+        changed refocus => {
             if self.chats-active {
                 self.focus();
             }

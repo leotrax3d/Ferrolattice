@@ -349,6 +349,24 @@ mod tests {
             let mut pixels = vec![Rgb565Pixel::default(); 900 * 700];
             renderer.render(&mut pixels, 900);
         });
+        // Keyboard: Tab reaches the first button of the chat list (own
+        // picture, opens the settings), Enter activates it.
+        let settings_opened = Rc::new(Cell::new(false));
+        app.on_open_settings({
+            let settings_opened = settings_opened.clone();
+            move || settings_opened.set(true)
+        });
+        let tab = |key: Key| {
+            surface.dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+            surface.dispatch_event(WindowEvent::KeyReleased { text: key.into() });
+        };
+        tab(Key::Tab);
+        tab(Key::Return);
+        assert!(
+            settings_opened.get(),
+            "Tab then Enter must activate the first button"
+        );
+
         let position = LogicalPosition::new(100.0, 178.0);
         surface.dispatch_event(WindowEvent::PointerPressed {
             position,

@@ -4,7 +4,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
 import { ChipButton, UnreadBadge } from "components.slint";
-import { Avatar, ChatListSkeleton, Icon, IconButton, Icons } from "controls.slint";
+import { Avatar, ChatListSkeleton, Icon, IconButton, Icons, KeyFocus } from "controls.slint";
 import { AppState } from "state.slint";
 import { RoomRow } from "models.slint";
 import { DraftLabel, NewChatButton } from "people_parts.slint";
@@ -59,11 +59,21 @@ component RoomItem inherits Rectangle {
         duration: Theme.motion-fast;
         easing: cubic-bezier(0.2, 0, 0, 1);
     }
-    accessible-role: button;
+    accessible-role: list-item;
     accessible-label: root.room.name;
+    accessible-description: root.room.unread > 0 ? @tr("{n} unread message" | "{n} unread messages" % root.room.unread) + ". " + root.room.preview : root.room.preview;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
     accessible-action-default => {
         root.clicked();
     }
+    KeyFocus {
+        ring-offset: -3px;
+        activated => {
+            root.clicked();
+        }
+    }
+
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -216,6 +226,12 @@ export component ChatList inherits Rectangle {
                         color-index: 0;
                     }
 
+                    KeyFocus {
+                        activated => {
+                            AppState.open-settings();
+                        }
+                    }
+
                     TouchArea {
                         mouse-cursor: pointer;
                         clicked => {
@@ -273,7 +289,7 @@ export component ChatList inherits Rectangle {
                 border-radius: 20px;
                 background: Theme.surface;
                 border-width: 1px;
-                border-color: search-input.has-focus ? Theme.accent : Theme.divider;
+                border-color: search-input.has-focus ? Theme.accent : Theme.control-border;
                 Icon {
                     x: Theme.space-3;
                     y: (parent.height - self.height) / 2;
@@ -334,6 +350,12 @@ export component ChatList inherits Rectangle {
                         size: 16px;
                         x: (parent.width - self.width) / 2;
                         y: (parent.height - self.height) / 2;
+                    }
+
+                    KeyFocus {
+                        activated => {
+                            root.clear-search();
+                        }
                     }
 
                     clear-touch := TouchArea {
@@ -424,6 +446,12 @@ export component ChatList inherits Rectangle {
                         font-weight: Theme.font-weight-strong;
                         vertical-alignment: center;
                         horizontal-alignment: center;
+                    }
+
+                    KeyFocus {
+                        activated => {
+                            AppState.browse-space();
+                        }
                     }
 
                     find-touch := TouchArea {

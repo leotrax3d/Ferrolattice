@@ -5,7 +5,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
 import { Bubble, ChatWallpaper, UnreadBadge } from "components.slint";
-import { Avatar, Icon, IconButton, Icons } from "controls.slint";
+import { Avatar, Icon, IconButton, Icons, KeyFocus } from "controls.slint";
 import { MediaText } from "message_parts.slint";
 import { Texts } from "timeline.slint";
 import { Ticks } from "chat_list.slint";
@@ -106,6 +106,12 @@ component ThreadItem inherits Rectangle {
     accessible-action-default => {
         root.clicked();
     }
+    KeyFocus {
+        activated => {
+            root.clicked();
+        }
+    }
+
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -306,6 +312,16 @@ component ThreadMessage inherits Rectangle {
 
                             if root.item.send-state == 2: Rectangle {
                                 height: 22px;
+                                accessible-role: button;
+                                accessible-label: @tr("Not sent. Click to try again.");
+                                accessible-action-default => {
+                                    root.retry(root.item.transaction-id);
+                                }
+                                KeyFocus {
+                                    activated => {
+                                        root.retry(root.item.transaction-id);
+                                    }
+                                }
                                 Text {
                                     text: @tr("Not sent. Click to try again.");
                                     color: Theme.accent;
@@ -402,7 +418,7 @@ component ThreadComposer inherits Rectangle {
             border-radius: 22px;
             background: Theme.surface;
             border-width: 1px;
-            border-color: input.has-focus ? Theme.accent : Theme.divider;
+            border-color: input.has-focus ? Theme.accent : Theme.control-border;
             if input.text == "": Text {
                 x: Theme.space-4;
                 text: @tr("Reply in thread");
