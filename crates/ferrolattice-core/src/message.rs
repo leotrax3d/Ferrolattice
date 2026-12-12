@@ -13,10 +13,31 @@ pub use crate::text::{Secret, Text};
 mod crypto;
 pub use crypto::*;
 
+/// A single edit to the signed-in user's public Matrix profile.
+#[derive(Clone, PartialEq, Eq)]
+pub enum ProfileAction {
+    /// Refresh the current values.
+    Load,
+    /// Set a non-empty display name.
+    Rename(Text),
+    /// Upload a square crop of a locally selected image.
+    Picture(PathBuf),
+    /// Clear the current picture.
+    RemovePicture,
+}
+
+impl fmt::Debug for ProfileAction {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ProfileAction(..)")
+    }
+}
+
 /// A request from the UI to the backend.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Command {
+    /// Refresh or edit the public profile.
+    Profile(ProfileAction),
     /// Liveness check; the backend answers with [`Event::Pong`] carrying the same value.
     Ping(u64),
     /// Stop the backend. It answers with [`Event::Stopped`] and ends its thread.
@@ -313,6 +334,8 @@ pub enum MediaPurpose {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Event {
+    /// Public display name and avatar URI after loading or editing the profile.
+    OwnProfile(Result<(Option<Text>, Option<String>), UserError>),
     /// The backend has started and is ready to accept commands.
     Ready,
     /// Answer to [`Command::Ping`].

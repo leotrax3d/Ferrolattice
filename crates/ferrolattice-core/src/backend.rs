@@ -231,6 +231,7 @@ struct Session {
     room: Option<OpenRoom>,
     /// The open thread of the open room.
     thread: Option<crate::room::OpenThread>,
+    profile_task: Option<Task>,
     crypto: crate::crypto::Crypto,
     tasks: Vec<Task>,
 }
@@ -247,6 +248,7 @@ impl Session {
     async fn stop(&mut self) {
         self.thread = None;
         self.room = None;
+        self.profile_task = None;
         self.voice.stop_all();
         if let SyncHandle::Sliding(service) = &self.sync {
             service.stop().await;
@@ -575,6 +577,14 @@ impl Backend {
                     events.emit(Event::ThreadList { room_id, threads });
                     Ok(())
                 });
+            }
+            Command::Profile(action) => {
+                session.profile_task = Some(Task::spawn(crate::profile::run(
+                    session.client.clone(),
+                    session.avatars.clone(),
+                    self.events.clone(),
+                    action,
+                )));
             }
             Command::Crypto(command) => session.crypto.handle(command),
             other @ (Command::SendMedia { .. }
@@ -917,6 +927,7 @@ impl Backend {
 
         let crypto = crate::crypto::Crypto::start(&client, &self.events);
         self.session = Some(Session {
+            profile_task: None,
             client,
             meta,
             avatars,

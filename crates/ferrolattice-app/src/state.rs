@@ -27,6 +27,7 @@ use crate::{
 mod desktop;
 #[path = "media_actions.rs"]
 mod media_actions;
+mod profile;
 mod security;
 mod spaces;
 mod threads;
@@ -88,6 +89,8 @@ pub struct Ui {
     filter: Rc<RefCell<FilterSpec>>,
     timeline: ListState<TimelineRow, TimelineMeta>,
     avatars: Avatars,
+    account: Option<String>,
+    own_avatar: Option<String>,
     open_room: Option<String>,
     /// The open room has several people (shows senders and avatars).
     group: bool,
@@ -126,6 +129,8 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
         filter,
         timeline,
         avatars: Avatars::default(),
+        account: None,
+        own_avatar: None,
         open_room: None,
         group: false,
         pagination: PaginationState::Idle,
@@ -143,6 +148,7 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
     UI.with(|cell| *cell.borrow_mut() = Some(ui));
     install_callbacks(&app);
     install_login_callbacks(&app);
+    profile::install(&app);
     spaces::install_callbacks(&app);
     threads::install_callbacks(&app);
     security::install_callbacks(window);
@@ -525,6 +531,7 @@ impl Ui {
                     self.on_typing(&users);
                 }
             }
+            Event::OwnProfile(result) => self.profile_result(result),
             Event::AvatarLoaded { mxc_uri, path } => self.on_avatar(&mxc_uri, &path),
             Event::Error(ferrolattice_core::UserError::BrowserUnavailable) => self.app(|a| {
                 a.set_error_code(errors::code(
@@ -595,6 +602,7 @@ impl Ui {
                         setup.set_step(1);
                     }
                 }
+                self.reset_profile();
                 self.reset_crypto();
                 self.reset_media();
                 // Drop temporary clipboard files and saved paths between accounts.
@@ -622,6 +630,8 @@ impl Ui {
                 a.set_login_busy(true);
             }),
             SessionState::LoggedIn(info) => {
+                self.account = Some(info.user_id.clone());
+                self.change_profile(ferrolattice_core::ProfileAction::Load);
                 let name = info
                     .user_id
                     .trim_start_matches('@')
@@ -791,6 +801,9 @@ impl Ui {
         let Some(image) = self.avatars.insert(mxc, path) else {
             return;
         };
+        if self.own_avatar.as_deref() == Some(mxc) {
+            self.app(|a| a.set_my_avatar(image.clone()));
+        }
         let selected = self.selected_id();
         for (i, meta) in self.rooms.meta.iter().enumerate() {
             if meta.avatar_url.as_deref() != Some(mxc) {

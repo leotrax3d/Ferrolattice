@@ -164,7 +164,7 @@ pub fn install_drop(window: &MainWindow) {
 
 /// Runs `pick` (a blocking dialog) on a helper thread and hands the result to
 /// the UI thread.
-fn pick_in_background<T: Send + 'static>(
+pub(super) fn pick_in_background<T: Send + 'static>(
     done: impl FnOnce(&mut Ui, T) + Send + 'static,
     pick: impl FnOnce() -> T + Send + 'static,
 ) {

@@ -2,7 +2,7 @@
 // the setup wizard, so both always offer the same options.
 
 import { Theme } from "globals.slint";
-import { Button, IconButton, Icons } from "controls.slint";
+import { Avatar, Button, IconButton, Icons, TextField } from "controls.slint";
 import { AppearancePanel } from "appearance.slint";
 import { DesktopOptions, LanguageChooser, NotificationOptions } from "settings_parts.slint";
 import { AppState } from "state.slint";
@@ -128,6 +128,50 @@ export component SettingsPage inherits Rectangle {
 
                 Section {
                     title: @tr("Account");
+                    HorizontalLayout {
+                        spacing: Theme.space-3;
+                        Avatar {
+                            size: 64px;
+                            initials: AppState.my-initials;
+                            source: AppState.my-avatar;
+                            has-image: AppState.my-avatar.width > 0;
+                        }
+                        VerticalLayout {
+                            spacing: Theme.space-1;
+                            Button {
+                                text: @tr("Change picture");
+                                enabled: !AppState.profile-busy;
+                                primary: false;
+                                clicked => { AppState.choose-picture(); }
+                            }
+                            if AppState.has-picture: Button {
+                                text: @tr("Remove picture");
+                                enabled: !AppState.profile-busy;
+                                primary: false;
+                                clicked => { AppState.remove-picture(); }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-2;
+                        name := TextField {
+                            horizontal-stretch: 1;
+                            text: AppState.my-name;
+                            placeholder: @tr("Display name");
+                            enabled: !AppState.profile-busy;
+                            accepted(value) => { AppState.save-name(value); }
+                        }
+                        Button {
+                            text: @tr("Save name");
+                            enabled: !AppState.profile-busy && name.text != "" && name.text != AppState.my-name;
+                            clicked => { AppState.save-name(name.text); }
+                        }
+                    }
+                    if AppState.profile-failed: Text {
+                        text: @tr("Could not update your public profile. Please try again.");
+                        wrap: word-wrap;
+                        color: Theme.accent;
+                    }
                     Text {
                         text: @tr("You are signed in as {}.", AppState.my-name);
                         color: Theme.text-secondary;

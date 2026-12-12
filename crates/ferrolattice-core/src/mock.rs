@@ -186,6 +186,8 @@ struct Mock<'a> {
     open: Option<Open>,
     later: Vec<(Instant, Later)>,
     logged_in: bool,
+    display_name: Option<Text>,
+    picture: Option<String>,
     files: media::Files,
     voice: media::Voice,
     spaces: Vec<SpaceSummary>,
@@ -206,6 +208,8 @@ pub(crate) fn run(
         open: None,
         later: Vec::new(),
         logged_in: true,
+        display_name: None,
+        picture: None,
         files: media::Files::default(),
         voice: media::Voice::default(),
         spaces: threads::make_spaces(),
@@ -444,6 +448,22 @@ impl Mock<'_> {
     #[allow(clippy::too_many_lines)]
     fn handle(&mut self, command: Command) {
         match command {
+            Command::Profile(action) => {
+                match action {
+                    crate::ProfileAction::Rename(name) => self.display_name = Some(name),
+                    crate::ProfileAction::Picture(path) => {
+                        let mxc_uri = "mxc://mock.invalid/my-avatar".to_owned();
+                        self.picture = Some(mxc_uri.clone());
+                        self.emit(Event::AvatarLoaded { mxc_uri, path });
+                    }
+                    crate::ProfileAction::RemovePicture => self.picture = None,
+                    crate::ProfileAction::Load => {}
+                }
+                self.emit(Event::OwnProfile(Ok((
+                    self.display_name.clone(),
+                    self.picture.clone(),
+                ))));
+            }
             Command::CheckHomeserver { server } => {
                 self.emit(Event::HomeserverChecked(HomeserverInfo {
                     homeserver_url: format!("https://{server}"),
@@ -944,6 +964,8 @@ mod tests {
             open: None,
             later: Vec::new(),
             logged_in: true,
+            display_name: None,
+            picture: None,
             files: media::Files::default(),
             voice: media::Voice::default(),
             spaces: threads::make_spaces(),

@@ -1248,3 +1248,43 @@ fn list_diff_apply_is_total() {
     ListDiff::PopFront.apply(&mut list);
     assert_eq!(list, [2, 3]);
 }
+
+#[tokio::test]
+#[ignore = "needs a homeserver: docker compose -f docker/compose.yml up -d"]
+async fn public_profile_changes_round_trip() -> TestResult {
+    use ferrolattice_core::ProfileAction;
+    wait_for_server().await?;
+    let name = unique("profile");
+    let client = register(&name).await?;
+    let dir = tempfile::tempdir()?;
+    let mut app = App::start(config(dir.path()))?;
+    app.login(&name).await?;
+    app.send(Command::Profile(ProfileAction::Rename(Text::new(
+        "New name",
+    ))))?;
+    app.until(
+        "name saved",
+        |_, e| matches!(e,Event::OwnProfile(Ok((Some(n),_))) if n.as_str()=="New name"),
+    )
+    .await?;
+    assert_eq!(
+        client.account().get_display_name().await?.as_deref(),
+        Some("New name")
+    );
+    let path = dir.path().join("profile.png");
+    image::RgbImage::new(72, 48).save(&path)?;
+    app.send(Command::Profile(ProfileAction::Picture(path)))?;
+    app.until("picture saved", |_, e| {
+        matches!(e, Event::OwnProfile(Ok((_, Some(_)))))
+    })
+    .await?;
+    assert!(client.account().get_avatar_url().await?.is_some());
+    app.send(Command::Profile(ProfileAction::RemovePicture))?;
+    app.until("picture removed", |_, e| {
+        matches!(e, Event::OwnProfile(Ok((_, None))))
+    })
+    .await?;
+    assert!(client.account().get_avatar_url().await?.is_none());
+    app.stop()?;
+    Ok(())
+}

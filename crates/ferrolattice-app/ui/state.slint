@@ -23,6 +23,13 @@ export global AppState {
     callback mark-room-read();
 
     in-out property <string> my-name;
+    in-out property <image> my-avatar;
+    in-out property <bool> has-picture;
+    in-out property <bool> profile-busy;
+    in-out property <bool> profile-failed;
+    callback save-name(string);
+    callback choose-picture();
+    callback remove-picture();
     in-out property <string> my-initials;
 
     in-out property <[RoomRow]> rooms;

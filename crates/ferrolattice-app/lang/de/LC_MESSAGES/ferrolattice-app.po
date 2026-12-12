@@ -2646,3 +2646,23 @@ msgstr "Ton einschalten"
 msgctxt "Timeline"
 msgid "Jump to latest message"
 msgstr "Zur neuesten Nachricht springen"
+
+msgctxt "SettingsPage"
+msgid "Change picture"
+msgstr "Bild ändern"
+
+msgctxt "SettingsPage"
+msgid "Remove picture"
+msgstr "Bild entfernen"
+
+msgctxt "SettingsPage"
+msgid "Display name"
+msgstr "Anzeigename"
+
+msgctxt "SettingsPage"
+msgid "Save name"
+msgstr "Namen speichern"
+
+msgctxt "SettingsPage"
+msgid "Could not update your public profile. Please try again."
+msgstr "Dein öffentliches Profil konnte nicht aktualisiert werden. Bitte versuche es erneut."
