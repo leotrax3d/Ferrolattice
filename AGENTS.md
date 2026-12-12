@@ -3,7 +3,8 @@
 ## Vorgehen
 
 - Lies vor Änderungen `CLAUDE.md` für Architektur und feste Projektentscheidungen sowie `Ferrolattice-Prompts.md` für den geplanten Funktionsumfang. Die Prompts geben die Reihenfolge vor. Prüfe den tatsächlichen Stand mit `git status`, `git log` und `git worktree list`.
-- Delegiere als Orchestrator klar abgegrenzte Teilaufgaben an Subagenten in getrennten Git-Worktrees. Erhalte vorhandene Änderungen und kläre vorab, wer gemeinsame Schnittstellen bearbeitet. Führe Änderungen erst nach Review zusammen. Für einfache, klar begrenzte Aufgaben reichen kleine Modelle. Reserviere stärkere Modelle für Architektur, schwierige Fehler oder Sicherheitsreviews.
+- Delegiere als Orchestrator klar abgegrenzte Teilaufgaben an Subagenten in getrennten Git-Worktrees. Erhalte vorhandene Änderungen und kläre vorab, wer gemeinsame Schnittstellen bearbeitet. Führe Änderungen erst nach Review zusammen. Reaktiviere keine früheren Subagenten. Prüfe bei einer Übergabe zuerst auch nicht eingecheckte Änderungen, laufende Merges und den Stand der letzten Claude-Sitzung.
+- Wähle Modell und Denkaufwand nach Aufgabe. Nutze für einfache Prüfungen kleine Modelle mit geringem Aufwand und für umfangreiche Programmierung in der Regel mittleren Aufwand. Reserviere stärkere Modelle für Architektur, schwierige Fehler oder Sicherheitsreviews. Gib neuen Agenten nur den benötigten Kontext mit.
 - Halte Änderungen klein und passend zum jeweiligen Roadmap-Schritt. Ändere den festgelegten Stack oder Umfang nur nach Rückfrage.
 - UI und Matrix-Backend kommunizieren ausschließlich über typisierte `Command`/`Event`-Nachrichten. Core bleibt frei von UI- und Slint-Abhängigkeiten.
 
