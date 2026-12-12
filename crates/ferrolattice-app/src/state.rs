@@ -24,9 +24,12 @@ use crate::{
     lists::{ListState, Touched},
 };
 
+mod composer_extras;
 mod desktop;
+mod links;
 #[path = "media_actions.rs"]
 mod media_actions;
+mod people;
 mod profile;
 mod security;
 mod spaces;
@@ -46,7 +49,11 @@ pub fn with<R>(f: impl FnOnce(&mut Ui) -> R) -> Option<R> {
 
 /// Takes the backend handle out so `main` can shut it down.
 pub fn take_backend() -> Option<BackendHandle> {
-    with(|ui| ui.backend.take()).flatten()
+    with(|ui| {
+        ui.draft_leave();
+        ui.backend.take()
+    })
+    .flatten()
 }
 
 /// Older messages requested per back-pagination.
@@ -103,6 +110,7 @@ pub struct Ui {
     desktop: Option<desktop::Desktop>,
     spaces: spaces::SpacesState,
     threads: threads::ThreadsState,
+    people: people::PeopleState,
 }
 
 /// Creates the state, hooks the models into the window and installs all
@@ -142,7 +150,9 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
         desktop: None,
         spaces: spaces::SpacesState::default(),
         threads: threads::ThreadsState::new(),
+        people: people::PeopleState::default(),
     };
+    ui.people.attach(&window.global::<crate::People>());
     ui.spaces.attach(&app);
     ui.threads.attach(&app);
     UI.with(|cell| *cell.borrow_mut() = Some(ui));
@@ -152,6 +162,7 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
     spaces::install_callbacks(&app);
     threads::install_callbacks(&app);
     security::install_callbacks(window);
+    people::install(window);
     media_actions::install(&app);
     video::install(&app);
     media_actions::install_drop(window);
@@ -321,6 +332,8 @@ impl Ui {
         let Some(row) = self.rooms.model.iter().find(|r| r.id == id) else {
             return;
         };
+        self.draft_leave();
+        self.people_room_changed();
         self.stop_typing();
         self.reset_media();
         self.timeline.clear();
@@ -354,9 +367,12 @@ impl Ui {
                 room_id: id.to_owned(),
             });
         }
+        self.draft_restore();
     }
 
     fn close_room(&mut self) {
+        self.draft_leave();
+        self.people_room_changed();
         self.stop_typing();
         self.reset_media();
         self.open_room = None;
@@ -382,18 +398,23 @@ impl Ui {
         self.timeline.clear();
         self.open_room = Some(id.clone());
         self.send(Command::OpenRoom { room_id: id });
+        self.draft_restore();
     }
 
     fn send_text(&mut self, text: &str) {
         let Some(room_id) = self.open_room.clone() else {
             return;
         };
-        let text = text.trim();
-        if text.is_empty() {
+        if text.trim().is_empty() {
             return;
         }
         self.stop_typing();
-        self.send_composed(room_id, text);
+        let editing = self.editing();
+        let text = self.composer_sending(text);
+        self.send_composed(room_id, text.trim());
+        if editing {
+            self.draft_restore();
+        }
         // Your own message always scrolls into view.
         self.app(|a| a.set_scroll_token(a.get_scroll_token().wrapping_add(1)));
     }
@@ -573,7 +594,9 @@ impl Ui {
                 state,
                 position_ms,
             } => self.on_voice_playback(&item_id, state, position_ms),
+            Event::Chat(event) => self.on_chat_event(event),
             Event::Error(error) => {
+                self.people_error(error);
                 match error {
                     ferrolattice_core::UserError::JoinFailed => self.space_join_failed(),
                     ferrolattice_core::UserError::ThreadUnavailable => self.threads_failed(),
@@ -603,6 +626,7 @@ impl Ui {
                     }
                 }
                 self.reset_profile();
+                self.people_logged_out();
                 self.reset_crypto();
                 self.reset_media();
                 // Drop temporary clipboard files and saved paths between accounts.
@@ -676,10 +700,22 @@ impl Ui {
     }
 
     fn on_room_list(&mut self, diffs: Vec<ListDiff<ferrolattice_core::RoomSummary>>) {
+        let previews_were_allowed = self.link_previews_allowed();
         let avatars = &mut self.avatars;
+        let people = &mut self.people;
+        let open = self.open_room.as_deref();
         for diff in diffs {
-            self.rooms.apply(diff, |s| convert::room_row(&s, avatars));
+            self.rooms.apply(diff, |s| {
+                people.links.note_room(&s.room_id, s.is_encrypted);
+                let (mut row, meta) = convert::room_row(&s, avatars);
+                people.extras.decorate(&mut row, open);
+                (row, meta)
+            });
         }
+        if previews_were_allowed != self.link_previews_allowed() {
+            self.refresh_link_previews();
+        }
+        self.open_pending_chat();
         // An open room that disappeared (declined elsewhere, left).
         if let Some(id) = self.selected_id()
             && !self.rooms.model.iter().any(|r| r.id == id)
@@ -714,6 +750,7 @@ impl Ui {
         let mut incoming = 0i32;
         let mut thread_touched = false;
         let group = self.group;
+        let links_allowed = self.link_previews_allowed();
         for diff in diffs {
             thread_touched |= threads::touches_thread(&diff);
             let before = self.timeline.meta.len();
@@ -734,8 +771,11 @@ impl Ui {
             reset |= matches!(diff, ListDiff::Reset(_));
             let avatars = &self.avatars;
             let crypto = &self.crypto;
+            let links = &mut self.people.links;
             let touched = self.timeline.apply(diff, |i| {
-                crypto.mark(convert::timeline_row(&i, group, avatars))
+                let (mut row, meta) = crypto.mark(convert::timeline_row(&i, group, avatars));
+                links.decorate(&mut row, links_allowed);
+                (row, meta)
             });
             if let Touched::Range(from, to) = touched {
                 self.refresh_groups(from, to);
@@ -745,6 +785,7 @@ impl Ui {
         if reset {
             self.refresh_groups(0, self.timeline.meta.len());
         }
+        self.flush_link_requests();
         self.after_room_timeline(thread_touched);
         if reset || incoming > 0 {
             self.app(|a| {
@@ -834,6 +875,7 @@ impl Ui {
             }
         }
         self.thread_avatar_loaded(mxc, &image);
+        self.people_avatar_loaded(mxc);
         self.refresh_space_avatars();
     }
 }

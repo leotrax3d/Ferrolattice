@@ -23,6 +23,8 @@ export struct RoomRow {
     muted: bool,
     invite: bool,
     direct: bool,
+    // `preview` holds the unsent draft of this chat.
+    draft: bool,
 }
 
 // One reaction chip under a message.
@@ -120,6 +122,18 @@ export struct TimelineRow {
     thread-replies: int,
     // The thread has replies the user has not read.
     thread-unread: bool,
+
+    // ---- Mentions and link previews ----
+    // The message mentions the user.
+    mentions-me: bool,
+    // First link of the text, and its preview card once loaded (empty title:
+    // no card).
+    link-url: string,
+    link-title: string,
+    link-description: string,
+    link-site: string,
+    link-image: image,
+    link-has-image: bool,
 }
 
 // One entry of the space bar.

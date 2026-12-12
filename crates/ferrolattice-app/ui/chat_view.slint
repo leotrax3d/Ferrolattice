@@ -10,6 +10,7 @@ import { Errors } from "errors.slint";
 import { ShieldBadge, ShieldIcons } from "security.slint";
 import { Security } from "security_state.slint";
 import { Reveal } from "motion.slint";
+import { HeaderInfoArea } from "people_parts.slint";
 
 export component EmptyState inherits Rectangle {
     background: Theme.background;
@@ -47,6 +48,8 @@ component ChatHeader inherits Rectangle {
     in property <bool> narrow;
     height: 60px;
     background: Theme.sidebar;
+    // Clicking the header (not its buttons) opens the chat info.
+    if !AppState.invite-open: HeaderInfoArea { }
     HorizontalLayout {
         padding-left: Theme.space-2;
         padding-right: Theme.space-2;

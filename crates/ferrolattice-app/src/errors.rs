@@ -32,6 +32,10 @@ pub fn code(error: UserError) -> i32 {
         UserError::JoinFailed => 44,
         UserError::SpaceUnavailable => 45,
         UserError::ThreadUnavailable => 46,
+        UserError::UserNotFound => 50,
+        UserError::ChatCreateFailed => 51,
+        UserError::UserSearchFailed => 52,
+        UserError::ChatChangeFailed => 53,
         // `UserError` is non-exhaustive: new kinds show the generic text.
         _ => 99,
     }

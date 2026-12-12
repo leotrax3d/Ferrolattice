@@ -1,0 +1,139 @@
+// State and actions for people and chat management: new chats and groups,
+// invites, the chat info panel with its members, @mentions in the composer,
+// ignored users and the link preview options. Filled by src/state/people.rs.
+
+// A person in search results, the mention list or the ignore list.
+export struct UserRow {
+    id: string,
+    name: string,
+    initials: string,
+    color-index: int,
+    avatar: image,
+    has-avatar: bool,
+    // Picked for the new group or invite (search results).
+    selected: bool,
+}
+
+// A member in the chat info panel.
+export struct MemberRow {
+    id: string,
+    name: string,
+    initials: string,
+    color-index: int,
+    avatar: image,
+    has-avatar: bool,
+    // 0 creator, 1 admin, 2 moderator, 3 member
+    role: int,
+    invited: bool,
+    own: bool,
+    can-kick: bool,
+    can-ban: bool,
+    can-change-role: bool,
+    ignored: bool,
+}
+
+// Own line icons for this area (24 x 24 grid, like `Icons`).
+export global PeopleIcons {
+    out property <string> new-chat: "M 4 5 L 20 5 L 20 16 L 11 16 L 6.5 20 L 6.5 16 L 4 16 Z M 12 7.5 L 12 13.5 M 9 10.5 L 15 10.5";
+    out property <string> group: "M 9 11 A 3 3 0 1 0 9 5 A 3 3 0 1 0 9 11 Z M 3 19 A 6 6 0 0 1 15 19 M 16 11 A 2.6 2.6 0 1 0 16 5.8 M 17 13.5 A 5 5 0 0 1 21 19";
+    out property <string> person-add: "M 10 11 A 3.5 3.5 0 1 0 10 4 A 3.5 3.5 0 1 0 10 11 Z M 3 20 A 7 7 0 0 1 15 15.5 M 18 13 L 18 19 M 15 16 L 21 16";
+    out property <string> lock: "M 6 11 L 18 11 L 18 20 L 6 20 Z M 8.5 11 L 8.5 8 A 3.5 3.5 0 0 1 15.5 8 L 15.5 11";
+    out property <string> leave: "M 14 4 L 5 4 L 5 20 L 14 20 M 10 12 L 21 12 M 17.5 8.5 L 21 12 L 17.5 15.5";
+    out property <string> block: "M 12 3 A 9 9 0 1 0 12 21 A 9 9 0 1 0 12 3 Z M 5.6 5.6 L 18.4 18.4";
+    out property <string> link: "M 10 14 L 14 10 M 8.5 11.5 L 6.5 13.5 A 3.5 3.5 0 0 0 11.5 18.5 L 13.5 16.5 M 15.5 12.5 L 17.5 10.5 A 3.5 3.5 0 0 0 12.5 5.5 L 10.5 7.5";
+    out property <string> at: "M 15.5 12 A 3.5 3.5 0 1 1 15.5 11.9 M 15.5 9 L 15.5 13.5 A 2.5 2.5 0 0 0 20.5 13.5 L 20.5 12 A 8.5 8.5 0 1 0 17 18.8";
+}
+
+export global People {
+    // ---- New chat / new group / invite dialog ----
+    // 0 closed, 1 new chat, 2 new group (pick people), 3 new group (details),
+    // 4 invite people to the open chat.
+    in-out property <int> dialog: 0;
+    in-out property <string> query;
+    in-out property <[UserRow]> results;
+    in-out property <bool> searching: false;
+    // The people picked for a group or invite, as chips.
+    in-out property <[UserRow]> picked;
+    // A request (creating, inviting) is running.
+    in-out property <bool> busy: false;
+    // Group details.
+    in-out property <string> group-name;
+    in-out property <string> group-topic;
+    in-out property <bool> group-encrypted: true;
+    in-out property <image> group-avatar;
+    in-out property <bool> group-has-avatar: false;
+    // Invites that failed (names, comma separated); empty if none.
+    in-out property <string> invite-failed;
+
+    callback open-dialog(int);
+    callback close-dialog();
+    callback search(string);
+    callback start-chat(string);
+    callback toggle-pick(string);
+    callback pick-group-avatar();
+    callback create-group();
+    callback invite-picked();
+
+    // ---- Chat info panel ----
+    in-out property <bool> info-open: false;
+    in-out property <bool> info-loading: false;
+    in-out property <string> info-name;
+    in-out property <string> info-topic;
+    in-out property <string> info-initials;
+    in-out property <int> info-color-index;
+    in-out property <image> info-avatar;
+    in-out property <bool> info-has-avatar: false;
+    in-out property <bool> info-encrypted: false;
+    in-out property <bool> info-direct: false;
+    in-out property <string> info-direct-id;
+    in-out property <bool> info-direct-ignored: false;
+    in-out property <int> info-member-count: 0;
+    // 0 creator, 1 admin, 2 moderator, 3 member
+    in-out property <int> info-own-role: 3;
+    in-out property <bool> info-can-rename: false;
+    in-out property <bool> info-can-topic: false;
+    in-out property <bool> info-can-avatar: false;
+    in-out property <bool> info-can-invite: false;
+    in-out property <[MemberRow]> members;
+    in-out property <bool> members-loading: false;
+    // Confirmation: 0 none, 1 leave, 2 remove member, 3 ban member,
+    // 4 ignore user. `confirm-name` names the person.
+    in-out property <int> confirm: 0;
+    in-out property <string> confirm-id;
+    in-out property <string> confirm-name;
+
+    callback open-info();
+    callback close-info();
+    callback rename(string);
+    callback set-topic(string);
+    callback change-avatar();
+    callback remove-avatar();
+    callback ask(int, string, string);
+    callback confirm-accepted();
+    callback set-role(string, int);
+    callback unignore(string);
+    callback message-member(string);
+
+    // ---- @mentions in the composer ----
+    in-out property <bool> mention-open: false;
+    in-out property <[UserRow]> mention-rows;
+    in-out property <int> mention-index: 0;
+    // The composer replaces its text with `replace-text` and puts the cursor
+    // at byte `replace-cursor` when `replace-token` changes.
+    in-out property <string> replace-text;
+    in-out property <int> replace-cursor: 0;
+    in-out property <int> replace-token: 0;
+    // The composer text changed (text, cursor byte offset).
+    callback composer-edited(string, int);
+    callback mention-move(int);
+    callback mention-dismiss();
+    callback mention-pick(int);
+
+    // ---- Settings: privacy ----
+    in-out property <[UserRow]> ignored;
+    in-out property <bool> link-previews: true;
+    in-out property <bool> link-previews-encrypted: false;
+    callback link-options-changed();
+    // Open a link preview card in the browser.
+    callback open-link(string);
+}

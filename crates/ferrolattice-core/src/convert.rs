@@ -316,7 +316,14 @@ fn event_item(event: &EventTimelineItem, own: &UserId) -> TimelineItemKind {
                 .filter(|user| *user != sender_id)
                 .map(ToString::to_string)
                 .collect();
+            let mentions_me = event.is_highlighted()
+                || event
+                    .content()
+                    .as_message()
+                    .and_then(|message| message.mentions())
+                    .is_some_and(|mentions| mentions.user_ids.contains(own));
             TimelineItemKind::Message(MessageItem {
+                mentions_me,
                 reactions: reactions(event, own),
                 reply_to: reply_preview(event.content()),
                 editable: event.is_editable(),
@@ -424,6 +431,7 @@ pub(crate) async fn room_summary(room: &Room, is_muted: bool) -> RoomSummary {
         _ => {}
     }
 
+    let encryption = room.encryption_state();
     RoomSummary {
         room_id: room.room_id().to_string(),
         name,
@@ -432,7 +440,7 @@ pub(crate) async fn room_summary(room: &Room, is_muted: bool) -> RoomSummary {
         is_invite,
         inviter,
         is_direct: room.is_direct().await.unwrap_or(false),
-        is_encrypted: room.encryption_state().is_encrypted(),
+        is_encrypted: (!encryption.is_unknown()).then(|| encryption.is_encrypted()),
         unread_messages: room.num_unread_messages(),
         unread_mentions: room.num_unread_mentions(),
         unread_notifications: room.num_unread_notifications(),

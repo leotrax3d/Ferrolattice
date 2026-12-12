@@ -1,0 +1,287 @@
+// Small pieces hooked into other views: the @mention popup of the composer,
+// the "mentions you" tag and link preview card of a message, the draft label
+// of the chat list, the chat header hit area, the "new chat" button, the
+// privacy settings and the layer with all people dialogs.
+
+import { Theme } from "globals.slint";
+import { Avatar, Button, Icon, IconButton, SwitchRow } from "controls.slint";
+import { TimelineRow } from "models.slint";
+import { People, PeopleIcons, UserRow } from "people_state.slint";
+import { PeopleDialog } from "new_chat.slint";
+import { ChatInfoPanel, ConfirmDialog } from "chat_info.slint";
+
+// Members matching the text after "@" in the composer; arrow keys move,
+// Enter or Tab inserts, Escape closes (handled by the composer).
+export component MentionPopup inherits Rectangle {
+    height: min(People.mention-rows.length, 6) * 48px + 2 * Theme.space-1;
+    background: Theme.surface;
+    border-radius: Theme.radius-control;
+    border-width: 1px;
+    border-color: Theme.divider;
+    clip: true;
+    accessible-role: list;
+    accessible-label: @tr("People in this chat");
+    VerticalLayout {
+        padding: Theme.space-1;
+        for user[i] in People.mention-rows: Rectangle {
+            height: 48px;
+            visible: i < 6;
+            border-radius: 6px;
+            background: i == People.mention-index ? Theme.divider : touch.has-hover ? Theme.divider.with-alpha(0.5) : transparent;
+            accessible-role: list-item;
+            accessible-label: user.name;
+            accessible-item-selectable: true;
+            accessible-item-selected: i == People.mention-index;
+            HorizontalLayout {
+                padding-left: Theme.space-2;
+                padding-right: Theme.space-2;
+                spacing: Theme.space-3;
+                Avatar {
+                    size: 32px;
+                    y: (parent.height - self.height) / 2;
+                    source: user.avatar;
+                    has-image: user.has-avatar;
+                    initials: user.initials;
+                    color-index: user.color-index;
+                }
+
+                Text {
+                    text: user.name;
+                    color: Theme.text-primary;
+                    font-size: Theme.font-size-body;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                Text {
+                    text: user.id;
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-size-caption;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+            }
+
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    People.mention-pick(i);
+                }
+            }
+        }
+    }
+}
+
+// Small accent line above a message that mentions the user.
+export component MentionTag inherits HorizontalLayout {
+    spacing: Theme.space-1;
+    accessible-role: text;
+    accessible-label: @tr("Mentions you");
+    Icon {
+        commands: PeopleIcons.at;
+        size: 14px;
+        tint: Theme.accent;
+        y: (parent.height - self.height) / 2;
+    }
+
+    Text {
+        text: @tr("Mentions you");
+        color: Theme.accent;
+        font-size: Theme.font-size-caption;
+        font-weight: Theme.font-weight-strong;
+    }
+}
+
+// Preview card of the first link of a message.
+export component LinkCard inherits Rectangle {
+    in property <TimelineRow> item;
+    in property <length> limit: 320px;
+    width: min(root.limit, 360px);
+    height: col.preferred-height;
+    border-radius: 8px;
+    background: Theme.text-primary.with-alpha(0.06);
+    clip: true;
+    accessible-role: button;
+    accessible-label: root.item.link-title;
+    accessible-description: root.item.link-description;
+    accessible-action-default => {
+        People.open-link(root.item.link-url);
+    }
+    Rectangle {
+        width: 4px;
+        x: 0;
+        background: Theme.accent;
+    }
+
+    col := VerticalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        padding-top: 6px;
+        padding-bottom: 8px;
+        spacing: 2px;
+        if root.item.link-has-image: Image {
+            source: root.item.link-image;
+            height: min(140px, self.source.height * 1px);
+            image-fit: cover;
+        }
+        if root.item.link-site != "": Text {
+            text: root.item.link-site;
+            color: Theme.text-secondary;
+            font-size: Theme.font-size-caption;
+            overflow: elide;
+        }
+        Text {
+            text: root.item.link-title;
+            color: Theme.text-primary;
+            font-size: Theme.font-size-body;
+            font-weight: Theme.font-weight-strong;
+            wrap: word-wrap;
+            max-height: 40px;
+            overflow: elide;
+        }
+
+        if root.item.link-description != "": Text {
+            text: root.item.link-description;
+            color: Theme.text-secondary;
+            font-size: Theme.font-size-caption;
+            wrap: word-wrap;
+            max-height: 48px;
+            overflow: elide;
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            People.open-link(root.item.link-url);
+        }
+    }
+}
+
+// "Draft:" in front of a chat's unsent text in the chat list.
+export component DraftLabel inherits Text {
+    text: @tr("Draft:");
+    color: Theme.accent;
+    font-size: Theme.font-size-body;
+    font-weight: Theme.font-weight-strong;
+    vertical-alignment: center;
+}
+
+// The chat list header button that starts a new chat.
+export component NewChatButton inherits IconButton {
+    icon: PeopleIcons.new-chat;
+    label: @tr("New chat");
+    clicked => {
+        People.open-dialog(1);
+    }
+}
+
+// Invisible area under the chat header: a click opens the chat info.
+export component HeaderInfoArea inherits TouchArea {
+    mouse-cursor: pointer;
+    clicked => {
+        People.open-info();
+    }
+}
+
+// Settings → Privacy: link previews and blocked people.
+export component PrivacyOptions inherits VerticalLayout {
+    spacing: Theme.space-3;
+    SwitchRow {
+        label: @tr("Link previews");
+        checked: People.link-previews;
+        toggled => {
+            People.link-previews = !People.link-previews;
+            People.link-options-changed();
+        }
+    }
+
+    SwitchRow {
+        label: @tr("Link previews in encrypted chats");
+        checked: People.link-previews-encrypted;
+        enabled: People.link-previews;
+        toggled => {
+            People.link-previews-encrypted = !People.link-previews-encrypted;
+            People.link-options-changed();
+        }
+    }
+
+    Text {
+        text: @tr("For a preview, your server loads the linked page. In encrypted chats this would tell your server which links you receive, so previews are off there unless you turn them on.");
+        color: Theme.text-secondary;
+        font-size: Theme.font-size-body;
+        wrap: word-wrap;
+    }
+
+    Text {
+        text: @tr("Blocked people");
+        color: Theme.text-primary;
+        font-size: Theme.font-size-title;
+        font-weight: Theme.font-weight-strong;
+    }
+
+    Text {
+        text: People.ignored.length == 0 ? @tr("You have not blocked anyone. Blocked people cannot reach you: you will not see their messages or invitations.") : @tr("You will not see messages or invitations from these people.");
+        color: Theme.text-secondary;
+        font-size: Theme.font-size-body;
+        wrap: word-wrap;
+    }
+
+    for user in People.ignored: HorizontalLayout {
+        spacing: Theme.space-3;
+        height: 52px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        Avatar {
+            size: 36px;
+            y: (parent.height - self.height) / 2;
+            source: user.avatar;
+            has-image: user.has-avatar;
+            initials: user.initials;
+            color-index: user.color-index;
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: user.name;
+                color: Theme.text-primary;
+                font-size: Theme.font-size-body;
+                overflow: elide;
+            }
+
+            if user.name != user.id: Text {
+                text: user.id;
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+                overflow: elide;
+            }
+        }
+
+        Button {
+            text: @tr("Unblock");
+            primary: false;
+            clicked => {
+                People.unignore(user.id);
+            }
+        }
+    }
+}
+
+// All people dialogs, above the chat layout.
+export component PeopleOverlays inherits Rectangle {
+    if People.info-open: ChatInfoPanel {
+        width: parent.width;
+        height: parent.height;
+    }
+    if People.dialog != 0: PeopleDialog {
+        width: parent.width;
+        height: parent.height;
+    }
+    if People.confirm != 0: ConfirmDialog {
+        width: parent.width;
+        height: parent.height;
+    }
+}

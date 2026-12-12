@@ -26,6 +26,8 @@ export { AppState } from "state.slint";
 export { Security, DeviceRow, SasEmojiRow } from "security_state.slint";
 export { EmojiImages } from "emoji_image.slint";
 import { Overlays } from "overlays.slint";
+import { PeopleOverlays } from "people_parts.slint";
+export { People, UserRow, MemberRow } from "people_state.slint";
 
 export { RoomRow, TimelineRow, ReactionChip, EmojiRow, SpaceRow, SpaceChildRow, ThreadRow } from "models.slint";
 
@@ -191,6 +193,10 @@ export component MainWindow inherits Window {
     if !root.show-theme-demo && !Setup.active && AppState.screen == 2: Chats { }
     if !root.show-theme-demo && !Setup.active && AppState.screen == 2 && Setup.settings-open: SettingsPage { }
     if !root.show-theme-demo && !Setup.active && AppState.screen == 2: Overlays {
+        width: parent.width;
+        height: parent.height;
+    }
+    if !root.show-theme-demo && !Setup.active && AppState.screen == 2: PeopleOverlays {
         width: parent.width;
         height: parent.height;
     }

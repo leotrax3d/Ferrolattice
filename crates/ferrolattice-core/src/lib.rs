@@ -12,11 +12,13 @@
 mod audio;
 mod avatars;
 mod backend;
+mod chat;
 mod config;
 mod convert;
 mod crypto;
 mod error;
 mod media;
+mod mentions;
 mod message;
 #[cfg(feature = "mock")]
 mod mock;

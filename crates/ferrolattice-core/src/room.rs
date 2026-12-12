@@ -20,10 +20,7 @@ use matrix_sdk::{
     ruma::{
         OwnedEventId, OwnedRoomId, OwnedTransactionId, OwnedUserId, RoomId,
         api::client::receipt::create_receipt::v3::ReceiptType,
-        events::room::message::{
-            RoomMessageEventContent, RoomMessageEventContentWithoutRelation,
-            TextMessageEventContent,
-        },
+        events::room::message::{RoomMessageEventContent, TextMessageEventContent},
     },
 };
 use matrix_sdk_ui::{
@@ -380,7 +377,7 @@ pub(crate) struct ThreadHandle {
 impl ThreadHandle {
     /// Queues a Markdown reply in the thread; the local echo appears there.
     pub(crate) async fn send_text(&self, body: &Text) -> Result<(), CoreError> {
-        let content = RoomMessageEventContent::text_markdown(body.as_str());
+        let content = RoomMessageEventContent::from(crate::mentions::text_content(body.as_str()));
         self.timeline.send(content.into()).await.map_err(|error| {
             tracing::warn!(%error, "could not queue thread reply");
             CoreError::User(UserError::SendFailed)
@@ -483,7 +480,7 @@ pub(crate) struct RoomHandle {
 impl RoomHandle {
     /// Queues a Markdown text message; the local echo appears in the timeline.
     pub(crate) async fn send_text(&self, body: &Text) -> Result<(), CoreError> {
-        let content = RoomMessageEventContent::text_markdown(body.as_str());
+        let content = RoomMessageEventContent::from(crate::mentions::text_content(body.as_str()));
         self.timeline.send(content.into()).await.map_err(|error| {
             tracing::warn!(%error, "could not queue message");
             CoreError::User(UserError::SendFailed)
@@ -637,7 +634,7 @@ impl RoomHandle {
     pub(crate) async fn send_reply(&self, item_id: &str, body: &Text) -> Result<(), CoreError> {
         let item = self.find(item_id).await?;
         let event_id = item.event_id().ok_or(UserError::SendFailed)?.to_owned();
-        let content = RoomMessageEventContentWithoutRelation::text_markdown(body.as_str());
+        let content = crate::mentions::text_content(body.as_str());
         self.timeline
             .send_reply(content, event_id)
             .await
@@ -661,9 +658,7 @@ impl RoomHandle {
                 mentions: None,
             }
         } else {
-            EditedContent::RoomMessage(RoomMessageEventContentWithoutRelation::text_markdown(
-                body.as_str(),
-            ))
+            EditedContent::RoomMessage(crate::mentions::text_content(body.as_str()))
         };
         self.timeline
             .edit(&item.identifier(), new_content)

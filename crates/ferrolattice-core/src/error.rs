@@ -137,6 +137,14 @@ pub enum UserError {
     SpaceUnavailable,
     /// A thread or the thread list could not be loaded.
     ThreadUnavailable,
+    /// No Matrix user with this ID exists, or the ID is malformed.
+    UserNotFound,
+    /// The user directory could not be searched.
+    UserSearchFailed,
+    /// A new chat or group could not be created.
+    ChatCreateFailed,
+    /// A change to the chat (name, description, picture, members) failed.
+    ChatChangeFailed,
     /// Anything else; details are in the log.
     Unknown,
 }

@@ -253,6 +253,7 @@ impl Mock<'_> {
         let item = TimelineItem {
             id: format!("tlocal-{txn}"),
             kind: TimelineItemKind::Message(MessageItem {
+                mentions_me: false,
                 event_id: None,
                 transaction_id: Some(txn.clone()),
                 sender: me(),
@@ -439,6 +440,7 @@ fn reply_item(
     TimelineItem {
         id: format!("t-{root_id}-{k}"),
         kind: TimelineItemKind::Message(MessageItem {
+            mentions_me: false,
             event_id: Some(format!("$t{k}-{root_id}")),
             transaction_id: None,
             sender,

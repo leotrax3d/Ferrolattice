@@ -90,6 +90,18 @@ export global Errors {
         if code == 46 {
             return @tr("The thread could not be loaded. Please try again.");
         }
+        if code == 50 {
+            return @tr("This person could not be found. Please check the Matrix ID.");
+        }
+        if code == 51 {
+            return @tr("The chat could not be created. Please try again.");
+        }
+        if code == 52 {
+            return @tr("Searching for people did not work. You can still enter a full Matrix ID.");
+        }
+        if code == 53 {
+            return @tr("The change could not be saved. Please try again.");
+        }
         return @tr("Something went wrong. Please try again.");
     }
 }

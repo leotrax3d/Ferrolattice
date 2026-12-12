@@ -12,6 +12,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tokio::sync::mpsc::{self, error::TryRecvError};
 
+#[path = "mock_chat.rs"]
+mod chat;
 #[path = "mock_media.rs"]
 mod media;
 #[path = "mock_threads.rs"]
@@ -194,6 +196,7 @@ struct Mock<'a> {
     /// Rooms joined through the space browser.
     joined_extra: Vec<String>,
     threads: threads::Threads,
+    people: chat::People,
 }
 
 /// Runs the mock backend until [`Command::Shutdown`] or until the command
@@ -215,6 +218,7 @@ pub(crate) fn run(
         spaces: threads::make_spaces(),
         joined_extra: Vec::new(),
         threads: threads::Threads::default(),
+        people: chat::People::default(),
     };
     mock.emit(Event::Ready);
     mock.login_events();
@@ -287,7 +291,7 @@ fn make_rooms() -> Vec<MockRoom> {
             is_invite,
             inviter: is_invite.then(|| people[0].clone()),
             is_direct: !group,
-            is_encrypted: i % 2 == 0,
+            is_encrypted: Some(i % 2 == 0),
             unread_messages: unread,
             unread_mentions: 0,
             unread_notifications: unread,
@@ -371,6 +375,14 @@ fn build_items(room: &MockRoom, room_index: usize) -> Vec<TimelineItem> {
         if i % 97 == 5 {
             body.push_str("\nSecond line of the same message.");
         }
+        // Some messages mention the user, some carry a link (preview card).
+        let mention = !own && i % 31 == 9;
+        if mention {
+            body = format!("@Me {body}");
+        }
+        if i % 43 == 17 {
+            body.push_str(" https://example.org/garden-guide");
+        }
         let quoted = (i >= 3 && i % 13 == 5)
             .then(|| quote_source(&items, i - 3))
             .flatten();
@@ -382,6 +394,7 @@ fn build_items(room: &MockRoom, room_index: usize) -> Vec<TimelineItem> {
         items.push(TimelineItem {
             id: format!("m{i}"),
             kind: TimelineItemKind::Message(MessageItem {
+                mentions_me: mention && text_message,
                 event_id: Some(format!("$ev{i}")),
                 transaction_id: None,
                 sender,
@@ -439,6 +452,7 @@ impl Mock<'_> {
         let all = self.rooms.iter().map(|r| r.summary.clone()).collect();
         self.emit(Event::RoomList(vec![ListDiff::Reset(all)]));
         self.emit(Event::Spaces(self.spaces.clone()));
+        self.chat_login_events();
     }
 
     fn room_index(&self, room_id: &str) -> Option<usize> {
@@ -573,6 +587,7 @@ impl Mock<'_> {
             | Command::EditMessage { .. }
             | Command::Redact { .. }
             | Command::Forward { .. }) => self.handle_media(other),
+            Command::Chat(command) => self.handle_chat(command),
             // Typing of the user and anything new needs no reaction.
             _ => {}
         }
@@ -678,6 +693,7 @@ impl Mock<'_> {
         let item = TimelineItem {
             id: format!("local-{txn}"),
             kind: TimelineItemKind::Message(MessageItem {
+                mentions_me: false,
                 event_id: None,
                 transaction_id: Some(txn.clone()),
                 sender: me(),
@@ -904,6 +920,7 @@ impl Mock<'_> {
             let item = TimelineItem {
                 id: format!("reply{}", open.next_txn),
                 kind: TimelineItemKind::Message(MessageItem {
+                    mentions_me: false,
                     event_id: Some(format!("$reply{}", open.next_txn)),
                     transaction_id: None,
                     sender: user.clone(),
@@ -971,6 +988,7 @@ mod tests {
             spaces: threads::make_spaces(),
             joined_extra: Vec::new(),
             threads: threads::Threads::default(),
+            people: chat::People::default(),
         };
         let room_id = mock
             .rooms

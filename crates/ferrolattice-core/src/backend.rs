@@ -23,8 +23,8 @@ use matrix_sdk_ui::sync_service::{self, SyncService};
 use tokio::{sync::mpsc, task::JoinHandle as TaskHandle};
 
 use crate::{
-    BackendConfig, Command, CoreError, Event, SessionInfo, SessionState, SyncMode, SyncState,
-    UserError, VoiceState,
+    BackendConfig, ChatCommand, Command, CoreError, Event, SessionInfo, SessionState, SyncMode,
+    SyncState, UserError, VoiceState,
     avatars::Avatars,
     media::MediaStore,
     room::{self, OpenRoom},
@@ -175,7 +175,7 @@ impl EventSink {
         self.0.send(event).is_ok()
     }
 
-    fn error(&self, error: &CoreError) {
+    pub(crate) fn error(&self, error: &CoreError) {
         let user_error = error.user_error();
         // `Display` of `CoreError` never contains secrets or message texts.
         tracing::warn!(%error, ?user_error, "operation failed");
@@ -233,6 +233,7 @@ struct Session {
     thread: Option<crate::room::OpenThread>,
     profile_task: Option<Task>,
     crypto: crate::crypto::Crypto,
+    chat: crate::chat::Chat,
     tasks: Vec<Task>,
 }
 
@@ -587,6 +588,11 @@ impl Backend {
                 )));
             }
             Command::Crypto(command) => session.crypto.handle(command),
+            Command::Chat(command @ ChatCommand::SaveDraft { .. }) => {
+                // Commit each local change in command order, even right before shutdown.
+                session.chat.run(command).await?;
+            }
+            Command::Chat(command) => session.chat.handle(command),
             other @ (Command::SendMedia { .. }
             | Command::StartVoiceRecording
             | Command::StopVoiceRecording { .. }
@@ -926,6 +932,13 @@ impl Backend {
         }
 
         let crypto = crate::crypto::Crypto::start(&client, &self.events);
+        let chat = crate::chat::Chat::new(
+            client.clone(),
+            avatars.clone(),
+            self.events.clone(),
+            self.config.media_dir().join("previews"),
+        );
+        tasks.push(chat.start());
         self.session = Some(Session {
             profile_task: None,
             client,
@@ -937,6 +950,7 @@ impl Backend {
             room: None,
             thread: None,
             crypto,
+            chat,
             tasks,
         });
     }

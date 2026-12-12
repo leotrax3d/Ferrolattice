@@ -224,6 +224,7 @@ pub fn room_row(room: &RoomSummary, avatars: &mut Avatars) -> (RoomRow, RoomMeta
         muted: room.is_muted,
         invite: room.is_invite,
         direct: room.is_direct,
+        draft: false,
     };
     (
         row,
@@ -281,6 +282,13 @@ fn blank_row(item: &TimelineItem) -> TimelineRow {
         reactions: ModelRc::default(),
         thread_replies: 0,
         thread_unread: false,
+        mentions_me: false,
+        link_url: SharedString::new(),
+        link_title: SharedString::new(),
+        link_description: SharedString::new(),
+        link_site: SharedString::new(),
+        link_image: Image::default(),
+        link_has_image: false,
     }
 }
 
@@ -356,7 +364,14 @@ fn message_row(base: TimelineRow, m: &MessageItem, group: bool, avatars: &Avatar
     };
     let image = avatars.get(m.sender.avatar_url.as_deref());
     let live = !matches!(m.content, MessageContent::Redacted);
+    let link_url = if text_kind == 0 {
+        first_link(&text).unwrap_or_default()
+    } else {
+        ""
+    };
     let mut row = TimelineRow {
+        mentions_me: m.mentions_me,
+        link_url: link_url.into(),
         thread_replies: i32::try_from(m.thread_replies).unwrap_or(i32::MAX),
         can_edit: m.editable,
         can_delete: m.is_own && live,
@@ -397,6 +412,24 @@ fn message_row(base: TimelineRow, m: &MessageItem, group: bool, avatars: &Avatar
         reply_fields(&mut row, reply);
     }
     row
+}
+
+/// The first `http(s)://` link of a text, without trailing punctuation.
+pub fn first_link(text: &str) -> Option<&str> {
+    text.match_indices("http").find_map(|(start, _)| {
+        let rest = &text[start..];
+        if !rest.starts_with("https://") && !rest.starts_with("http://") {
+            return None;
+        }
+        let end = rest
+            .find(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"'))
+            .unwrap_or(rest.len());
+        let link = rest[..end].trim_end_matches(['.', ',', ';', ':', '!', '?', ')', '\'', ']']);
+        url::Url::parse(link)
+            .ok()
+            .filter(|url| url.username().is_empty() && url.password().is_none())
+            .map(|_| link)
+    })
 }
 
 /// `TimelineRow.utd-reason`, see `SecurityTexts.utd-short` in security.slint.
@@ -607,6 +640,20 @@ pub fn thread_row(entry: &ThreadEntry, avatars: &Avatars) -> ThreadRow {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn first_link_of_a_text() {
+        assert_eq!(
+            first_link("see https://example.org/a?b=1. and http://x.y"),
+            Some("https://example.org/a?b=1")
+        );
+        assert_eq!(
+            first_link("(http://example.org/x)"),
+            Some("http://example.org/x")
+        );
+        assert_eq!(first_link("no link https:// here"), None);
+        assert_eq!(first_link("plain"), None);
+    }
 
     #[test]
     fn initials_of_names() {

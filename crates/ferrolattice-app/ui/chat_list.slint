@@ -9,6 +9,7 @@ import { AppState } from "state.slint";
 import { RoomRow } from "models.slint";
 import { Security } from "security_state.slint";
 import { Setup } from "setup_state.slint";
+import { DraftLabel, NewChatButton } from "people_parts.slint";
 
 // Two ticks (read / delivered) or one tick, sized for the list and bubbles.
 export component Ticks inherits Rectangle {
@@ -110,6 +111,7 @@ component RoomItem inherits Rectangle {
                     state: root.room.send-state;
                     y: (parent.height - self.height) / 2;
                 }
+                if root.room.draft: DraftLabel { }
                 Text {
                     text: root.room.preview-kind == 10 ? @tr("Invitation from {}", root.room.preview) : root.room.preview-kind == 1 ? @tr("Photo") : root.room.preview-kind == 6 ? @tr("Video") : root.room.preview-kind == 7 ? @tr("Voice message") : root.room.preview-kind == 8 ? @tr("File") : root.room.preview-kind == 2 ? @tr("This message was deleted") : root.room.preview-kind == 3 ? @tr("Message could not be decrypted") : root.room.preview-kind == 4 ? @tr("New activity") : root.room.preview-kind == 5 ? "" : (root.room.is-own ? @tr("You: {}", root.room.preview) : root.room.preview);
                     color: Theme.text-secondary;
@@ -194,6 +196,10 @@ export component ChatList inherits Rectangle {
                     font-weight: Theme.font-weight-strong;
                     vertical-alignment: center;
                     horizontal-stretch: 1;
+                }
+
+                NewChatButton {
+                    y: (parent.height - self.height) / 2;
                 }
 
                 menu-button := IconButton {

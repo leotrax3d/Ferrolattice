@@ -366,6 +366,7 @@ impl Mock<'_> {
         let item = TimelineItem {
             id: format!("local-{txn}"),
             kind: TimelineItemKind::Message(MessageItem {
+                mentions_me: false,
                 event_id: None,
                 transaction_id: Some(txn.clone()),
                 sender: me(),

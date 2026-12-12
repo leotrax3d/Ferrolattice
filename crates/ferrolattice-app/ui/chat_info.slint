@@ -1,0 +1,625 @@
+// Chat info panel (opens from the chat header): picture, name, description,
+// encryption, notifications, members with roles and what the user may do with
+// them, leave chat. Plus the confirmation dialog for leaving, removing,
+// banning and blocking.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "globals.slint";
+import { Avatar, Button, Icon, IconButton, Icons, Spinner, SwitchRow, TextField } from "controls.slint";
+import { AppState } from "state.slint";
+import { MemberRow, People, PeopleIcons } from "people_state.slint";
+import { PeopleScrim } from "new_chat.slint";
+
+export global RoleTexts {
+    public pure function name(role: int) -> string {
+        if role == 0 {
+            return @tr("Owner");
+        }
+        if role == 1 {
+            return @tr("Admin");
+        }
+        if role == 2 {
+            return @tr("Moderator");
+        }
+        return "";
+    }
+}
+
+component MenuEntry inherits Rectangle {
+    in property <string> text;
+    callback clicked;
+    height: 40px;
+    border-radius: Theme.radius-control;
+    background: touch.has-hover ? Theme.divider : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+    Text {
+        x: Theme.space-3;
+        text: root.text;
+        color: Theme.text-primary;
+        font-size: Theme.font-size-body;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component MemberItem inherits Rectangle {
+    in property <MemberRow> member;
+    height: 56px;
+    border-radius: 6px;
+    background: touch.has-hover && !root.member.own ? Theme.divider : transparent;
+    accessible-role: button;
+    accessible-label: root.member.name;
+    accessible-description: RoleTexts.name(root.member.role);
+    accessible-action-default => {
+        if !root.member.own {
+            menu.show();
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: root.member.own ? default : pointer;
+        clicked => {
+            if !root.member.own {
+                menu.show();
+            }
+        }
+    }
+
+    HorizontalLayout {
+        padding: Theme.space-2;
+        spacing: Theme.space-3;
+        Avatar {
+            size: 40px;
+            y: (parent.height - self.height) / 2;
+            source: root.member.avatar;
+            has-image: root.member.has-avatar;
+            initials: root.member.initials;
+            color-index: root.member.color-index;
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: root.member.own ? @tr("You") : root.member.name;
+                color: Theme.text-primary;
+                font-size: Theme.font-size-body;
+                overflow: elide;
+            }
+
+            Text {
+                text: root.member.invited ? @tr("Invited") : root.member.ignored ? @tr("Blocked") : root.member.id;
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+                overflow: elide;
+            }
+        }
+
+        if root.member.role < 3: Rectangle {
+            y: (parent.height - self.height) / 2;
+            height: 22px;
+            width: badge.preferred-width + 2 * Theme.space-2;
+            border-radius: 11px;
+            border-width: 1px;
+            border-color: Theme.accent;
+            badge := Text {
+                text: RoleTexts.name(root.member.role);
+                color: Theme.accent;
+                font-size: Theme.font-size-caption;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    menu := PopupWindow {
+        x: root.width - 220px;
+        y: root.height - 8px;
+        width: 220px;
+        Rectangle {
+            background: Theme.surface;
+            border-radius: Theme.radius-control;
+            border-width: 1px;
+            border-color: Theme.divider;
+            VerticalLayout {
+                padding: Theme.space-1;
+                MenuEntry {
+                    text: @tr("Send message");
+                    clicked => {
+                        People.message-member(root.member.id);
+                    }
+                }
+
+                if root.member.can-change-role && root.member.role != 1 && !root.member.invited: MenuEntry {
+                    text: @tr("Make admin");
+                    clicked => {
+                        People.set-role(root.member.id, 1);
+                    }
+                }
+                if root.member.can-change-role && root.member.role != 2 && !root.member.invited: MenuEntry {
+                    text: @tr("Make moderator");
+                    clicked => {
+                        People.set-role(root.member.id, 2);
+                    }
+                }
+                if root.member.can-change-role && root.member.role < 3 && root.member.role > 0: MenuEntry {
+                    text: @tr("Remove role");
+                    clicked => {
+                        People.set-role(root.member.id, 3);
+                    }
+                }
+                if root.member.can-kick: MenuEntry {
+                    text: root.member.invited ? @tr("Withdraw invitation") : @tr("Remove from chat");
+                    clicked => {
+                        People.ask(2, root.member.id, root.member.name);
+                    }
+                }
+                if root.member.can-ban: MenuEntry {
+                    text: @tr("Ban from chat");
+                    clicked => {
+                        People.ask(3, root.member.id, root.member.name);
+                    }
+                }
+                MenuEntry {
+                    text: root.member.ignored ? @tr("Unblock") : @tr("Block");
+                    clicked => {
+                        if root.member.ignored {
+                            People.unignore(root.member.id);
+                        } else {
+                            People.ask(4, root.member.id, root.member.name);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A line with an icon, a text and an optional action.
+component InfoLine inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> clickable;
+    in property <color> tint: Theme.text-primary;
+    callback clicked;
+    height: 48px;
+    border-radius: 6px;
+    background: root.clickable && touch.has-hover ? Theme.divider : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        if root.clickable {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-2;
+        spacing: Theme.space-3;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            commands: root.icon;
+            size: 22px;
+            tint: root.tint == Theme.text-primary ? Theme.text-secondary : root.tint;
+        }
+
+        Text {
+            text: root.text;
+            color: root.tint;
+            font-size: Theme.font-size-body;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.clickable ? pointer : default;
+        clicked => {
+            if root.clickable {
+                root.clicked();
+            }
+        }
+    }
+}
+
+component InfoHeader inherits VerticalLayout {
+    property <bool> editing-name: false;
+    property <bool> editing-topic: false;
+    spacing: Theme.space-2;
+    padding-bottom: Theme.space-2;
+    // Picture.
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 112px;
+            height: 112px;
+            accessible-role: button;
+            accessible-label: People.info-can-avatar ? @tr("Change the chat picture") : People.info-name;
+            accessible-action-default => {
+                if People.info-can-avatar {
+                    People.change-avatar();
+                }
+            }
+            Avatar {
+                size: 112px;
+                source: People.info-avatar;
+                has-image: People.info-has-avatar;
+                initials: People.info-initials;
+                color-index: People.info-color-index;
+            }
+
+            if People.info-can-avatar: Rectangle {
+                x: parent.width - self.width;
+                y: parent.height - self.height;
+                width: 36px;
+                height: 36px;
+                border-radius: 18px;
+                background: Theme.accent;
+                border-width: 2px;
+                border-color: Theme.surface;
+                Icon {
+                    x: 7px;
+                    y: 7px;
+                    commands: Icons.photo;
+                    size: 20px;
+                    tint: Theme.accent-text;
+                }
+            }
+            if People.info-can-avatar: TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    People.change-avatar();
+                }
+            }
+        }
+    }
+
+    if People.info-can-avatar && People.info-has-avatar: HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            height: 24px;
+            width: remove-label.preferred-width + Theme.space-4;
+            accessible-role: button;
+            accessible-label: remove-label.text;
+            remove-label := Text {
+                text: @tr("Remove picture");
+                color: Theme.accent;
+                font-size: Theme.font-size-caption;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    People.remove-avatar();
+                }
+            }
+        }
+    }
+
+    // Name.
+    if !root.editing-name: HorizontalLayout {
+        alignment: center;
+        spacing: Theme.space-1;
+        Text {
+            text: People.info-name;
+            color: Theme.text-primary;
+            font-size: Theme.font-size-headline;
+            font-weight: Theme.font-weight-strong;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if People.info-can-rename: IconButton {
+            button-size: 32px;
+            icon: Icons.edit;
+            label: @tr("Rename chat");
+            clicked => {
+                root.editing-name = true;
+            }
+        }
+    }
+    if root.editing-name: HorizontalLayout {
+        spacing: Theme.space-2;
+        name-field := TextField {
+            text: People.info-name;
+            placeholder: @tr("Chat name");
+            accepted(text) => {
+                if text != "" {
+                    People.rename(text);
+                }
+                root.editing-name = false;
+            }
+            init => {
+                self.focus();
+            }
+        }
+
+        Button {
+            text: @tr("Save");
+            enabled: name-field.text != "";
+            clicked => {
+                People.rename(name-field.text);
+                root.editing-name = false;
+            }
+        }
+    }
+
+    Text {
+        text: People.info-direct ? People.info-direct-id : @tr("Group · {n} member" | "Group · {n} members" % People.info-member-count);
+        color: Theme.text-secondary;
+        font-size: Theme.font-size-body;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+
+    // Description.
+    if !root.editing-topic && (People.info-topic != "" || People.info-can-topic): Rectangle {
+        height: topic-row.preferred-height;
+        topic-row := HorizontalLayout {
+            padding-top: Theme.space-2;
+            spacing: Theme.space-2;
+            Text {
+                text: People.info-topic != "" ? People.info-topic : @tr("Add a description");
+                color: People.info-topic != "" ? Theme.text-primary : Theme.accent;
+                font-size: Theme.font-size-body;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+
+            if People.info-can-topic: IconButton {
+                button-size: 32px;
+                icon: Icons.edit;
+                label: @tr("Change description");
+                clicked => {
+                    root.editing-topic = true;
+                }
+            }
+        }
+    }
+    if root.editing-topic: HorizontalLayout {
+        spacing: Theme.space-2;
+        topic-field := TextField {
+            text: People.info-topic;
+            placeholder: @tr("Description");
+            accepted(text) => {
+                People.set-topic(text);
+                root.editing-topic = false;
+            }
+            init => {
+                self.focus();
+            }
+        }
+
+        Button {
+            text: @tr("Save");
+            clicked => {
+                People.set-topic(topic-field.text);
+                root.editing-topic = false;
+            }
+        }
+    }
+
+    Rectangle {
+        height: 1px;
+        background: Theme.divider;
+    }
+
+    InfoLine {
+        icon: PeopleIcons.lock;
+        text: People.info-encrypted ? @tr("Messages are end-to-end encrypted. Only the people in this chat can read them.") : @tr("Messages in this chat are not encrypted.");
+    }
+
+    Rectangle {
+        height: 48px;
+        SwitchRow {
+            x: Theme.space-2;
+            width: parent.width - Theme.space-2;
+            height: parent.height;
+            label: @tr("Mute notifications");
+            checked: AppState.room-muted;
+            toggled => {
+                AppState.toggle-mute();
+            }
+        }
+    }
+
+    if People.info-can-invite && !People.info-direct: InfoLine {
+        icon: PeopleIcons.person-add;
+        text: @tr("Invite people");
+        tint: Theme.accent;
+        clickable: true;
+        clicked => {
+            People.open-dialog(4);
+        }
+    }
+    if People.info-direct && People.info-direct-id != "": InfoLine {
+        icon: PeopleIcons.block;
+        text: People.info-direct-ignored ? @tr("Unblock {}", People.info-name) : @tr("Block {}", People.info-name);
+        tint: Theme.accent;
+        clickable: true;
+        clicked => {
+            if People.info-direct-ignored {
+                People.unignore(People.info-direct-id);
+            } else {
+                People.ask(4, People.info-direct-id, People.info-name);
+            }
+        }
+    }
+    InfoLine {
+        icon: PeopleIcons.leave;
+        text: @tr("Leave chat");
+        tint: Theme.accent;
+        clickable: true;
+        clicked => {
+            People.ask(1, "", People.info-name);
+        }
+    }
+
+    Rectangle {
+        height: 1px;
+        background: Theme.divider;
+    }
+
+    HorizontalLayout {
+        padding-top: Theme.space-2;
+        spacing: Theme.space-2;
+        Text {
+            text: @tr("Members");
+            color: Theme.text-secondary;
+            font-size: Theme.font-size-caption;
+            font-weight: Theme.font-weight-strong;
+            horizontal-stretch: 1;
+        }
+
+        if People.members-loading: Spinner {
+            size: 16px;
+            label: @tr("Loading members…");
+        }
+    }
+}
+
+// The panel on the right side of the window, over the chat.
+export component ChatInfoPanel inherits Rectangle {
+    PeopleScrim {
+        background: Theme.text-primary.with-alpha(0.25);
+        dismissed => {
+            People.close-info();
+        }
+    }
+
+    Rectangle {
+        width: min(420px, parent.width);
+        x: parent.width - self.width;
+        background: Theme.surface;
+        TouchArea { }
+
+        FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Escape {
+                    People.close-info();
+                    return accept;
+                }
+                return reject;
+            }
+            VerticalLayout {
+                Rectangle {
+                    height: 60px;
+                    background: Theme.sidebar;
+                    HorizontalLayout {
+                        padding-left: Theme.space-2;
+                        padding-right: Theme.space-3;
+                        spacing: Theme.space-3;
+                        IconButton {
+                            y: (parent.height - self.height) / 2;
+                            icon: Icons.close;
+                            label: @tr("Close");
+                            clicked => {
+                                People.close-info();
+                            }
+                        }
+
+                        Text {
+                            text: People.info-direct ? @tr("Contact info") : @tr("Group info");
+                            color: Theme.text-primary;
+                            font-size: Theme.font-size-title;
+                            font-weight: Theme.font-weight-strong;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    Rectangle {
+                        y: parent.height - 1px;
+                        height: 1px;
+                        background: Theme.divider;
+                    }
+                }
+
+                // The header scrolls away with the members: it is the first
+                // entry of the virtualized list.
+                ListView {
+                    vertical-stretch: 1;
+                    for i in 1 + People.members.length: Rectangle {
+                        height: entry.preferred-height;
+                        entry := VerticalLayout {
+                            padding-left: i == 0 ? Theme.space-4 : Theme.space-2;
+                            padding-right: i == 0 ? Theme.space-4 : Theme.space-2;
+                            padding-top: i == 0 ? Theme.space-4 : 0px;
+                            if i == 0: InfoHeader { }
+                            if i > 0: MemberItem {
+                                member: People.members[i - 1];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ConfirmDialog inherits Rectangle {
+    PeopleScrim {
+        dismissed => {
+            People.confirm = 0;
+        }
+    }
+
+    Rectangle {
+        width: min(400px, parent.width - 2 * Theme.space-4);
+        height: col.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        background: Theme.surface;
+        border-radius: Theme.radius-control;
+        TouchArea { }
+
+        col := VerticalLayout {
+            padding: Theme.space-5;
+            spacing: Theme.space-4;
+            Text {
+                text: People.confirm == 1 ? @tr("Leave “{}”?", People.confirm-name) : People.confirm == 2 ? @tr("Remove {} from this chat?", People.confirm-name) : People.confirm == 3 ? @tr("Ban {} from this chat?", People.confirm-name) : @tr("Block {}?", People.confirm-name);
+                color: Theme.text-primary;
+                font-size: Theme.font-size-title;
+                font-weight: Theme.font-weight-strong;
+                wrap: word-wrap;
+            }
+
+            Text {
+                text: People.confirm == 1 ? @tr("You will no longer receive messages from this chat. To come back, someone has to invite you again.") : People.confirm == 2 ? @tr("They can come back if someone invites them again.") : People.confirm == 3 ? @tr("They cannot come back until an admin lifts the ban.") : @tr("You will no longer see their messages or invitations. They are not told about it. You can undo this in Settings.");
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-body;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                alignment: end;
+                spacing: Theme.space-3;
+                Button {
+                    text: @tr("Cancel");
+                    primary: false;
+                    clicked => {
+                        People.confirm = 0;
+                    }
+                }
+
+                Button {
+                    text: People.confirm == 1 ? @tr("Leave") : People.confirm == 2 ? @tr("Remove") : People.confirm == 3 ? @tr("Ban") : @tr("Block");
+                    clicked => {
+                        People.confirm-accepted();
+                    }
+                }
+            }
+        }
+    }
+}
