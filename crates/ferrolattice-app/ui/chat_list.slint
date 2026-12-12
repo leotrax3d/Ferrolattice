@@ -1,0 +1,329 @@
+// Left column: header with own avatar and menu, search, filter chips and the
+// virtualized chat list.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "globals.slint";
+import { ChipButton, UnreadBadge } from "components.slint";
+import { Avatar, Icon, IconButton, Icons } from "controls.slint";
+import { AppState } from "state.slint";
+import { RoomRow } from "models.slint";
+
+// Two ticks (read / delivered) or one tick, sized for the list and bubbles.
+export component Ticks inherits Rectangle {
+    in property <int> state; // 0 sent, 1 sending, 2 failed, 3 read
+    in property <color> read-color: Theme.accent;
+    width: 18px;
+    height: 14px;
+    if root.state == 1: Icon {
+        x: 2px;
+        commands: Icons.clock;
+        size: 12px;
+        line: 2px;
+        tint: Theme.text-secondary;
+    }
+    if root.state == 2: Icon {
+        x: 2px;
+        commands: Icons.alert;
+        size: 12px;
+        line: 2px;
+        tint: Theme.accent;
+    }
+    if root.state == 0 || root.state == 3: Path {
+        x: 0;
+        y: 2px;
+        width: 18px;
+        height: 12px;
+        viewbox-width: 18;
+        viewbox-height: 12;
+        commands: root.state == 3 ? "M 1 6.5 L 5 10.5 L 12 2 M 7.5 8.5 L 9.5 10.5 L 16.5 2" : "M 4 6.5 L 8 10.5 L 15 2";
+        stroke: root.state == 3 ? root.read-color : Theme.text-secondary;
+        stroke-width: 1.6px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        fill: transparent;
+    }
+}
+
+component RoomItem inherits Rectangle {
+    in property <RoomRow> room;
+    in property <bool> selected;
+    callback clicked;
+    height: 72px;
+    background: root.selected ? Theme.divider : touch.has-hover ? Theme.divider.with-alpha(0.5) : transparent;
+    accessible-role: button;
+    accessible-label: root.room.name;
+    accessible-action-default => {
+        root.clicked();
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+        spacing: Theme.space-3;
+        Avatar {
+            y: (parent.height - self.height) / 2;
+            size: 48px;
+            source: root.room.avatar;
+            has-image: root.room.has-avatar;
+            initials: root.room.initials;
+            color-index: root.room.color-index;
+        }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            HorizontalLayout {
+                spacing: Theme.space-2;
+                Text {
+                    text: root.room.name;
+                    color: Theme.text-primary;
+                    font-size: Theme.font-size-title;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+
+                Text {
+                    text: root.room.time-kind == 1 ? @tr("Yesterday") : root.room.time;
+                    color: root.room.unread > 0 ? Theme.accent : Theme.text-secondary;
+                    font-size: Theme.font-size-caption;
+                    font-weight: root.room.unread > 0 ? Theme.font-weight-strong : Theme.font-weight-regular;
+                    vertical-alignment: center;
+                }
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-1;
+                height: 22px;
+                if root.room.is-own && root.room.preview-kind != 10: Ticks {
+                    state: root.room.send-state;
+                    y: (parent.height - self.height) / 2;
+                }
+                Text {
+                    text: root.room.preview-kind == 10 ? @tr("Invitation from {}", root.room.preview) : root.room.preview-kind == 1 ? @tr("Photo, video or file") : root.room.preview-kind == 2 ? @tr("This message was deleted") : root.room.preview-kind == 3 ? @tr("Message could not be decrypted") : root.room.preview-kind == 4 ? @tr("New activity") : root.room.preview-kind == 5 ? "" : (root.room.is-own ? @tr("You: {}", root.room.preview) : root.room.preview);
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-size-body;
+                    overflow: elide;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                if root.room.muted: Icon {
+                    commands: Icons.mute;
+                    size: 16px;
+                    y: (parent.height - self.height) / 2;
+                    tint: Theme.text-secondary;
+                }
+                if root.room.unread > 0: UnreadBadge {
+                    text: root.room.unread > 99 ? "99+" : root.room.unread;
+                    y: (parent.height - self.height) / 2;
+                    background: root.room.muted ? Theme.text-secondary : Theme.unread-badge;
+                }
+                if root.room.invite: UnreadBadge {
+                    text: "!";
+                    y: (parent.height - self.height) / 2;
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        x: 76px;
+        y: parent.height - 1px;
+        height: 1px;
+        width: parent.width - self.x;
+        background: Theme.divider.with-alpha(0.6);
+    }
+}
+
+export component ChatList inherits Rectangle {
+    background: Theme.sidebar;
+
+    VerticalLayout {
+        // Header
+        Rectangle {
+            height: 60px;
+            HorizontalLayout {
+                padding-left: Theme.space-3;
+                padding-right: Theme.space-2;
+                spacing: Theme.space-3;
+                Avatar {
+                    y: (parent.height - self.height) / 2;
+                    size: 40px;
+                    initials: AppState.my-initials;
+                    color-index: 0;
+                }
+
+                Text {
+                    text: @tr("Chats");
+                    color: Theme.text-primary;
+                    font-size: Theme.font-size-headline;
+                    font-weight: Theme.font-weight-strong;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                menu-button := IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.dots;
+                    filled: true;
+                    label: @tr("Menu");
+                    clicked => {
+                        menu.show();
+                    }
+                }
+            }
+        }
+
+        // Search
+        Rectangle {
+            height: 48px;
+            Rectangle {
+                x: Theme.space-3;
+                y: 4px;
+                width: parent.width - 2 * Theme.space-3;
+                height: 40px;
+                border-radius: 20px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: search-input.has-focus ? Theme.accent : Theme.divider;
+                Icon {
+                    x: Theme.space-3;
+                    y: (parent.height - self.height) / 2;
+                    commands: Icons.search;
+                    size: 18px;
+                }
+
+                if search-input.text == "": Text {
+                    x: 42px;
+                    text: @tr("Search chats");
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-size-body;
+                    vertical-alignment: center;
+                }
+                search-input := TextInput {
+                    x: 42px;
+                    width: parent.width - 42px - Theme.space-3;
+                    height: parent.height;
+                    vertical-alignment: center;
+                    single-line: true;
+                    color: Theme.text-primary;
+                    font-size: Theme.font-size-body;
+                    accessible-label: @tr("Search chats");
+                    edited => {
+                        AppState.search-text = self.text;
+                        AppState.filter-changed(AppState.filter-index, self.text);
+                    }
+                }
+            }
+        }
+
+        // Filter chips
+        Rectangle {
+            height: 44px;
+            HorizontalLayout {
+                padding-left: Theme.space-3;
+                padding-right: Theme.space-3;
+                padding-top: 6px;
+                padding-bottom: 6px;
+                spacing: Theme.space-2;
+                alignment: start;
+                ChipButton {
+                    text: @tr("All");
+                    selected: AppState.filter-index == 0;
+                    clicked => {
+                        AppState.filter-index = 0;
+                        AppState.filter-changed(0, AppState.search-text);
+                    }
+                }
+
+                ChipButton {
+                    text: @tr("Unread");
+                    selected: AppState.filter-index == 1;
+                    clicked => {
+                        AppState.filter-index = 1;
+                        AppState.filter-changed(1, AppState.search-text);
+                    }
+                }
+
+                ChipButton {
+                    text: @tr("Groups");
+                    selected: AppState.filter-index == 2;
+                    clicked => {
+                        AppState.filter-index = 2;
+                        AppState.filter-changed(2, AppState.search-text);
+                    }
+                }
+
+                ChipButton {
+                    text: @tr("Direct");
+                    selected: AppState.filter-index == 3;
+                    clicked => {
+                        AppState.filter-index = 3;
+                        AppState.filter-changed(3, AppState.search-text);
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            ListView {
+                for room[i] in AppState.rooms: RoomItem {
+                    room: room;
+                    selected: AppState.chat-open && AppState.selected-room-id == room.id;
+                    clicked => {
+                        AppState.room-clicked(room.id);
+                    }
+                }
+            }
+
+            if AppState.rooms.length == 0: Text {
+                text: @tr("No chats yet");
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-body;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    menu := PopupWindow {
+        x: root.width - 200px - Theme.space-2;
+        y: 52px;
+        width: 200px;
+        Rectangle {
+            background: Theme.surface;
+            border-radius: Theme.radius-control;
+            border-width: 1px;
+            border-color: Theme.divider;
+            VerticalLayout {
+                padding: Theme.space-1;
+                Rectangle {
+                    height: 40px;
+                    border-radius: Theme.radius-control;
+                    background: logout-touch.has-hover ? Theme.divider : transparent;
+                    Text {
+                        x: Theme.space-3;
+                        text: @tr("Log out");
+                        color: Theme.text-primary;
+                        font-size: Theme.font-size-body;
+                        vertical-alignment: center;
+                    }
+
+                    logout-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            AppState.logout();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

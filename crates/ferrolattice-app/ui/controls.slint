@@ -1,0 +1,178 @@
+// Basic controls: own simple line icons, buttons, avatar, text field.
+
+import { Theme } from "globals.slint";
+
+// Icons are SVG path data on a 24 x 24 grid, drawn for Ferrolattice.
+export global Icons {
+    out property <string> search: "M 10.5 3.5 A 7 7 0 1 0 10.5 17.5 A 7 7 0 1 0 10.5 3.5 Z M 15.7 15.7 L 21 21";
+    out property <string> dots: "M 12 4.5 A 1.6 1.6 0 1 0 12 7.7 A 1.6 1.6 0 1 0 12 4.5 Z M 12 10.4 A 1.6 1.6 0 1 0 12 13.6 A 1.6 1.6 0 1 0 12 10.4 Z M 12 16.3 A 1.6 1.6 0 1 0 12 19.5 A 1.6 1.6 0 1 0 12 16.3 Z";
+    out property <string> attach: "M 20 11 L 11.5 19.5 A 5 5 0 0 1 4.5 12.5 L 13 4 A 3.3 3.3 0 0 1 17.7 8.7 L 9.5 16.9 A 1.7 1.7 0 0 1 7.1 14.5 L 14.5 7.1";
+    out property <string> emoji: "M 12 3 A 9 9 0 1 0 12 21 A 9 9 0 1 0 12 3 Z M 8 14 Q 12 18 16 14 M 9 9.5 L 9 9.7 M 15 9.5 L 15 9.7";
+    out property <string> send: "M 3 20 L 21 12 L 3 4 L 3 10 L 15 12 L 3 14 Z";
+    out property <string> mic: "M 12 3 A 3 3 0 0 0 9 6 L 9 12 A 3 3 0 0 0 15 12 L 15 6 A 3 3 0 0 0 12 3 Z M 5.5 11 A 6.5 6.5 0 0 0 18.5 11 M 12 17.5 L 12 21";
+    out property <string> back: "M 15 5 L 8 12 L 15 19";
+    out property <string> mute: "M 6 17 L 6 11 A 6 6 0 0 1 14 5.3 M 18 11 L 18 17 L 20 19 L 4 19 L 6 17 M 10 21 L 14 21 M 3 3 L 21 21";
+    out property <string> clock: "M 12 3 A 9 9 0 1 0 12 21 A 9 9 0 1 0 12 3 Z M 12 7 L 12 12 L 15.5 14";
+    out property <string> alert: "M 12 3 A 9 9 0 1 0 12 21 A 9 9 0 1 0 12 3 Z M 12 7.5 L 12 13 M 12 16.4 L 12 16.6";
+    out property <string> tick: "M 4 12.5 L 9 17.5 L 20 6.5";
+    // The lattice logo: nested diamonds.
+    out property <string> logo: "M 12 2 L 22 12 L 12 22 L 2 12 Z M 12 7 L 17 12 L 12 17 L 7 12 Z M 7 7 L 17 17 M 17 7 L 7 17";
+}
+
+export component Icon inherits Path {
+    in property <length> size: 24px;
+    in property <bool> filled: false;
+    in property <color> tint: Theme.text-secondary;
+    in property <length> line: 1.7px;
+    width: root.size;
+    height: root.size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill: root.filled ? root.tint : transparent;
+    stroke: root.tint;
+    stroke-width: root.line;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+}
+
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> filled: false;
+    in property <color> tint: Theme.text-secondary;
+    in property <bool> enabled: true;
+    in property <string> label;
+    in property <length> button-size: 40px;
+    callback clicked;
+    width: root.button-size;
+    height: root.button-size;
+    border-radius: self.width / 2;
+    background: touch.has-hover && root.enabled ? Theme.divider : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        root.clicked();
+    }
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        commands: root.icon;
+        filled: root.filled;
+        tint: root.tint;
+        size: 22px;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: true;
+    in property <bool> enabled: true;
+    callback clicked;
+    min-height: 40px;
+    preferred-width: label.preferred-width + 2 * Theme.space-6;
+    border-radius: Theme.radius-control;
+    background: !root.enabled ? Theme.divider : root.primary ? (touch.has-hover ? Theme.accent.darker(0.1) : Theme.accent) : (touch.has-hover ? Theme.divider : transparent);
+    border-width: root.primary ? 0px : 1px;
+    border-color: Theme.divider;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+    label := Text {
+        text: root.text;
+        color: !root.enabled ? Theme.text-secondary : root.primary ? Theme.accent-text : Theme.text-primary;
+        font-size: Theme.font-size-body;
+        font-weight: Theme.font-weight-strong;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// Round avatar: the picture if there is one, else initials on a color that
+// depends on the person (8 shades derived from the accent color).
+export component Avatar inherits Rectangle {
+    in property <image> source;
+    in property <bool> has-image: false;
+    in property <string> initials;
+    in property <int> color-index: 0;
+    in property <length> size: 48px;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 2;
+    clip: true;
+    background: Theme.accent.mix(Theme.text-secondary, root.color-index * 0.07);
+    if root.has-image: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.source;
+        image-fit: cover;
+    }
+    if !root.has-image: Text {
+        text: root.initials;
+        color: Theme.accent-text;
+        font-size: root.size * 0.38;
+        font-weight: Theme.font-weight-strong;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component TextField inherits Rectangle {
+    in property <string> placeholder;
+    in-out property <string> text <=> input.text;
+    in property <bool> password: false;
+    in property <bool> enabled: true;
+    callback accepted(string);
+    callback edited(string);
+    min-height: 40px;
+    max-height: 40px;
+    border-radius: Theme.radius-control;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.divider;
+    forward-focus: input;
+    if input.text == "": Text {
+        x: Theme.space-3;
+        width: parent.width - 2 * Theme.space-3;
+        vertical-alignment: center;
+        text: root.placeholder;
+        color: Theme.text-secondary;
+        font-size: Theme.font-size-body;
+        overflow: elide;
+    }
+    input := TextInput {
+        x: Theme.space-3;
+        width: parent.width - 2 * Theme.space-3;
+        height: parent.height;
+        vertical-alignment: center;
+        single-line: true;
+        enabled: root.enabled;
+        input-type: root.password ? InputType.password : InputType.text;
+        color: Theme.text-primary;
+        font-size: Theme.font-size-body;
+        selection-background-color: Theme.accent;
+        selection-foreground-color: Theme.accent-text;
+        accepted => {
+            root.accepted(self.text);
+        }
+        edited => {
+            root.edited(self.text);
+        }
+    }
+}

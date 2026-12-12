@@ -1,0 +1,163 @@
+// Right column: chat header, timeline and composer; empty state and invite.
+
+import { Theme } from "globals.slint";
+import { ChatWallpaper } from "components.slint";
+import { Avatar, Button, Icon, IconButton, Icons } from "controls.slint";
+import { AppState } from "state.slint";
+import { Timeline } from "timeline.slint";
+import { Composer } from "composer.slint";
+import { Errors } from "errors.slint";
+
+export component EmptyState inherits Rectangle {
+    background: Theme.background;
+    ChatWallpaper { }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: Theme.space-4;
+        Icon {
+            commands: Icons.logo;
+            size: 72px;
+            line: 1.2px;
+            tint: Theme.accent;
+            x: (parent.width - self.width) / 2;
+        }
+
+        Text {
+            text: "Ferrolattice";
+            color: Theme.text-primary;
+            font-size: Theme.font-size-headline;
+            font-weight: Theme.font-weight-strong;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: @tr("Select a chat on the left to start messaging.");
+            color: Theme.text-secondary;
+            font-size: Theme.font-size-body;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+component ChatHeader inherits Rectangle {
+    in property <bool> narrow;
+    height: 60px;
+    background: Theme.sidebar;
+    HorizontalLayout {
+        padding-left: Theme.space-2;
+        padding-right: Theme.space-2;
+        spacing: Theme.space-3;
+        if root.narrow: IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.back;
+            label: @tr("Back to chats");
+            clicked => {
+                AppState.back();
+            }
+        }
+        Avatar {
+            y: (parent.height - self.height) / 2;
+            size: 40px;
+            source: AppState.room-avatar;
+            has-image: AppState.room-has-avatar;
+            initials: AppState.room-initials;
+            color-index: AppState.room-color-index;
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: AppState.room-title;
+                color: Theme.text-primary;
+                font-size: Theme.font-size-title;
+                font-weight: Theme.font-weight-strong;
+                overflow: elide;
+            }
+
+            Text {
+                text: AppState.typing-count == 1 ? @tr("{} is typing…", AppState.typing-names) : AppState.typing-count > 1 ? @tr("{} are typing…", AppState.typing-names) : AppState.invite-open ? @tr("Invitation") : AppState.room-direct ? @tr("Direct chat") : @tr("Group chat");
+                color: AppState.typing-count > 0 ? Theme.accent : Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+                overflow: elide;
+            }
+        }
+
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.search;
+            label: @tr("Search in chat");
+            enabled: false;
+        }
+
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.dots;
+            filled: true;
+            label: @tr("Chat menu");
+            enabled: false;
+        }
+    }
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.divider;
+    }
+}
+
+component InvitePane inherits Rectangle {
+    ChatWallpaper { }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: Theme.space-4;
+        padding: Theme.space-8;
+        Text {
+            text: @tr("{} invited you to this chat.", AppState.invite-from);
+            color: Theme.text-primary;
+            font-size: Theme.font-size-title;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: Theme.space-3;
+            Button {
+                text: @tr("Accept");
+                clicked => {
+                    AppState.accept-invite();
+                }
+            }
+
+            Button {
+                text: @tr("Decline");
+                primary: false;
+                clicked => {
+                    AppState.decline-invite();
+                }
+            }
+        }
+    }
+}
+
+export component ChatView inherits Rectangle {
+    in property <bool> narrow;
+    background: Theme.background;
+    if !AppState.chat-open && !root.narrow: EmptyState { }
+    if AppState.chat-open: VerticalLayout {
+        ChatHeader {
+            narrow: root.narrow;
+        }
+
+        if AppState.invite-open: InvitePane {
+            vertical-stretch: 1;
+        }
+        if !AppState.invite-open: Timeline {
+            vertical-stretch: 1;
+        }
+        if !AppState.invite-open: Composer { }
+    }
+}

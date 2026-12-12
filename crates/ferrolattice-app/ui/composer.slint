@@ -1,0 +1,108 @@
+// Message input bar: emoji, attach, multiline field, send / microphone.
+
+import { Theme } from "globals.slint";
+import { Icon, IconButton, Icons } from "controls.slint";
+import { AppState } from "state.slint";
+
+component BottomSlot inherits Rectangle {
+    width: 40px;
+    @children
+}
+
+export component Composer inherits Rectangle {
+    // Enter sends, Shift+Enter inserts a new line.
+    function submit() {
+        if (input.text != "") {
+            AppState.send(input.text);
+            input.text = "";
+            AppState.typing(false);
+        }
+    }
+    background: Theme.sidebar;
+    height: max(60px, box.height + 2 * Theme.space-2);
+
+    HorizontalLayout {
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+        padding-top: Theme.space-2;
+        padding-bottom: Theme.space-2;
+        spacing: Theme.space-1;
+        BottomSlot {
+            IconButton {
+                y: parent.height - self.height;
+                icon: Icons.emoji;
+                label: @tr("Emoji");
+                enabled: false;
+            }
+        }
+
+        BottomSlot {
+            IconButton {
+                y: parent.height - self.height;
+                icon: Icons.attach;
+                label: @tr("Attach");
+                enabled: false;
+            }
+        }
+
+        box := Rectangle {
+            horizontal-stretch: 1;
+            height: min(max(44px, input.preferred-height + 2 * Theme.space-3), 140px);
+            border-radius: 22px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: input.has-focus ? Theme.accent : Theme.divider;
+
+            if input.text == "": Text {
+                x: Theme.space-4;
+                text: @tr("Type a message");
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-body;
+                vertical-alignment: center;
+            }
+            input := TextInput {
+                x: Theme.space-4;
+                y: Theme.space-3;
+                width: parent.width - 2 * Theme.space-4;
+                height: parent.height - 2 * Theme.space-3;
+                wrap: word-wrap;
+                single-line: false;
+                color: Theme.text-primary;
+                font-size: Theme.font-size-body;
+                selection-background-color: Theme.accent;
+                selection-foreground-color: Theme.accent-text;
+                accessible-label: @tr("Type a message");
+                enabled: AppState.chat-open && !AppState.invite-open;
+                key-pressed(event) => {
+                    if (event.text == Key.Return && !event.modifiers.shift) {
+                        root.submit();
+                        return accept;
+                    }
+                    return reject;
+                }
+                edited => {
+                    AppState.typing(self.text != "");
+                }
+            }
+        }
+
+        if input.text != "": BottomSlot {
+            IconButton {
+                y: parent.height - self.height;
+                icon: Icons.send;
+                filled: true;
+                tint: Theme.accent;
+                label: @tr("Send");
+                clicked => {
+                    root.submit();
+                }
+            }
+        }
+        if input.text == "": IconButton {
+            y: parent.height - self.height;
+            icon: Icons.mic;
+            label: @tr("Voice message");
+            enabled: false;
+        }
+    }
+}

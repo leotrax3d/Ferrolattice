@@ -257,6 +257,7 @@ mod tests {
             unread_mentions: 0,
             unread_notifications: 0,
             marked_unread: false,
+            is_muted: false,
             last_message: None,
             timestamp_ms,
         }

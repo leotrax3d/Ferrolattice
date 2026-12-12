@@ -12,6 +12,8 @@ mod config;
 mod convert;
 mod error;
 mod message;
+#[cfg(feature = "mock")]
+mod mock;
 mod room;
 mod room_list;
 mod session;

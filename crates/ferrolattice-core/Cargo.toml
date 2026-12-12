@@ -10,7 +10,8 @@ publish.workspace = true
 
 [features]
 default = []
-# Supplies fake data instead of a real Matrix connection (filled in a later step).
+# `spawn()` starts a mock backend that emits the same events with generated
+# fake data (layout work, scroll tests with 10,000 messages).
 mock = []
 
 [dependencies]

@@ -27,8 +27,10 @@ export global Theme {
     in-out property <color> unread-badge: #b5532a;
     // Line color of the lattice wallpaper in the chat area.
     in-out property <color> chat-wallpaper-pattern: #e3d0c4;
-    // SVG path of the lattice wallpaper (generated in Rust, see ChatWallpaper).
-    in-out property <string> chat-wallpaper-path;
+    // One repeating tile of the lattice wallpaper in `chat-wallpaper-pattern`
+    // on a transparent background (drawn in Rust, see src/wallpaper.rs). A
+    // texture repeats much faster in the software renderer than a huge path.
+    in-out property <image> chat-wallpaper-tile;
 
     // ---- Typography ----
     out property <string> font-family: "Inter";

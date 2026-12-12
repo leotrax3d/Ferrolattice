@@ -43,6 +43,7 @@ fn apply_palette(window: &MainWindow, p: &Palette) {
     theme.set_divider(color(p.divider));
     theme.set_unread_badge(color(p.unread_badge));
     theme.set_chat_wallpaper_pattern(color(p.chat_wallpaper_pattern));
+    theme.set_chat_wallpaper_tile(crate::wallpaper::tile(p.chat_wallpaper_pattern));
     let swatches = [
         swatch("background", p.background),
         swatch("surface", p.surface),
@@ -83,7 +84,6 @@ pub fn init(window: &MainWindow) -> slint::Timer {
     let names: Vec<SharedString> = schemes.iter().map(|s| s.name.as_str().into()).collect();
     let theme = window.global::<Theme>();
     theme.set_scheme_names(ModelRc::new(VecModel::from(names)));
-    theme.set_chat_wallpaper_path(ferrolattice_theme::lattice_path(4096, 2304, 48).into());
 
     let default_index = schemes
         .iter()

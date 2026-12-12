@@ -1,0 +1,167 @@
+// Simple login page. Self-contained (no global state besides Theme) so the
+// setup wizard can embed it later: the owner binds the properties and reacts
+// to the callbacks.
+
+import { Theme } from "globals.slint";
+import { Button, Icon, Icons, TextField } from "controls.slint";
+import { Errors } from "errors.slint";
+
+export component LoginPage inherits Rectangle {
+    in property <bool> busy;
+    // Check of the homeserver: running / done, and what it offers.
+    in property <bool> checking;
+    in-out property <bool> checked;
+    in property <bool> supports-password: true;
+    in property <bool> supports-browser: true;
+    // `UserError` code of the last failure, 0 = none (see errors.slint).
+    in property <int> error-code;
+    // URL of a running browser login, shown in case the browser did not open.
+    in property <string> browser-url;
+    in-out property <string> homeserver: "matrix.org";
+    in-out property <string> username;
+    in-out property <string> password;
+
+    callback check-server(string);
+    callback login-password(string, string, string);
+    callback login-browser(string);
+    callback cancel;
+
+    background: Theme.background;
+
+    Rectangle {
+        width: min(parent.width - 2 * Theme.space-6, 400px);
+        height: min(parent.height, form.preferred-height + 2 * Theme.space-6);
+        background: Theme.surface;
+        border-radius: Theme.radius-bubble;
+        border-width: 1px;
+        border-color: Theme.divider;
+
+        form := VerticalLayout {
+            padding: Theme.space-6;
+            spacing: Theme.space-3;
+            Icon {
+                commands: Icons.logo;
+                size: 48px;
+                line: 1.2px;
+                tint: Theme.accent;
+                x: (parent.width - self.width) / 2;
+            }
+
+            Text {
+                text: @tr("Sign in to Ferrolattice");
+                color: Theme.text-primary;
+                font-size: Theme.font-size-headline;
+                font-weight: Theme.font-weight-strong;
+                horizontal-alignment: center;
+            }
+
+            Text {
+                text: @tr("Server");
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+            }
+
+            server := TextField {
+                text <=> root.homeserver;
+                placeholder: "matrix.org";
+                enabled: !root.busy;
+                edited => {
+                    root.checked = false;
+                }
+                accepted(t) => {
+                    root.check-server(t);
+                }
+            }
+
+            if root.checking: Text {
+                text: @tr("Checking the server…");
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+            }
+            if root.checked && root.error-code == 0: Text {
+                text: @tr("Server found.");
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+            }
+            if root.supports-password: VerticalLayout {
+                spacing: Theme.space-3;
+                alignment: start;
+                Text {
+                    text: @tr("Username");
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-size-caption;
+                }
+
+                user := TextField {
+                    text <=> root.username;
+                    placeholder: @tr("Username");
+                    enabled: !root.busy;
+                    accepted => {
+                        pass.focus();
+                    }
+                }
+
+                Text {
+                    text: @tr("Password");
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-size-caption;
+                }
+
+                pass := TextField {
+                    text <=> root.password;
+                    placeholder: @tr("Password");
+                    password: true;
+                    enabled: !root.busy;
+                    accepted => {
+                        root.login-password(root.homeserver, root.username, root.password);
+                    }
+                }
+            }
+            if root.error-code != 0: Text {
+                text: Errors.text(root.error-code);
+                color: Theme.accent;
+                font-size: Theme.font-size-body;
+                wrap: word-wrap;
+            }
+            if root.supports-password: Button {
+                text: root.busy ? @tr("Signing in…") : @tr("Log in");
+                enabled: !root.busy && root.username != "" && root.password != "";
+                clicked => {
+                    root.login-password(root.homeserver, root.username, root.password);
+                }
+            }
+            if root.supports-browser: Button {
+                text: @tr("Log in with browser");
+                primary: !root.supports-password;
+                enabled: !root.busy;
+                clicked => {
+                    root.login-browser(root.homeserver);
+                }
+            }
+            if root.busy && root.browser-url != "": VerticalLayout {
+                spacing: Theme.space-1;
+                Text {
+                    text: @tr("Finish signing in in your browser. If it did not open, copy this link:");
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-size-caption;
+                    wrap: word-wrap;
+                }
+
+                TextInput {
+                    text: root.browser-url;
+                    read-only: true;
+                    wrap: word-wrap;
+                    color: Theme.text-primary;
+                    font-size: Theme.font-size-caption;
+                }
+            }
+            if root.busy: Button {
+                text: @tr("Cancel");
+                primary: false;
+                clicked => {
+                    root.cancel();
+                }
+            }
+        }
+    }
+}

@@ -11,6 +11,336 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "Yesterday"
+msgstr "Gestern"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "Invitation from {}"
+msgstr "Einladung von {}"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "Photo, video or file"
+msgstr "Foto, Video oder Datei"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "This message was deleted"
+msgstr "Diese Nachricht wurde gelöscht"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "Message could not be decrypted"
+msgstr "Nachricht konnte nicht entschlüsselt werden"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "New activity"
+msgstr "Neue Aktivität"
+
+#: ui/chat_list.slint
+msgctxt "RoomItem"
+msgid "You: {}"
+msgstr "Du: {}"
+
+#: ui/chat_list.slint
+msgctxt "ChatList"
+msgid "Chats"
+msgstr "Chats"
+
+#: ui/chat_list.slint
+msgctxt "ChatList"
+msgid "Menu"
+msgstr "Menü"
+
+#: ui/chat_list.slint
+msgctxt "ChatList"
+msgid "Search chats"
+msgstr "Chats durchsuchen"
+
+#: ui/chat_list.slint
+msgctxt "ChatList"
+msgid "All"
+msgstr "Alle"
+
+#: ui/chat_list.slint
+msgctxt "ChatList"
+msgid "Unread"
+msgstr "Ungelesen"
+
+#: ui/chat_list.slint
+msgctxt "ChatList"
+msgid "Groups"
+msgstr "Gruppen"
+
+#: ui/chat_list.slint
+msgctxt "ChatList"
+msgid "Direct"
+msgstr "Direkt"
+
+#: ui/chat_list.slint
+msgctxt "ChatList"
+msgid "No chats yet"
+msgstr "Noch keine Chats"
+
+#: ui/chat_list.slint
+msgctxt "ChatList"
+msgid "Log out"
+msgstr "Abmelden"
+
+#: ui/chat_view.slint
+msgctxt "EmptyState"
+msgid "Select a chat on the left to start messaging."
+msgstr "Wähle links einen Chat aus, um Nachrichten zu schreiben."
+
+#: ui/chat_view.slint
+msgctxt "ChatHeader"
+msgid "Back to chats"
+msgstr "Zurück zu den Chats"
+
+#: ui/chat_view.slint
+msgctxt "ChatHeader"
+msgid "{} is typing…"
+msgstr "{} schreibt …"
+
+#: ui/chat_view.slint
+msgctxt "ChatHeader"
+msgid "{} are typing…"
+msgstr "{} schreiben …"
+
+#: ui/chat_view.slint
+msgctxt "ChatHeader"
+msgid "Invitation"
+msgstr "Einladung"
+
+#: ui/chat_view.slint
+msgctxt "ChatHeader"
+msgid "Direct chat"
+msgstr "Direktchat"
+
+#: ui/chat_view.slint
+msgctxt "ChatHeader"
+msgid "Group chat"
+msgstr "Gruppenchat"
+
+#: ui/chat_view.slint
+msgctxt "ChatHeader"
+msgid "Search in chat"
+msgstr "Im Chat suchen"
+
+#: ui/chat_view.slint
+msgctxt "ChatHeader"
+msgid "Chat menu"
+msgstr "Chat-Menü"
+
+#: ui/chat_view.slint
+msgctxt "InvitePane"
+msgid "{} invited you to this chat."
+msgstr "{} hat dich zu diesem Chat eingeladen."
+
+#: ui/chat_view.slint
+msgctxt "InvitePane"
+msgid "Accept"
+msgstr "Annehmen"
+
+#: ui/chat_view.slint
+msgctxt "InvitePane"
+msgid "Decline"
+msgstr "Ablehnen"
+
+#: ui/composer.slint
+msgctxt "Composer"
+msgid "Emoji"
+msgstr "Emoji"
+
+#: ui/composer.slint
+msgctxt "Composer"
+msgid "Attach"
+msgstr "Anhängen"
+
+#: ui/composer.slint
+msgctxt "Composer"
+msgid "Type a message"
+msgstr "Nachricht schreiben"
+
+#: ui/composer.slint
+msgctxt "Composer"
+msgid "Send"
+msgstr "Senden"
+
+#: ui/composer.slint
+msgctxt "Composer"
+msgid "Voice message"
+msgstr "Sprachnachricht"
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "This server could not be found. Please check the address."
+msgstr "Dieser Server wurde nicht gefunden. Bitte prüfe die Adresse."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "No connection to the server. Please check your internet connection."
+msgstr "Keine Verbindung zum Server. Bitte prüfe deine Internetverbindung."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "This server offers no sign-in method that Ferrolattice supports."
+msgstr "Dieser Server bietet keine Anmeldemethode an, die Ferrolattice unterstützt."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "The username or password is wrong."
+msgstr "Benutzername oder Passwort sind falsch."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "This account has been deactivated or locked."
+msgstr "Dieses Konto wurde deaktiviert oder gesperrt."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "Too many attempts. Please wait a moment and try again."
+msgstr "Zu viele Versuche. Bitte warte einen Moment und versuche es erneut."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "The sign-in in the browser was cancelled or did not work."
+msgstr "Die Anmeldung im Browser wurde abgebrochen oder hat nicht funktioniert."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "The browser could not be opened. Please open the link shown below yourself."
+msgstr "Der Browser konnte nicht geöffnet werden. Bitte öffne den unten angezeigten Link selbst."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "You are already signed in."
+msgstr "Du bist bereits angemeldet."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "Please sign in first."
+msgstr "Bitte melde dich zuerst an."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "The password storage of your computer is not available. Ferrolattice needs it to keep your data safe."
+msgstr "Der Passwortspeicher deines Computers ist nicht verfügbar. Ferrolattice braucht ihn, um deine Daten zu schützen."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "The saved sign-in is damaged. Please sign in again."
+msgstr "Die gespeicherte Anmeldung ist beschädigt. Bitte melde dich erneut an."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "You were signed out by the server. Please sign in again."
+msgstr "Der Server hat dich abgemeldet. Bitte melde dich erneut an."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "Your data could not be saved on this computer."
+msgstr "Deine Daten konnten auf diesem Computer nicht gespeichert werden."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "This chat could not be found."
+msgstr "Dieser Chat wurde nicht gefunden."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "This chat is not open."
+msgstr "Dieser Chat ist nicht geöffnet."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "You are not allowed to do this."
+msgstr "Das ist dir nicht erlaubt."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "The invitation could not be answered. Please try again."
+msgstr "Die Einladung konnte nicht beantwortet werden. Bitte versuche es erneut."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "The message could not be sent."
+msgstr "Die Nachricht konnte nicht gesendet werden."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "Older messages could not be loaded."
+msgstr "Ältere Nachrichten konnten nicht geladen werden."
+
+#: ui/errors.slint
+msgctxt "Errors"
+msgid "Something went wrong. Please try again."
+msgstr "Etwas ist schiefgelaufen. Bitte versuche es erneut."
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Sign in to Ferrolattice"
+msgstr "Bei Ferrolattice anmelden"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Server"
+msgstr "Server"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Checking the server…"
+msgstr "Server wird geprüft …"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Server found."
+msgstr "Server gefunden."
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Username"
+msgstr "Benutzername"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Password"
+msgstr "Passwort"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Signing in…"
+msgstr "Anmeldung läuft …"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Log in"
+msgstr "Anmelden"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Log in with browser"
+msgstr "Mit Browser anmelden"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Finish signing in in your browser. If it did not open, copy this link:"
+msgstr "Schließe die Anmeldung im Browser ab. Falls er sich nicht geöffnet hat, kopiere diesen Link:"
+
+#: ui/login.slint
+msgctxt "LoginPage"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ui/main.slint
+msgctxt "Chats"
+msgid "No connection. Trying to reconnect…"
+msgstr "Keine Verbindung. Es wird erneut versucht …"
+
 #: ui/main.slint
 msgctxt "MainWindow"
 msgid "Ferrolattice"
@@ -110,3 +440,108 @@ msgstr "Fließtext 14 px normal. Umlaute: äöü ß, Akzente: é è ñ."
 msgctxt "ThemeDemo"
 msgid "Caption 12 px, secondary color"
 msgstr "Beschriftung 12 px, Zweitfarbe"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "{} joined"
+msgstr "{} ist beigetreten"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "{} left"
+msgstr "{} hat den Chat verlassen"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "{} was invited"
+msgstr "{} wurde eingeladen"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "{} was removed"
+msgstr "{} wurde entfernt"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "{} was blocked"
+msgstr "{} wurde gesperrt"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "{} created this chat"
+msgstr "{} hat diesen Chat erstellt"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "{} changed the chat name"
+msgstr "{} hat den Chatnamen geändert"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "{} changed the chat topic"
+msgstr "{} hat das Chatthema geändert"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "{} changed the chat picture"
+msgstr "{} hat das Chatbild geändert"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "Unread messages"
+msgstr "Ungelesene Nachrichten"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "Messages in this chat are end-to-end encrypted"
+msgstr "Nachrichten in diesem Chat sind Ende-zu-Ende-verschlüsselt"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "{} changed their profile"
+msgstr "{} hat das Profil geändert"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "This chat was updated"
+msgstr "Dieser Chat wurde aktualisiert"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "Photo, video or file: {}"
+msgstr "Foto, Video oder Datei: {}"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "This message was deleted"
+msgstr "Diese Nachricht wurde gelöscht"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "This message could not be decrypted"
+msgstr "Diese Nachricht konnte nicht entschlüsselt werden"
+
+#: ui/timeline.slint
+msgctxt "Texts"
+msgid "This message type is not supported yet"
+msgstr "Dieser Nachrichtentyp wird noch nicht unterstützt"
+
+#: ui/timeline.slint
+msgctxt "TimelineRowView"
+msgid "Today"
+msgstr "Heute"
+
+#: ui/timeline.slint
+msgctxt "TimelineRowView"
+msgid "Yesterday"
+msgstr "Gestern"
+
+#: ui/timeline.slint
+msgctxt "TimelineRowView"
+msgid "This is the beginning of the chat"
+msgstr "Hier beginnt der Chat"
+
+#: ui/timeline.slint
+msgctxt "TimelineRowView"
+msgid "Not sent. Click to try again."
+msgstr "Nicht gesendet. Zum erneuten Versuch klicken."

@@ -1,0 +1,69 @@
+// The state the Rust side feeds into the UI, and the user actions it listens
+// to. Components read from and call into this global instead of passing dozens
+// of properties through every level.
+
+import { RoomRow, TimelineRow } from "models.slint";
+
+export global AppState {
+    // 0 starting / restoring, 1 login, 2 chats
+    in-out property <int> screen: 0;
+
+    in-out property <string> my-name;
+    in-out property <string> my-initials;
+
+    in-out property <[RoomRow]> rooms;
+    in-out property <[TimelineRow]> timeline;
+
+    // Filter chips (0 all, 1 unread, 2 groups, 3 direct) and search text.
+    in-out property <int> filter-index: 0;
+    in-out property <string> search-text;
+
+    // The selected chat. `chat-open` is true for a chat or an invite.
+    in-out property <string> selected-room-id;
+    in-out property <bool> chat-open: false;
+    in-out property <bool> invite-open: false;
+    in-out property <string> room-title;
+    in-out property <string> room-initials;
+    in-out property <int> room-color-index;
+    in-out property <image> room-avatar;
+    in-out property <bool> room-has-avatar: false;
+    in-out property <bool> room-direct: false;
+    in-out property <string> invite-from;
+    in-out property <string> typing-names;
+    in-out property <int> typing-count: 0;
+
+    // Timeline scrolling. Bumping `scroll-token` scrolls to the newest message.
+    in-out property <int> scroll-token: 0;
+    in-out property <bool> loading-older: false;
+    in-out property <bool> reached-start: false;
+    in-out property <bool> at-bottom: true;
+
+    // Connection and errors (a `UserError` kind, 0 = none; see `error-text` in
+    // errors.slint).
+    in-out property <bool> offline: false;
+    in-out property <int> error-code: 0;
+
+    // Login.
+    in-out property <bool> login-busy: false;
+    in-out property <bool> server-checked: false;
+    in-out property <bool> server-checking: false;
+    in-out property <bool> supports-password: true;
+    in-out property <bool> supports-browser: true;
+    in-out property <string> browser-url;
+
+    callback room-clicked(string);
+    callback back();
+    callback filter-changed(int, string);
+    callback send(string);
+    callback typing(bool);
+    callback retry(string);
+    callback load-older();
+    callback accept-invite();
+    callback decline-invite();
+    callback logout();
+    callback dismiss-error();
+    callback check-server(string);
+    callback login-password(string, string, string);
+    callback login-browser(string);
+    callback cancel-login();
+}
