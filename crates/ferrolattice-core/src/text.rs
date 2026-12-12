@@ -54,9 +54,16 @@ impl fmt::Debug for Text {
     }
 }
 
-/// A secret such as a password. `Debug` prints nothing of it.
+/// A secret such as a password or recovery key. `Debug` prints nothing of
+/// it, and its memory is overwritten when it is dropped.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Secret(String);
+
+impl Drop for Secret {
+    fn drop(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.0);
+    }
+}
 
 impl Secret {
     /// Wraps a secret.

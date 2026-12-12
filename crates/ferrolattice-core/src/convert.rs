@@ -135,7 +135,12 @@ fn message_content(content: &TimelineItemContent) -> Option<(MessageContent, boo
             false,
         ),
         MsgLikeKind::Redacted => (MessageContent::Redacted, false),
-        MsgLikeKind::UnableToDecrypt(_) => (MessageContent::UnableToDecrypt, false),
+        MsgLikeKind::UnableToDecrypt(encrypted) => (
+            MessageContent::UnableToDecrypt {
+                reason: crate::crypto::utd_reason(encrypted),
+            },
+            false,
+        ),
         MsgLikeKind::Poll(_) => (
             MessageContent::Unsupported {
                 event_type: "m.poll.start".to_owned(),

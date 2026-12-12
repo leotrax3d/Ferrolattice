@@ -10,6 +10,7 @@ mod avatars;
 mod backend;
 mod config;
 mod convert;
+mod crypto;
 mod error;
 mod message;
 #[cfg(feature = "mock")]
@@ -18,6 +19,7 @@ mod room;
 mod room_list;
 mod session;
 mod text;
+mod verification;
 
 pub use backend::{BackendHandle, EventReceiver, spawn, spawn_with};
 pub use config::{BackendConfig, MemorySecrets, SecretStorage};

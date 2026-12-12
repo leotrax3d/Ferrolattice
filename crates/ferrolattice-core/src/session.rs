@@ -152,11 +152,13 @@ pub(crate) async fn build_client(
 /// Common client settings: few retries, so failures reach the user quickly
 /// (sync and the send queue retry on their own), and bounded parallelism.
 fn client_builder() -> matrix_sdk::ClientBuilder {
-    Client::builder().request_config(
-        RequestConfig::new()
-            .retry_limit(3)
-            .max_concurrent_requests(NonZeroUsize::new(8)),
-    )
+    Client::builder()
+        .request_config(
+            RequestConfig::new()
+                .retry_limit(3)
+                .max_concurrent_requests(NonZeroUsize::new(8)),
+        )
+        .with_encryption_settings(crate::crypto::encryption_settings())
 }
 
 /// Accepts `@alice:example.org` and plain server names / URLs.
