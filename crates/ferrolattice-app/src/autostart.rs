@@ -61,7 +61,7 @@ fn desktop_file(config: &Path, executable: &str, enabled: bool) -> anyhow::Resul
         io::{ErrorKind, Write as _},
     };
     let dir = config.join("autostart");
-    let path = dir.join("ferrolattice.desktop");
+    let path = dir.join("org.ferrolattice.Ferrolattice.desktop");
     if !enabled {
         return match fs::remove_file(path) {
             Err(e) if e.kind() != ErrorKind::NotFound => Err(e.into()),
@@ -87,7 +87,7 @@ fn desktop_file(config: &Path, executable: &str, enabled: bool) -> anyhow::Resul
     let mut tmp = tempfile::NamedTempFile::new_in(&dir)?;
     writeln!(
         tmp,
-        "[Desktop Entry]\nType=Application\nName=Ferrolattice\nExec=\"{arg}\" --minimized\nTerminal=false"
+        "[Desktop Entry]\nType=Application\nName=Ferrolattice\nExec=\"{arg}\" --minimized\nIcon=org.ferrolattice.Ferrolattice\nStartupWMClass=org.ferrolattice.Ferrolattice\nTerminal=false"
     )?;
     tmp.persist(path)?;
     Ok(())
@@ -100,7 +100,7 @@ mod tests {
     #[test]
     fn desktop_entry_round_trip() -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
-        let path = dir.path().join("autostart/ferrolattice.desktop");
+        let path = dir.path().join("autostart/org.ferrolattice.Ferrolattice.desktop");
         desktop_file(dir.path(), "/opt/Chat %u/$app", true)?;
         let data = std::fs::read_to_string(&path)?;
         assert!(data.contains(r#"Exec="/opt/Chat %%u/\\$app" --minimized"#));

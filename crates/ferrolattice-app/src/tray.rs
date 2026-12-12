@@ -27,6 +27,18 @@ const GLYPHS: [[u8; 5]; 11] = [
     [0b000, 0b010, 0b111, 0b010, 0b000],
 ];
 
+/// The app icon at tray size (32 px, RGBA), decoded once.
+fn base_icon() -> &'static [u8] {
+    static BASE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    BASE.get_or_init(|| {
+        let png = include_bytes!("../../../assets/icons/ferrolattice-32.png");
+        match image::load_from_memory_with_format(png, image::ImageFormat::Png) {
+            Ok(image) => image.into_rgba8().into_raw(),
+            Err(_) => vec![0; usize::from(ICON_SIDE).pow(2) * 4],
+        }
+    })
+}
+
 fn icon_rgba(count: u32) -> Vec<u8> {
     use ferrolattice_theme::{DEFAULT_SCHEME_ID, Rgb, builtin_by_id};
 
@@ -35,7 +47,6 @@ fn icon_rgba(count: u32) -> Vec<u8> {
     }
 
     let palette = builtin_by_id(DEFAULT_SCHEME_ID).palette(false);
-    let brand = rgba(palette.accent);
     let badge = rgba(palette.text_primary);
     let ink = rgba(palette.surface);
     let number = match count {
@@ -52,21 +63,12 @@ fn icon_rgba(count: u32) -> Vec<u8> {
         .collect();
     let digit_width = u16::try_from(digits.len()).unwrap_or_default() * 8;
     let badge_left = ICON_SIDE - digit_width - 5;
-    let (center, outer, inner) = if count == 0 { (16, 13, 7) } else { (11, 9, 4) };
-    let mut image = Vec::with_capacity(usize::from(ICON_SIDE).pow(2) * 4);
+    let mut image = base_icon().to_vec();
 
-    for y in 0..ICON_SIDE {
-        for x in 0..ICON_SIDE {
-            let distance = x.abs_diff(center) + y.abs_diff(center);
-            let mut pixel = if (outer - 1..=outer).contains(&distance)
-                || (inner - 1..=inner).contains(&distance)
-            {
-                brand
-            } else {
-                [0; 4]
-            };
-            if count > 0 && x >= badge_left && y >= 17 {
-                pixel = badge;
+    if count > 0 {
+        for y in 17..ICON_SIDE {
+            for x in badge_left..ICON_SIDE {
+                let mut pixel = badge;
                 let glyph_x = x.saturating_sub(badge_left + 4);
                 if x >= badge_left + 4
                     && (19..29).contains(&y)
@@ -76,11 +78,13 @@ fn icon_rgba(count: u32) -> Vec<u8> {
                 {
                     pixel = ink;
                 }
+                let at = (usize::from(y) * usize::from(ICON_SIDE) + usize::from(x)) * 4;
+                if let Some(target) = image.get_mut(at..at + 4) {
+                    target.copy_from_slice(&pixel);
+                }
             }
-            image.extend_from_slice(&pixel);
         }
     }
-
     image
 }
 

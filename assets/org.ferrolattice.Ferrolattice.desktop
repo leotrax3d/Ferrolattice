@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Ferrolattice
+GenericName=Matrix client
+Comment=Lightweight Matrix chat client
+Comment[de]=Schlanker Matrix-Chat-Client
+Exec=ferrolattice
+Icon=org.ferrolattice.Ferrolattice
+Terminal=false
+Categories=Network;Chat;InstantMessaging;
+Keywords=Matrix;Chat;Messenger;
+StartupWMClass=org.ferrolattice.Ferrolattice

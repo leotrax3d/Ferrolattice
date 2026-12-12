@@ -25,6 +25,9 @@ use slint::ComponentHandle as _;
 
 slint::include_modules!();
 
+/// Application ID: Wayland `app_id`, X11 class, `.desktop` file name, icon name.
+const APP_ID: &str = "org.ferrolattice.Ferrolattice";
+
 fn main() -> anyhow::Result<()> {
     init_logging();
     let theme_demo = std::env::args().any(|a| a == "--theme-demo");
@@ -45,6 +48,11 @@ fn main() -> anyhow::Result<()> {
     // Create the window first: this initializes the Slint backend, which
     // `invoke_from_event_loop` in the event bridge relies on.
     let window = MainWindow::new().context("could not create the main window")?;
+    // On Wayland the compositor finds the icon through this ID and the
+    // installed `org.ferrolattice.Ferrolattice.desktop` file (X11: WM_CLASS).
+    if let Err(error) = slint::set_xdg_app_id(APP_ID) {
+        tracing::debug!(%error, "could not set the application ID");
+    }
 
     // `--theme-demo` shows the page with all design tokens (see CLAUDE.md).
     window.set_show_theme_demo(theme_demo);
