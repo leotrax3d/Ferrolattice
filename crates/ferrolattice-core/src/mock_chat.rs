@@ -566,6 +566,7 @@ mod tests {
             open: None,
             later: Vec::new(),
             logged_in: true,
+            qr: None,
             files: media::Files::default(),
             voice: media::Voice::default(),
             spaces: threads::make_spaces(),

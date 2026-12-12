@@ -21,9 +21,9 @@ mod threads;
 
 use crate::{
     Command, Event, HomeserverInfo, LastMessage, ListDiff, MessageContent, MessageItem,
-    PaginationState, RoomSummary, SendState, SessionInfo, SessionState, SpaceChild, SpaceSummary,
-    StateChange, StateChangeItem, SyncMode, SyncState, Text, ThreadEntry, TimelineItem,
-    TimelineItemKind, UserRef,
+    PaginationState, QrStep, RoomSummary, SendState, SessionInfo, SessionState, SpaceChild,
+    SpaceSummary, StateChange, StateChangeItem, SyncMode, SyncState, Text, ThreadEntry,
+    TimelineItem, TimelineItemKind, UserError, UserRef,
 };
 
 // Generated data: casts between small numbers are fine here.
@@ -193,6 +193,12 @@ enum Later {
         root_id: String,
         user: UserRef,
     },
+    /// The fake other device scans the QR code.
+    QrScanned(crate::QrFlow),
+    /// The fake other device approved; keys are transferred.
+    QrSync(crate::QrFlow),
+    /// The QR flow finishes.
+    QrDone(crate::QrFlow),
     /// A person's read receipt moves to a message of the open chat.
     Receipt {
         room_id: String,
@@ -207,6 +213,8 @@ struct Mock<'a> {
     open: Option<Open>,
     later: Vec<(Instant, Later)>,
     logged_in: bool,
+    /// The running QR flow.
+    qr: Option<crate::QrFlow>,
     display_name: Option<Text>,
     picture: Option<String>,
     files: media::Files,
@@ -230,6 +238,7 @@ pub(crate) fn run(
         open: None,
         later: Vec::new(),
         logged_in: true,
+        qr: None,
         display_name: None,
         picture: None,
         files: media::Files::default(),
@@ -556,8 +565,19 @@ impl Mock<'_> {
                     supports_registration: true,
                     supports_sso: false,
                     identity_providers: Vec::new(),
+                    supports_qr_login: true,
                     supports_sliding_sync: true,
                 }));
+            }
+            Command::LoginQr { .. } => {
+                self.emit(Event::Session(SessionState::LoggingIn));
+                self.start_qr(crate::QrFlow::SignIn);
+            }
+            Command::Qr(command) => self.handle_qr(command),
+            Command::CancelLogin => {
+                if self.qr.take().is_some() {
+                    self.emit(Event::Session(SessionState::LoggedOut));
+                }
             }
             Command::LoginPassword { .. }
             | Command::LoginBrowser { .. }
@@ -568,6 +588,7 @@ impl Mock<'_> {
             }
             Command::Logout | Command::RemoveSession => {
                 self.logged_in = false;
+                self.qr = None;
                 self.later.clear();
                 self.open = None;
                 self.emit(Event::Session(SessionState::LoggedOut));
@@ -677,6 +698,79 @@ impl Mock<'_> {
             Command::Chat(command) => self.handle_chat(command),
             // Typing of the user and anything new needs no reaction.
             _ => {}
+        }
+    }
+
+    fn emit_qr(&self, flow: crate::QrFlow, step: QrStep) {
+        self.emit(Event::Qr(crate::QrEvent { flow, step }));
+    }
+
+    /// Shows a QR code; a fake other device scans it after 4 seconds.
+    /// The code is not a real login request.
+    fn start_qr(&mut self, flow: crate::QrFlow) {
+        self.qr = Some(flow);
+        self.emit_qr(flow, QrStep::Starting);
+        if let Some(image) = crate::QrImage::encode(b"ferrolattice-mock-qr-not-a-login") {
+            self.emit_qr(flow, QrStep::ShowCode(image));
+        }
+        self.later.push((
+            Instant::now() + Duration::from_secs(4),
+            Later::QrScanned(flow),
+        ));
+    }
+
+    /// Fails the running QR flow like the real backend.
+    fn fail_qr(&mut self, flow: crate::QrFlow, error: UserError) {
+        self.qr = None;
+        if flow == crate::QrFlow::SignIn {
+            self.emit(Event::Error(error));
+            self.emit(Event::Session(SessionState::LoggedOut));
+        } else {
+            self.emit_qr(flow, QrStep::Failed(error));
+        }
+    }
+
+    /// Check code `00` fails, any other works.
+    fn handle_qr(&mut self, command: crate::QrCommand) {
+        use crate::{QrCommand, QrFlow};
+        match command {
+            QrCommand::LinkDevice => self.start_qr(QrFlow::LinkDevice),
+            QrCommand::SubmitCheckCode { code } => {
+                let Some(flow) = self.qr else { return };
+                if code == 0 {
+                    self.fail_qr(flow, UserError::QrWrongCode);
+                } else if flow == QrFlow::SignIn {
+                    self.emit_qr(
+                        flow,
+                        QrStep::WaitingForApproval {
+                            user_code: Text::new("MOCK-1234"),
+                        },
+                    );
+                    self.later
+                        .push((Instant::now() + Duration::from_secs(3), Later::QrSync(flow)));
+                } else {
+                    self.emit_qr(
+                        flow,
+                        QrStep::ApproveInBrowser {
+                            url: Text::new("https://mock.invalid/approve"),
+                        },
+                    );
+                }
+            }
+            QrCommand::ConfirmApproval => {
+                if let Some(flow) = self.qr {
+                    self.emit_qr(flow, QrStep::SyncingSecrets);
+                    self.later.push((
+                        Instant::now() + Duration::from_millis(1500),
+                        Later::QrDone(flow),
+                    ));
+                }
+            }
+            QrCommand::Cancel => {
+                if self.qr.take() == Some(QrFlow::SignIn) {
+                    self.emit(Event::Session(SessionState::LoggedOut));
+                }
+            }
         }
     }
 
@@ -993,6 +1087,30 @@ impl Mock<'_> {
                     user_id,
                     event_id,
                 } => self.move_receipt(&room_id, &user_id, &event_id),
+                Later::QrScanned(flow) => {
+                    if self.qr == Some(flow) {
+                        self.emit_qr(flow, QrStep::EnterCheckCode);
+                    }
+                }
+                Later::QrSync(flow) => {
+                    if self.qr == Some(flow) {
+                        self.emit_qr(flow, QrStep::SyncingSecrets);
+                        self.later.push((
+                            Instant::now() + Duration::from_millis(1500),
+                            Later::QrDone(flow),
+                        ));
+                    }
+                }
+                Later::QrDone(flow) => {
+                    if self.qr == Some(flow) {
+                        self.qr = None;
+                        self.emit_qr(flow, QrStep::Done);
+                        if flow == crate::QrFlow::SignIn {
+                            self.logged_in = true;
+                            self.login_events();
+                        }
+                    }
+                }
             }
         }
     }
@@ -1134,6 +1252,7 @@ mod tests {
             open: None,
             later: Vec::new(),
             logged_in: true,
+            qr: None,
             display_name: None,
             picture: None,
             files: media::Files::default(),
@@ -1252,6 +1371,7 @@ mod tests {
             open: None,
             later: Vec::new(),
             logged_in: true,
+            qr: None,
             display_name: None,
             picture: None,
             files: media::Files::default(),
@@ -1279,6 +1399,57 @@ mod tests {
         let (a, b) = (media::face(1), media::face(400));
         assert_eq!(a.dimensions(), (96, 96));
         assert_ne!(a.as_raw(), b.as_raw(), "different people look different");
+    }
+
+    #[test]
+    fn qr_sign_in_flow_runs_to_a_session() {
+        use crate::{QrCommand, QrFlow};
+        let (events, mut rx) = mpsc::unbounded_channel();
+        let mut mock = test_mock(&events);
+        mock.handle(Command::Logout);
+        while rx.try_recv().is_ok() {}
+        mock.handle(Command::LoginQr {
+            server: "mock.invalid".to_owned(),
+        });
+        mock.handle(Command::Qr(QrCommand::SubmitCheckCode { code: 42 }));
+        // Skip the waiting times.
+        for _ in 0..3 {
+            for entry in &mut mock.later {
+                entry.0 = Instant::now();
+            }
+            mock.run_due();
+        }
+        let mut steps = Vec::new();
+        let mut logged_in = false;
+        while let Ok(event) = rx.try_recv() {
+            match event {
+                Event::Qr(e) if e.flow == QrFlow::SignIn => steps.push(e.step),
+                Event::Session(SessionState::LoggedIn(_)) => logged_in = true,
+                _ => {}
+            }
+        }
+        assert!(matches!(steps.first(), Some(QrStep::Starting)));
+        assert!(steps.iter().any(|s| matches!(s, QrStep::ShowCode(_))));
+        assert!(steps.iter().any(|s| matches!(s, QrStep::SyncingSecrets)));
+        assert!(matches!(steps.last(), Some(QrStep::Done)));
+        assert!(logged_in);
+    }
+
+    #[test]
+    fn qr_wrong_check_code_fails_linking() {
+        use crate::{QrCommand, QrFlow};
+        let (events, mut rx) = mpsc::unbounded_channel();
+        let mut mock = test_mock(&events);
+        mock.handle(Command::Qr(QrCommand::LinkDevice));
+        mock.handle(Command::Qr(QrCommand::SubmitCheckCode { code: 0 }));
+        let mut failed = false;
+        while let Ok(event) = rx.try_recv() {
+            if let Event::Qr(e) = event {
+                assert_eq!(e.flow, QrFlow::LinkDevice);
+                failed |= matches!(e.step, QrStep::Failed(UserError::QrWrongCode));
+            }
+        }
+        assert!(failed);
     }
 
     #[test]
