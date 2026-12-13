@@ -100,7 +100,7 @@ component ThreadItem inherits Rectangle {
     in property <ThreadRow> thread;
     callback clicked;
     height: 92px;
-    background: touch.has-hover ? Theme.divider.with-alpha(0.5) : transparent;
+    background: touch.pressed ? Theme.press-fill.with-alpha(0.7) : touch.has-hover ? Theme.hover-fill.with-alpha(0.5) : Theme.hover-fill.with-alpha(0);
     accessible-role: button;
     accessible-label: @tr("Thread from {}", root.thread.sender);
     accessible-action-default => {
@@ -443,6 +443,9 @@ component ThreadComposer inherits Rectangle {
             height: min(max(44px, input.preferred-height + 2 * Theme.space-3), 140px);
             border-radius: 22px;
             background: Theme.surface;
+            drop-shadow-color: Theme.shadow-1;
+            drop-shadow-blur: Theme.shadow-1-blur;
+            drop-shadow-offset-y: Theme.shadow-1-y;
             border-width: 1px;
             border-color: input.has-focus ? Theme.accent : Theme.control-border;
             if input.text == "": Text {

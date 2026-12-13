@@ -40,7 +40,7 @@ component SpaceItem inherits Rectangle {
         width: root.avatar-size;
         height: root.avatar-size;
         border-radius: Theme.radius-control + 2px;
-        background: root.space.selected ? Theme.accent.with-alpha(0.25) : touch.has-hover ? Theme.divider : transparent;
+        background: root.space.selected ? Theme.accent.with-alpha(0.25) : Theme.fill(touch.has-hover, touch.pressed);
         animate background {
             duration: Theme.motion-fast;
             easing: cubic-bezier(0.2, 0, 0, 1);
@@ -125,7 +125,7 @@ export component SpaceBar inherits Rectangle {
                 width: 40px;
                 height: 40px;
                 border-radius: Theme.radius-control + 2px;
-                background: AppState.selected-space-id == "" ? Theme.accent : all-touch.has-hover ? Theme.divider : transparent;
+                background: AppState.selected-space-id == "" ? Theme.accent : Theme.fill(all-touch.has-hover, all-touch.pressed);
                 animate background {
                     duration: Theme.motion-fast;
                     easing: cubic-bezier(0.2, 0, 0, 1);

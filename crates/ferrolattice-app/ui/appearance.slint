@@ -128,7 +128,11 @@ component ColorRow inherits VerticalLayout {
     Rectangle {
         height: 36px;
         border-radius: Theme.radius-control;
-        background: row-touch.has-hover ? Theme.divider : transparent;
+        background: Theme.fill(row-touch.has-hover, row-touch.pressed);
+        animate background {
+            duration: Theme.press-time(row-touch.pressed);
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
         accessible-role: button;
         accessible-label: root.label;
         accessible-description: root.custom ? "" : @tr("Automatic");
@@ -165,7 +169,11 @@ component ColorRow inherits VerticalLayout {
                 width: 28px;
                 height: 28px;
                 border-radius: 14px;
-                background: reset-touch.has-hover ? Theme.divider : transparent;
+                background: Theme.fill(reset-touch.has-hover, reset-touch.pressed);
+                animate background {
+                    duration: Theme.press-time(reset-touch.pressed);
+                    easing: cubic-bezier(0.2, 0, 0, 1);
+                }
                 accessible-role: button;
                 accessible-label: @tr("Use the automatic color for {}", root.label);
                 accessible-action-default => {

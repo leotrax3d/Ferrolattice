@@ -345,7 +345,11 @@ export component FileBlock inherits Rectangle {
             height: 32px;
             y: (parent.height - self.height) / 2;
             border-radius: 16px;
-            background: folder-touch.has-hover && root.item.file-state == 2 ? Theme.divider : transparent;
+            background: Theme.fill(folder-touch.has-hover && root.item.file-state == 2, folder-touch.pressed && root.item.file-state == 2);
+            animate background {
+                duration: Theme.press-time(folder-touch.pressed);
+                easing: cubic-bezier(0.2, 0, 0, 1);
+            }
             accessible-role: button;
             accessible-label: root.item.file-state == 2 ? @tr("Show in folder") : @tr("Download");
             Icon {
@@ -451,18 +455,43 @@ export component ReactionRow inherits HorizontalLayout {
     alignment: root.outgoing ? end : start;
     spacing: Theme.space-1;
     padding-top: 2px;
-    for reaction in root.item.reactions: Rectangle {
+    for reaction in root.item.reactions: pill := Rectangle {
+        // The user just added this reaction: the chip flashes in the accent
+        // color and its emoji hops up and springs back.
+        property <bool> pop: reaction.own && AppState.reaction-pop-id == root.item.id && AppState.reaction-pop-key == reaction.key;
+        property <bool> lifted: false;
+        init => {
+            if self.pop && !Theme.reduced-motion {
+                self.lifted = true;
+            }
+        }
+        changed pop => {
+            if self.pop && !Theme.reduced-motion {
+                self.lifted = true;
+            }
+        }
+        Timer {
+            interval: 90ms;
+            running: pill.lifted;
+            triggered => {
+                pill.lifted = false;
+            }
+        }
         height: 26px;
         preferred-width: chip.preferred-width;
         horizontal-stretch: 0;
         border-radius: 13px;
-        background: reaction.own ? Theme.accent.with-alpha(0.2) : touch.has-hover ? Theme.divider : Theme.surface;
+        background: self.lifted ? Theme.accent.with-alpha(0.5) : reaction.own ? (touch.pressed ? Theme.accent.with-alpha(0.32) : Theme.accent.with-alpha(0.2)) : touch.pressed ? Theme.press-fill : touch.has-hover ? Theme.hover-fill : Theme.surface;
         animate background {
-            duration: Theme.motion-fast;
+            duration: self.lifted ? Theme.press-in : Theme.motion-slow;
             easing: cubic-bezier(0.2, 0, 0, 1);
         }
         border-width: 1px;
         border-color: reaction.own ? Theme.accent : Theme.divider;
+        animate border-color {
+            duration: Theme.motion-medium;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
         accessible-role: button;
         accessible-label: "\{reaction.key} \{reaction.count}";
         accessible-checkable: true;
@@ -475,7 +504,11 @@ export component ReactionRow inherits HorizontalLayout {
             EmojiGlyph {
                 emoji: reaction.key;
                 size: 16px;
-                y: (parent.height - self.height) / 2;
+                y: (parent.height - self.height) / 2 + (pill.lifted ? -5px : touch.pressed ? Theme.press-sink : 0px);
+                animate y {
+                    duration: pill.lifted ? 80ms : Theme.motion-slow;
+                    easing: cubic-bezier(0.3, 1.5, 0.55, 1);
+                }
             }
 
             if reaction.count > 1: Text {

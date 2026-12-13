@@ -24,7 +24,11 @@ component PersonItem inherits Rectangle {
     callback clicked;
     height: 56px;
     border-radius: 6px;
-    background: touch.has-hover ? Theme.divider : transparent;
+    background: Theme.fill(touch.has-hover, touch.pressed);
+    animate background {
+        duration: Theme.press-time(touch.pressed);
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
     accessible-role: button;
     accessible-label: root.user.name;
     accessible-description: root.user.id;
@@ -406,7 +410,11 @@ component NewChat inherits VerticalLayout {
     Rectangle {
         height: 52px;
         border-radius: 6px;
-        background: group-touch.has-hover ? Theme.divider : transparent;
+        background: Theme.fill(group-touch.has-hover, group-touch.pressed);
+        animate background {
+            duration: Theme.press-time(group-touch.pressed);
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
         accessible-role: button;
         accessible-label: @tr("New group");
         accessible-action-default => {
@@ -480,6 +488,9 @@ export component PeopleDialog inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         background: Theme.surface;
+        drop-shadow-color: Theme.shadow-3;
+        drop-shadow-blur: Theme.shadow-3-blur;
+        drop-shadow-offset-y: Theme.shadow-3-y;
         border-radius: Theme.radius-control;
         // Swallow clicks so they do not dismiss the dialog.
         TouchArea { }

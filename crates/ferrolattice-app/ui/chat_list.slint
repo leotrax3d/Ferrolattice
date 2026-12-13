@@ -14,17 +14,28 @@ global RoomListMetrics {
 }
 
 // Two ticks (read / delivered) or one tick, sized for the list and bubbles.
+// With `animated`, a change of state draws in: the clock fades out, the
+// first tick slides in from the left, the second one follows a moment later
+// and the read color blends in.
 export component Ticks inherits Rectangle {
     in property <int> state; // 0 sent, 1 sending, 2 failed, 3 read
     in property <color> read-color: Theme.accent;
+    in property <bool> animated: false;
+    property <duration> time: root.animated ? Theme.motion-medium : 0ms;
+    property <bool> done: root.state == 0 || root.state == 3;
     width: 18px;
     height: 14px;
-    if root.state == 1: Icon {
+    Icon {
         x: 2px;
         commands: Icons.clock;
         size: 12px;
         line: 2px;
         tint: Theme.text-secondary;
+        opacity: root.state == 1 ? 1.0 : 0.0;
+        animate opacity {
+            duration: root.time;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
     }
     if root.state == 2: Icon {
         x: 2px;
@@ -33,19 +44,49 @@ export component Ticks inherits Rectangle {
         line: 2px;
         tint: Theme.accent;
     }
-    if root.state == 0 || root.state == 3: Path {
-        x: 0;
+    // First tick (the only one while not read), then the second.
+    Path {
+        x: root.done ? 0px : -4px;
         y: 2px;
         width: 18px;
         height: 12px;
         viewbox-width: 18;
         viewbox-height: 12;
-        commands: root.state == 3 ? "M 1 6.5 L 5 10.5 L 12 2 M 7.5 8.5 L 9.5 10.5 L 16.5 2" : "M 4 6.5 L 8 10.5 L 15 2";
+        commands: root.state == 3 ? "M 1 6.5 L 5 10.5 L 12 2" : "M 4 6.5 L 8 10.5 L 15 2";
         stroke: root.state == 3 ? root.read-color : Theme.text-secondary;
         stroke-width: 1.6px;
         stroke-line-cap: round;
         stroke-line-join: round;
         fill: transparent;
+        opacity: root.done ? 1.0 : 0.0;
+        animate x, opacity {
+            duration: root.time;
+            easing: cubic-bezier(0.3, 1.5, 0.55, 1);
+        }
+        animate stroke {
+            duration: root.time;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
+    }
+    Path {
+        x: root.state == 3 ? 0px : -4px;
+        y: 2px;
+        width: 18px;
+        height: 12px;
+        viewbox-width: 18;
+        viewbox-height: 12;
+        commands: "M 7.5 8.5 L 9.5 10.5 L 16.5 2";
+        stroke: root.read-color;
+        stroke-width: 1.6px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        fill: transparent;
+        opacity: root.state == 3 ? 1.0 : 0.0;
+        animate x, opacity {
+            delay: root.state == 3 ? root.time / 2 : 0ms;
+            duration: root.time;
+            easing: cubic-bezier(0.3, 1.5, 0.55, 1);
+        }
     }
 }
 
@@ -54,10 +95,29 @@ component RoomItem inherits Rectangle {
     in property <bool> selected;
     callback clicked;
     height: RoomListMetrics.row-height;
-    background: root.selected ? Theme.divider : touch.pressed ? Theme.divider.with-alpha(0.8) : touch.has-hover ? Theme.divider.with-alpha(0.5) : transparent;
+    // The selection itself is drawn by the chat list (it slides between
+    // rows); a row only shows hover and press.
+    background: touch.pressed ? Theme.press-fill.with-alpha(0.7) : touch.has-hover && !root.selected ? Theme.hover-fill.with-alpha(0.5) : Theme.hover-fill.with-alpha(0);
     animate background {
-        duration: Theme.motion-fast;
+        duration: Theme.press-time(touch.pressed);
         easing: cubic-bezier(0.2, 0, 0, 1);
+    }
+    // A higher unread count of the same room rolls the badge number in (not
+    // when the row is reused for another room while scrolling).
+    property <string> seen-id;
+    property <int> seen-unread;
+    property <int> roll: 0;
+    property <string> unread-key: root.room.id + "/" + root.room.unread;
+    init => {
+        root.seen-id = root.room.id;
+        root.seen-unread = root.room.unread;
+    }
+    changed unread-key => {
+        if root.room.id == root.seen-id && root.room.unread > root.seen-unread {
+            root.roll += 1;
+        }
+        root.seen-id = root.room.id;
+        root.seen-unread = root.room.unread;
     }
     accessible-role: list-item;
     accessible-label: root.room.name;
@@ -153,11 +213,14 @@ component RoomItem inherits Rectangle {
                     tint: Theme.text-secondary;
                 }
                 if root.room.unread > 0: UnreadBadge {
+                    animated: false;
+                    roll: root.roll;
                     text: root.room.unread > 99 ? "99+" : root.room.unread;
                     y: (parent.height - self.height) / 2;
                     background: root.room.muted ? Theme.text-secondary : Theme.unread-badge;
                 }
                 if root.room.invite: UnreadBadge {
+                    animated: false;
                     text: "!";
                     y: (parent.height - self.height) / 2;
                 }
@@ -176,6 +239,22 @@ component RoomItem inherits Rectangle {
 
 export component ChatList inherits Rectangle {
     background: Theme.sidebar;
+    // Row of the open chat (reported by the row itself) and its highlight,
+    // which slides to a newly clicked row instead of jumping.
+    property <int> sel-row: -1;
+    property <bool> sel-slide: false;
+    property <length> sel-y: root.sel-row * RoomListMetrics.row-height;
+    animate sel-y {
+        duration: root.sel-slide ? Theme.motion-medium : 0ms;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
+    Timer {
+        interval: 400ms;
+        running: root.sel-slide;
+        triggered => {
+            root.sel-slide = false;
+        }
+    }
     property <int> scroll-request: AppState.chat-list-scroll-token;
     changed scroll-request => {
         if AppState.chat-list-ensure-visible {
@@ -342,7 +421,11 @@ export component ChatList inherits Rectangle {
                     width: 26px;
                     height: 26px;
                     border-radius: 13px;
-                    background: clear-touch.has-hover ? Theme.divider : transparent;
+                    background: Theme.fill(clear-touch.has-hover, clear-touch.pressed);
+                    animate background {
+                        duration: Theme.press-time(clear-touch.pressed);
+                        easing: cubic-bezier(0.2, 0, 0, 1);
+                    }
                     accessible-role: button;
                     accessible-label: @tr("Clear search");
                     Icon {
@@ -436,7 +519,11 @@ export component ChatList inherits Rectangle {
                 Rectangle {
                     preferred-width: find-label.preferred-width + 2 * Theme.space-3;
                     border-radius: Theme.radius-chip;
-                    background: find-touch.has-hover ? Theme.divider : transparent;
+                    background: Theme.fill(find-touch.has-hover, find-touch.pressed);
+                    animate background {
+                        duration: Theme.press-time(find-touch.pressed);
+                        easing: cubic-bezier(0.2, 0, 0, 1);
+                    }
                     accessible-role: button;
                     accessible-label: @tr("Find chats");
                     find-label := Text {
@@ -466,6 +553,18 @@ export component ChatList inherits Rectangle {
 
         Rectangle {
             vertical-stretch: 1;
+            clip: true;
+            Rectangle {
+                y: root.sel-y + rooms-view.content-y;
+                height: RoomListMetrics.row-height;
+                background: Theme.divider;
+                opacity: AppState.chat-open && root.sel-row >= 0 && root.sel-row < AppState.rooms.length && AppState.rooms[root.sel-row].id == AppState.selected-room-id ? 1.0 : 0.0;
+                animate opacity {
+                    duration: Theme.motion-fast;
+                    easing: cubic-bezier(0.2, 0, 0, 1);
+                }
+            }
+
             rooms-view := ListView {
                 vertical-scrollbar-policy: ScrollBarPolicy.always-off;
                 changed content-y => {
@@ -474,9 +573,21 @@ export component ChatList inherits Rectangle {
                     AppState.chat-list-top-offset = (distance - AppState.chat-list-top-row * RoomListMetrics.row-height) / 1px;
                 }
                 for room[i] in AppState.rooms: RoomItem {
+                    property <int> sel-key: self.selected ? i : -1;
                     room: room;
                     selected: AppState.chat-open && AppState.selected-room-id == room.id;
+                    init => {
+                        if self.selected {
+                            root.sel-row = i;
+                        }
+                    }
+                    changed sel-key => {
+                        if self.sel-key >= 0 {
+                            root.sel-row = self.sel-key;
+                        }
+                    }
                     clicked => {
+                        root.sel-slide = AppState.chat-open && !self.selected;
                         AppState.room-clicked(room.id);
                     }
                 }

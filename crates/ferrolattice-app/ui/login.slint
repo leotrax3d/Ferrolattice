@@ -42,12 +42,12 @@ component WayButton inherits Rectangle {
     border-radius: Theme.radius-control;
     border-width: 1px;
     border-color: Theme.control-border;
-    background: touch.has-hover && root.enabled ? Theme.divider : transparent;
-    opacity: root.enabled ? 1.0 : 0.5;
+    background: Theme.fill(touch.has-hover && root.enabled, touch.pressed && root.enabled);
     animate background {
-        duration: Theme.motion-fast;
+        duration: Theme.press-time(touch.pressed);
         easing: cubic-bezier(0.2, 0, 0, 1);
     }
+    opacity: root.enabled ? 1.0 : 0.5;
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => {

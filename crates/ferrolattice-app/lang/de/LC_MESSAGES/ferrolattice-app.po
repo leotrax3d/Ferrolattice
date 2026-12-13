@@ -2757,11 +2757,6 @@ msgid "Reactions"
 msgstr "Reaktionen"
 
 #: ui/overlays.slint
-msgctxt "QuickReactions"
-msgid "Message menu"
-msgstr "Nachrichtenmenü"
-
-#: ui/overlays.slint
 msgctxt "BrowseDialog"
 msgid "Joining"
 msgstr "Beitritt läuft"

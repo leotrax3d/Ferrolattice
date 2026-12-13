@@ -30,7 +30,11 @@ component MenuEntry inherits Rectangle {
     callback clicked;
     height: 40px;
     border-radius: Theme.radius-control;
-    background: touch.has-hover ? Theme.divider : transparent;
+    background: Theme.fill(touch.has-hover, touch.pressed);
+    animate background {
+        duration: Theme.press-time(touch.pressed);
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => {
@@ -62,7 +66,11 @@ component MemberItem inherits Rectangle {
     in property <MemberRow> member;
     height: 56px;
     border-radius: 6px;
-    background: touch.has-hover && !root.member.own ? Theme.divider : transparent;
+    background: Theme.fill(touch.has-hover && !root.member.own, touch.pressed && !root.member.own);
+    animate background {
+        duration: Theme.press-time(touch.pressed);
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
     accessible-role: button;
     accessible-label: root.member.name;
     accessible-description: RoleTexts.name(root.member.role);
@@ -141,6 +149,9 @@ component MemberItem inherits Rectangle {
         width: 220px;
         Rectangle {
             background: Theme.surface;
+            drop-shadow-color: Theme.shadow-3;
+            drop-shadow-blur: Theme.shadow-3-blur;
+            drop-shadow-offset-y: Theme.shadow-3-y;
             border-radius: Theme.radius-control;
             border-width: 1px;
             border-color: Theme.divider;
@@ -537,6 +548,9 @@ export component ChatInfoPanel inherits Rectangle {
         width: min(420px, parent.width);
         x: parent.width - self.width;
         background: Theme.surface;
+        drop-shadow-color: Theme.shadow-3;
+        drop-shadow-blur: Theme.shadow-3-blur;
+        drop-shadow-offset-y: Theme.shadow-3-y;
         TouchArea { }
 
         FocusScope {
@@ -615,6 +629,9 @@ export component ConfirmDialog inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         background: Theme.surface;
+        drop-shadow-color: Theme.shadow-3;
+        drop-shadow-blur: Theme.shadow-3-blur;
+        drop-shadow-offset-y: Theme.shadow-3-y;
         border-radius: Theme.radius-control;
         TouchArea { }
 

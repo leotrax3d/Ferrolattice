@@ -230,7 +230,7 @@ component SearchResultItem inherits Rectangle {
     in property <SearchRow> hit;
     callback clicked;
     height: 64px;
-    background: touch.has-hover ? Theme.divider.with-alpha(0.5) : transparent;
+    background: touch.pressed ? Theme.press-fill.with-alpha(0.7) : touch.has-hover ? Theme.hover-fill.with-alpha(0.5) : Theme.hover-fill.with-alpha(0);
     animate background {
         duration: Theme.motion-fast;
         easing: cubic-bezier(0.2, 0, 0, 1);

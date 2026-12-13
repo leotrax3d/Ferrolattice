@@ -199,12 +199,21 @@ impl Ui {
 
     fn react(&mut self, index: i32, key: &str) {
         if let (Some(row), Some(room_id)) = (self.row(index), self.open_room.clone()) {
+            self.mark_reaction_pop(&row.id, key);
             self.send(Command::ToggleReaction {
                 room_id,
                 item_id: row.id.to_string(),
                 key: key.to_owned(),
             });
         }
+    }
+
+    /// Lets the chip of this reaction pop once it shows as the user's own.
+    fn mark_reaction_pop(&self, item_id: &str, key: &str) {
+        self.app(|a| {
+            a.set_reaction_pop_id(item_id.into());
+            a.set_reaction_pop_key(key.into());
+        });
     }
 
     fn start_reply(&mut self, index: i32) {
@@ -795,6 +804,7 @@ impl Ui {
             if let (Some(item_id), Some(room_id)) =
                 (self.media.picker_item.take(), self.open_room.clone())
             {
+                self.mark_reaction_pop(&item_id, emoji);
                 self.send(Command::ToggleReaction {
                     room_id,
                     item_id,

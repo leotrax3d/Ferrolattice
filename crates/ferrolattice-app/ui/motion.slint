@@ -10,6 +10,8 @@ export component Reveal inherits Rectangle {
     // The content starts (and ends, when closing) this far below its final
     // position.
     in property <length> slide: 0px;
+    // Sideways start offset (positive: from the right).
+    in property <length> slide-x: 0px;
     in property <duration> duration: Theme.motion-medium;
     // false starts the fade-out.
     in property <bool> open: true;
@@ -22,8 +24,9 @@ export component Reveal inherits Rectangle {
     Rectangle {
         width: parent.width;
         height: parent.height;
+        x: root.shown && root.open ? 0px : root.slide-x;
         y: root.shown && root.open ? 0px : root.slide;
-        animate y {
+        animate x, y {
             duration: root.duration;
             easing: cubic-bezier(0.2, 0, 0, 1);
         }
@@ -31,6 +34,44 @@ export component Reveal inherits Rectangle {
     }
 
     // One frame later, so the change is animated.
+    Timer {
+        interval: 16ms;
+        running: !root.shown;
+        triggered => {
+            root.shown = true;
+        }
+    }
+}
+
+// A page (wizard step, settings, dialog content) that slides in sideways and
+// fades in once after creation. Its children are laid out vertically and it
+// reports their size, so it can sit inside a layout. `from` < 0 comes from
+// the left (going back), > 0 from the right.
+export component PageIn inherits Rectangle {
+    in property <length> from: Theme.motion-page;
+    in property <length> spacing: 0px;
+    property <bool> shown: false;
+    min-width: inner.min-width;
+    min-height: inner.min-height;
+    preferred-width: inner.preferred-width;
+    preferred-height: inner.preferred-height;
+    opacity: root.shown ? 1.0 : 0.0;
+    animate opacity {
+        duration: Theme.motion-medium;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
+    inner := VerticalLayout {
+        x: root.shown ? 0px : root.from;
+        width: root.width;
+        height: root.height;
+        spacing: root.spacing;
+        animate x {
+            duration: Theme.motion-slow;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
+        @children
+    }
+
     Timer {
         interval: 16ms;
         running: !root.shown;

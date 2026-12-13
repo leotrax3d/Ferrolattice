@@ -100,6 +100,42 @@ export global Theme {
     out property <duration> motion-slow: AppState.reduced-motion ? 0ms : 280ms;
     // Distance of slide-in motions (menus, new messages).
     out property <length> motion-distance: AppState.reduced-motion ? 0px : 8px;
+    // Sideways distance of page changes (wizard steps, settings).
+    out property <length> motion-page: AppState.reduced-motion ? 0px : 24px;
+    // Second easing, for things that settle with a small overshoot (switch
+    // knob, a control springing back after a press, a reaction that pops):
+    // `easing: cubic-bezier(0.3, 1.5, 0.55, 1)`. Use it for positions only.
+
+    // ---- Press feedback, shared by every clickable control: the fill turns
+    // `hover-fill` on hover and `press-fill` while pressed, the content sinks
+    // by `press-sink`. Going in is quick (`press-in`), letting go is soft
+    // (`press-out`), see `press-time`. ----
+    out property <color> hover-fill: root.divider;
+    out property <color> press-fill: root.divider.mix(root.text-secondary, 0.78);
+    out property <length> press-sink: AppState.reduced-motion ? 0px : 1px;
+    out property <duration> press-in: AppState.reduced-motion ? 0ms : 50ms;
+    out property <duration> press-out: root.motion-medium;
+    public pure function fill(hover: bool, pressed: bool) -> color {
+        return pressed ? root.press-fill : hover ? root.hover-fill : root.divider.with-alpha(0);
+    }
+    public pure function press-time(pressed: bool) -> duration {
+        return pressed ? root.press-in : root.press-out;
+    }
+
+    // ---- Elevation: three static shadow levels (`drop-shadow-*`), never
+    // animated. 1 = resting on the surface (primary buttons, switch knob,
+    // composer field), 2 = floating near its origin (quick reactions,
+    // scroll-down button, toasts), 3 = above everything (menus, dialogs,
+    // picker). Dark mode uses deeper black, light mode the text color. ----
+    out property <color> shadow-1: root.dark ? #00000066 : root.text-primary.with-alpha(0.12);
+    out property <length> shadow-1-blur: 3px;
+    out property <length> shadow-1-y: 1px;
+    out property <color> shadow-2: root.dark ? #00000080 : root.text-primary.with-alpha(0.16);
+    out property <length> shadow-2-blur: 10px;
+    out property <length> shadow-2-y: 3px;
+    out property <color> shadow-3: root.dark ? #00000099 : root.text-primary.with-alpha(0.22);
+    out property <length> shadow-3-blur: 24px;
+    out property <length> shadow-3-y: 8px;
 
     // ---- State shown/controlled by the theme demo and settings ----
     in-out property <bool> dark;
