@@ -1,11 +1,11 @@
 import { Theme } from "globals.slint";
-import { BusyLine, Button } from "controls.slint";
+import { Avatar, Button, Icon, Icons, Spinner, StateMark } from "controls.slint";
 import { AppearancePanel } from "appearance.slint";
-import { DesktopOptions, LanguageChooser, NotificationOptions } from "settings_parts.slint";
+import { DesktopOptions, NotificationOptions } from "settings_parts.slint";
 import { LoginPage } from "login.slint";
 import { AppState } from "state.slint";
 import { Security } from "security_state.slint";
-import { Failure } from "security.slint";
+import { Failure, SecurityItem } from "security.slint";
 import { Setup } from "setup_state.slint";
 
 component SetupHeading inherits Text {
@@ -15,85 +15,115 @@ component SetupHeading inherits Text {
     wrap: word-wrap;
 }
 
-component SetupBody inherits Text {
-    color: Theme.text-secondary;
-    font-size: Theme.font-size-body;
-    wrap: word-wrap;
-}
-
-component AppearanceStep inherits VerticalLayout {
-    in property <bool> wide;
-    spacing: Theme.space-4;
-    SetupBody {
-        text: @tr("Pick the colors you like. You can change all of this later in Settings.");
-    }
-    AppearancePanel {
-        wide: root.wide;
-    }
-    HorizontalLayout {
-        spacing: Theme.space-4;
-        alignment: start;
-        SetupBody {
-            text: @tr("Language");
-            vertical-alignment: center;
-        }
-        LanguageChooser { }
-    }
-}
-
 component SecurityStep inherits VerticalLayout {
     spacing: Theme.space-3;
 
-    SetupBody {
-        text: Security.session-state == 1 ? @tr("This session is verified.")
-            : Security.session-state == 2 ? @tr("Verify this session to access your encrypted messages.")
-            : "";
-    }
-    if Security.session-state == 0: BusyLine {
-        label: @tr("Checking this session…");
-    }
-    if Security.session-state == 2: Button {
-        text: @tr("Verify this session");
-        enabled: !Security.busy;
-        clicked => { Security.verify-session(); }
+    SecurityItem {
+        icon: Icons.shield;
+        title: @tr("This device");
+        note: Security.session-state == 2 ? @tr("Needed to read encrypted messages") : "";
+        state: Security.session-state == 1 ? 1 : Security.session-state == 2 ? 2 : 0;
+        done-label: @tr("This device is verified");
+        checking-label: @tr("Checking this device");
+        action: @tr("Verify");
+        action-enabled: !Security.busy;
+        action-clicked => { Security.verify-session(); }
     }
 
-    SetupBody {
-        text: Security.recovery-state == 1 ? @tr("Encrypted message backup is set up.")
-            : Security.recovery-state == 3 ? @tr("Enter your recovery key to use your existing backup on this device.")
-            : Security.recovery-state == 2 ? @tr("Set up an encrypted message backup so you can recover your chats on a new device.")
+    SecurityItem {
+        icon: Icons.key;
+        title: @tr("Message backup");
+        note: Security.recovery-state == 2 ? @tr("Restores your chats on a new device")
+            : Security.recovery-state == 3 ? @tr("Use your backup on this device")
             : "";
+        state: Security.recovery-state == 1 ? 1 : Security.recovery-state == 0 ? 0 : 2;
+        done-label: @tr("Backup is on");
+        checking-label: @tr("Checking the backup");
+        action: Security.recovery-state == 3 ? @tr("Enter key") : @tr("Set up");
+        action-busy: Security.busy && Security.recovery-state == 2;
+        action-busy-label: @tr("Setting up the backup");
+        action-enabled: !Security.busy;
+        action-clicked => {
+            if Security.recovery-state == 3 {
+                Security.show-recovery-input();
+            } else {
+                Security.enable-recovery();
+            }
+        }
     }
-    if Security.recovery-state == 0: BusyLine {
-        label: @tr("Checking encrypted message backup…");
-    }
-    if Security.recovery-state == 2: Button {
-        text: @tr("Set up key backup");
-        enabled: !Security.busy;
-        clicked => { Security.enable-recovery(); }
-    }
-    if Security.recovery-state == 3: Button {
-        text: @tr("Enter recovery key");
-        enabled: !Security.busy;
-        clicked => { Security.show-recovery-input(); }
-    }
-    if Security.busy: BusyLine { label: @tr("Setting up your backup…"); }
+
     Failure { }
 }
 
-component NotificationStep inherits VerticalLayout {
-    spacing: Theme.space-5;
-    NotificationOptions { }
-    DesktopOptions { }
+component SignedIn inherits HorizontalLayout {
+    spacing: Theme.space-3;
+    alignment: start;
+    accessible-role: text;
+    accessible-label: @tr("Signed in as {}", AppState.my-name);
+    Avatar {
+        size: 48px;
+        initials: AppState.my-initials;
+        source: AppState.my-avatar;
+        has-image: AppState.my-avatar.width > 0;
+    }
+    Text {
+        text: AppState.my-name;
+        color: Theme.text-primary;
+        font-size: Theme.font-size-title;
+        font-weight: Theme.font-weight-strong;
+        vertical-alignment: center;
+    }
+    StateMark {
+        y: (parent.height - self.height) / 2;
+        size: 22px;
+        label: @tr("Signed in");
+    }
+}
+
+// Last step: the logo with a tick, no words needed.
+component Done inherits VerticalLayout {
+    alignment: center;
+    min-height: 200px;
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 120px;
+            height: 120px;
+            accessible-role: image;
+            accessible-label: @tr("Setup complete");
+            Rectangle {
+                width: 112px;
+                height: 112px;
+                x: 0;
+                y: 0;
+                border-radius: 56px;
+                background: Theme.accent.with-alpha(0.12);
+                Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    commands: Icons.logo;
+                    size: 64px;
+                    line: 1.4px;
+                    tint: Theme.accent;
+                }
+            }
+            StateMark {
+                x: parent.width - self.width;
+                y: parent.height - self.height;
+                size: 36px;
+                label: "";
+            }
+        }
+    }
 }
 
 export component SetupWizard inherits Rectangle {
     property <bool> ready-to-leave: !AppState.login-busy && Security.dialog == 0 && !Security.busy;
     min-width: 0px;
 
-    Rectangle {
-        width: min(parent.width - 2 * Theme.space-4, Setup.step == 0 ? 980px : 640px);
-        height: min(parent.height - 2 * Theme.space-4, Setup.step == 0 ? 720px : 610px);
+    card := Rectangle {
+        width: min(parent.width - 2 * Theme.space-4, Setup.step == 0 ? 880px : 560px);
+        height: min(parent.height - 2 * Theme.space-4, Setup.step == 0 ? 540px : 520px);
         background: Theme.surface;
         border-width: 1px;
         border-color: Theme.divider;
@@ -104,27 +134,37 @@ export component SetupWizard inherits Rectangle {
             spacing: Theme.space-4;
 
             HorizontalLayout {
-                spacing: Theme.space-2;
-                alignment: center;
-                accessible-role: text;
-                accessible-label: @tr("Step {} of 5", Setup.step + 1);
-                for i in 5: Rectangle {
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 4px;
-                    background: i == Setup.step ? Theme.accent : i < Setup.step ? Theme.text-secondary : Theme.divider;
+                spacing: Theme.space-3;
+                SetupHeading {
+                    horizontal-stretch: 1;
+                    text: Setup.step == 0 ? @tr("Welcome to Ferrolattice")
+                        : Setup.step == 1 ? @tr("Your Matrix account")
+                        : Setup.step == 2 ? @tr("Security")
+                        : Setup.step == 3 ? @tr("Notifications and startup")
+                        : @tr("Ready to chat");
+                    vertical-alignment: center;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    accessible-role: text;
+                    accessible-label: @tr("Step {} of 5", Setup.step + 1);
+                    for i in 5: Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: i == Setup.step ? 18px : 6px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: i == Setup.step ? Theme.accent : i < Setup.step ? Theme.text-secondary : Theme.divider;
+                        animate width, background {
+                            duration: Theme.motion-medium;
+                            easing: cubic-bezier(0.2, 0, 0, 1);
+                        }
+                    }
                 }
             }
 
-            SetupHeading {
-                text: Setup.step == 0 ? @tr("Welcome to Ferrolattice")
-                    : Setup.step == 1 ? @tr("Connect your Matrix account")
-                    : Setup.step == 2 ? @tr("Security")
-                    : Setup.step == 3 ? @tr("Notifications and startup")
-                    : @tr("You’re ready to chat");
-                horizontal-alignment: Setup.step == 0 ? center : left;
-            }
-
+            // Scrolls only when the window is very small.
             scroll := Flickable {
                 vertical-stretch: 1;
                 content-height: body.preferred-height;
@@ -132,49 +172,72 @@ export component SetupWizard inherits Rectangle {
                 body := VerticalLayout {
                     width: scroll.width;
                     alignment: start;
-                    if Setup.step == 0: AppearanceStep {
-                        wide: root.width >= 800px;
+                    if Setup.step == 0: AppearancePanel {
+                        wide: card.width >= 680px;
+                        with-language: true;
+                        preview-height: clamp(card.height - 168px, 200px, 360px);
                     }
                     if Setup.step == 1 && AppState.screen != 2: LoginPage { }
-                    if Setup.step == 1 && AppState.screen == 2: SetupBody {
-                        text: @tr("You are signed in as {}.", AppState.my-name);
-                    }
+                    if Setup.step == 1 && AppState.screen == 2: SignedIn { }
                     if Setup.step == 2: SecurityStep { }
-                    if Setup.step == 3: NotificationStep { }
-                    if Setup.step == 4: SetupBody {
-                        text: @tr("You can reopen the setup wizard from Settings at any time.");
+                    if Setup.step == 3: VerticalLayout {
+                        spacing: Theme.space-5;
+                        NotificationOptions { }
+                        DesktopOptions { }
+                    }
+                    if Setup.step == 4: Done {
+                        height: max(self.min-height, card.height - 168px);
                     }
                 }
             }
 
-            if Setup.save-failed: SetupBody {
-                text: @tr("Could not save your settings. Try again when your settings folder is writable.");
-                color: Theme.accent;
+            if Setup.save-failed: HorizontalLayout {
+                spacing: Theme.space-2;
+                Icon {
+                    y: (parent.height - self.height) / 2;
+                    commands: Icons.alert;
+                    size: 18px;
+                    tint: Theme.danger;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: @tr("Settings could not be saved.");
+                    color: Theme.danger;
+                    font-size: Theme.font-size-body;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
             }
 
             HorizontalLayout {
-                alignment: space-between;
-                spacing: Theme.space-1;
-                Button {
+                spacing: Theme.space-3;
+                if Setup.step > 0: Button {
+                    horizontal-stretch: 0;
                     text: @tr("Back");
                     primary: false;
-                    enabled: Setup.step > 0 && root.ready-to-leave;
+                    enabled: root.ready-to-leave;
                     clicked => { Setup.step -= 1; }
                 }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
                 if Setup.completed && Setup.step < 4: Button {
+                    horizontal-stretch: 0;
                     text: @tr("Close");
                     primary: false;
                     enabled: root.ready-to-leave;
                     clicked => { Setup.active = false; }
                 }
                 if !Setup.completed && Setup.step != 1 && Setup.step < 4: Button {
+                    horizontal-stretch: 0;
                     text: @tr("Skip");
                     primary: false;
                     enabled: root.ready-to-leave;
                     clicked => { Setup.step += 1; }
                 }
                 Button {
-                    text: Setup.step == 4 ? @tr("Finish") : @tr("Next");
+                    horizontal-stretch: 0;
+                    text: Setup.step == 4 ? @tr("Start chatting") : @tr("Next");
                     enabled: root.ready-to-leave && (Setup.step != 1 || AppState.screen == 2);
                     clicked => {
                         if Setup.step == 4 {

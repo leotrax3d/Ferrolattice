@@ -228,7 +228,7 @@ export component PrivacyOptions inherits VerticalLayout {
     }
 
     Text {
-        text: @tr("For a preview, your server loads the linked page. In encrypted chats this would tell your server which links you receive, so previews are off there unless you turn them on.");
+        text: @tr("Your server loads the linked page, so it learns which links you receive.");
         color: Theme.text-secondary;
         font-size: Theme.font-size-body;
         wrap: word-wrap;
@@ -242,7 +242,7 @@ export component PrivacyOptions inherits VerticalLayout {
     }
 
     Text {
-        text: People.ignored.length == 0 ? @tr("You have not blocked anyone. Blocked people cannot reach you: you will not see their messages or invitations.") : @tr("You will not see messages or invitations from these people.");
+        text: People.ignored.length == 0 ? @tr("Nobody blocked") : @tr("You do not see their messages or invitations.");
         color: Theme.text-secondary;
         font-size: Theme.font-size-body;
         wrap: word-wrap;

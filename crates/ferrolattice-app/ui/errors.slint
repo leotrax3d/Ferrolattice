@@ -4,13 +4,13 @@
 export global Errors {
     public pure function text(code: int) -> string {
         if code == 1 {
-            return @tr("This server could not be found. Please check the address.");
+            return @tr("Server not found. Check the address.");
         }
         if code == 2 {
-            return @tr("No connection to the server. Please check your internet connection.");
+            return @tr("No connection to the server.");
         }
         if code == 3 {
-            return @tr("This server offers no sign-in method that Ferrolattice supports.");
+            return @tr("No supported sign-in method");
         }
         if code == 4 {
             return @tr("The username or password is wrong.");
@@ -19,28 +19,28 @@ export global Errors {
             return @tr("This account has been deactivated or locked.");
         }
         if code == 6 {
-            return @tr("Too many attempts. Please wait a moment and try again.");
+            return @tr("Too many attempts. Wait a moment.");
         }
         if code == 7 {
             return @tr("The sign-in in the browser was cancelled or did not work.");
         }
         if code == 8 {
-            return @tr("The browser could not be opened. Please open the link shown below yourself.");
+            return @tr("The browser could not be opened. Open the link below yourself.");
         }
         if code == 9 {
             return @tr("You are already signed in.");
         }
         if code == 10 {
-            return @tr("Please sign in first.");
+            return @tr("Sign in first.");
         }
         if code == 11 {
-            return @tr("The password storage of your computer is not available. Ferrolattice needs it to keep your data safe.");
+            return @tr("Your computer's password storage is not available. Ferrolattice needs it to keep your data safe.");
         }
         if code == 12 {
-            return @tr("The saved sign-in is damaged. Please sign in again.");
+            return @tr("The saved sign-in is damaged. Sign in again.");
         }
         if code == 13 {
-            return @tr("You were signed out by the server. Please sign in again.");
+            return @tr("The server signed you out. Sign in again.");
         }
         if code == 14 {
             return @tr("Your data could not be saved on this computer.");
@@ -55,7 +55,7 @@ export global Errors {
             return @tr("You are not allowed to do this.");
         }
         if code == 18 {
-            return @tr("The invitation could not be answered. Please try again.");
+            return @tr("The invitation could not be answered.");
         }
         if code == 19 {
             return @tr("The message could not be sent.");
@@ -64,10 +64,10 @@ export global Errors {
             return @tr("Older messages could not be loaded.");
         }
         if code == 21 {
-            return @tr("You could not leave this chat. Please try again.");
+            return @tr("Could not leave this chat.");
         }
         if code == 40 {
-            return @tr("The file could not be loaded. Please try again.");
+            return @tr("The file could not be loaded.");
         }
         if code == 41 {
             return @tr("This file could not be read.");
@@ -76,50 +76,50 @@ export global Errors {
             return @tr("No microphone found, or access to it was denied.");
         }
         if code == 43 {
-            return @tr("Could not find the original message. Load older messages and try again.");
+            return @tr("Original message not found. Load older messages first.");
         }
         if code == 44 {
-            return @tr("You could not join this chat. Please try again.");
+            return @tr("Could not join this chat.");
         }
         if code == 45 {
             return @tr("The chats of this group could not be loaded.");
         }
         if code == 46 {
-            return @tr("The thread could not be loaded. Please try again.");
+            return @tr("The thread could not be loaded.");
         }
         if code == 50 {
-            return @tr("This person could not be found. Please check the Matrix ID.");
+            return @tr("Person not found. Check the Matrix ID.");
         }
         if code == 51 {
-            return @tr("The chat could not be created. Please try again.");
+            return @tr("The chat could not be created.");
         }
         if code == 52 {
-            return @tr("Searching for people did not work. You can still enter a full Matrix ID.");
+            return @tr("Search failed. You can still enter a full Matrix ID.");
         }
         if code == 53 {
-            return @tr("The change could not be saved. Please try again.");
+            return @tr("The change could not be saved.");
         }
         if code == 54 {
-            return @tr("The search did not work. Please try again.");
+            return @tr("The search failed.");
         }
         if code == 60 {
-            return @tr("This server or the other device does not support signing in with a QR code.");
+            return @tr("QR code sign-in is not supported here.");
         }
         if code == 61 {
-            return @tr("The QR code has expired. Please start again.");
+            return @tr("The QR code expired. Start again.");
         }
         if code == 62 {
-            return @tr("The two digits do not match. Please start again and enter the digits shown on the other device.");
+            return @tr("The digits do not match. Start again.");
         }
         if code == 63 {
-            return @tr("The other device cancelled or did not allow the sign-in.");
+            return @tr("The other device declined the sign-in.");
         }
         if code == 64 {
-            return @tr("To link a new device, first set up the message backup with a recovery key in Security & devices.");
+            return @tr("Set up the message backup first.");
         }
         if code == 65 {
-            return @tr("The new device was signed in, but the encryption keys could not be transferred. Please sign in again.");
+            return @tr("Signed in, but the encryption keys were not transferred. Sign in again.");
         }
-        return @tr("Something went wrong. Please try again.");
+        return @tr("Something went wrong.");
     }
 }

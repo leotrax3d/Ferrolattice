@@ -37,6 +37,9 @@ export { RoomRow, TimelineRow, PollAnswerRow, ReactionChip, ReaderChip, SearchRo
 component Banner inherits Rectangle {
     in property <string> text;
     in property <bool> dismissable: true;
+    in property <string> icon: Icons.alert;
+    // Something is being retried: a spinner after the text.
+    in property <bool> busy: false;
     height: 36px;
     background: Theme.accent;
     accessible-role: AccessibleRole.text;
@@ -44,13 +47,34 @@ component Banner inherits Rectangle {
     HorizontalLayout {
         padding-left: Theme.space-4;
         padding-right: Theme.space-4;
+        spacing: Theme.space-2;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            commands: root.icon;
+            size: 18px;
+            tint: Theme.accent-text;
+        }
         Text {
             text: root.text;
             color: Theme.accent-text;
             font-size: Theme.font-size-body;
             vertical-alignment: center;
             overflow: elide;
+        }
+        if root.busy: Spinner {
+            y: (parent.height - self.height) / 2;
+            size: Theme.spinner-small;
+            tint: Theme.accent-text;
+            label: root.text;
+        }
+        Rectangle {
             horizontal-stretch: 1;
+        }
+        if root.dismissable: Icon {
+            y: (parent.height - self.height) / 2;
+            commands: Icons.close;
+            size: 16px;
+            tint: Theme.accent-text;
         }
     }
 
@@ -91,7 +115,9 @@ component Chats inherits Rectangle {
 
     VerticalLayout {
         if AppState.offline: Banner {
-            text: @tr("No connection. Trying to reconnect…");
+            text: @tr("No connection");
+            icon: Icons.offline;
+            busy: true;
             dismissable: false;
         }
         if AppState.error-code != 0: Banner {
@@ -290,8 +316,8 @@ export component MainWindow inherits Window {
                 y: (parent.height - self.height) / 2;
             }
             Spinner {
-                size: 28px;
-                label: @tr("Starting Ferrolattice…");
+                size: Theme.spinner-large;
+                label: @tr("Starting Ferrolattice");
                 x: (parent.width - self.width) / 2;
                 y: parent.height / 2 + 56px;
             }

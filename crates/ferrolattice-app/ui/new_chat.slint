@@ -177,10 +177,14 @@ component PersonSearch inherits VerticalLayout {
             }
         }
 
-        if People.results.length == 0: Text {
+        if People.results.length == 0 && People.searching: Spinner {
+            size: Theme.spinner-medium;
+            label: @tr("Searching");
+        }
+        if People.results.length == 0 && !People.searching: Text {
             x: Theme.space-2;
             width: parent.width - 2 * Theme.space-2;
-            text: People.searching ? @tr("Searching…") : People.query == "" ? @tr("Search people by name, or enter a full Matrix ID like @name:example.org.") : @tr("Nobody found. Check the spelling or enter the full Matrix ID.");
+            text: People.query == "" ? @tr("Name or Matrix ID, like @name:example.org") : @tr("Nobody found");
             color: Theme.text-secondary;
             font-size: Theme.font-size-body;
             wrap: word-wrap;
@@ -250,11 +254,6 @@ component PickPeople inherits VerticalLayout {
     HorizontalLayout {
         alignment: end;
         spacing: Theme.space-3;
-        if People.busy: Spinner {
-            size: 24px;
-            y: (parent.height - self.height) / 2;
-            label: @tr("Please wait…");
-        }
         Button {
             text: @tr("Cancel");
             primary: false;
@@ -265,7 +264,9 @@ component PickPeople inherits VerticalLayout {
 
         Button {
             text: People.dialog == 4 ? @tr("Invite") : @tr("Next");
-            enabled: !People.busy && (People.dialog == 2 || People.picked.length > 0);
+            busy: People.busy;
+            busy-label: People.dialog == 4 ? @tr("Inviting") : "";
+            enabled: People.dialog == 2 || People.picked.length > 0;
             clicked => {
                 if People.dialog == 4 {
                     People.invite-picked();
@@ -352,14 +353,14 @@ component GroupDetails inherits VerticalLayout {
     }
 
     Text {
-        text: People.group-encrypted ? @tr("Only the members can read the messages. Encryption cannot be turned off later.") : @tr("Without encryption the server can read the messages. Use this only for public groups.");
+        text: People.group-encrypted ? @tr("Only members can read it. Cannot be turned off later.") : @tr("The server can read the messages. Only for public groups.");
         color: Theme.text-secondary;
         font-size: Theme.font-size-caption;
         wrap: word-wrap;
     }
 
     Text {
-        text: @tr("{n} person will be invited." | "{n} people will be invited." % People.picked.length);
+        text: @tr("{n} person invited" | "{n} people invited" % People.picked.length);
         color: Theme.text-secondary;
         font-size: Theme.font-size-caption;
     }
@@ -371,11 +372,6 @@ component GroupDetails inherits VerticalLayout {
     HorizontalLayout {
         alignment: end;
         spacing: Theme.space-3;
-        if People.busy: Spinner {
-            size: 24px;
-            y: (parent.height - self.height) / 2;
-            label: @tr("Creating the group…");
-        }
         Button {
             text: @tr("Cancel");
             primary: false;
@@ -386,7 +382,9 @@ component GroupDetails inherits VerticalLayout {
 
         Button {
             text: @tr("Create group");
-            enabled: !People.busy && People.group-name != "";
+            busy: People.busy;
+            busy-label: @tr("Creating the group");
+            enabled: People.group-name != "";
             clicked => {
                 People.create-group();
             }
@@ -463,8 +461,8 @@ component NewChat inherits VerticalLayout {
     if People.busy: HorizontalLayout {
         alignment: center;
         Spinner {
-            size: 24px;
-            label: @tr("Opening the chat…");
+            size: Theme.spinner-medium;
+            label: @tr("Opening the chat");
         }
     }
 }

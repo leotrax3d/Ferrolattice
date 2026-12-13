@@ -1,5 +1,5 @@
 import { Theme } from "globals.slint";
-import { BusyLine, Button, TextField } from "controls.slint";
+import { Button, Icon, Icons, KeyFocus, TextField } from "controls.slint";
 import { Errors } from "errors.slint";
 import { AppState } from "state.slint";
 import { Qr, QrPanel } from "qr.slint";
@@ -7,7 +7,90 @@ import { Qr, QrPanel } from "qr.slint";
 component LoginLabel inherits Text {
     color: Theme.text-secondary;
     font-size: Theme.font-size-caption;
+    font-weight: Theme.font-weight-strong;
     wrap: word-wrap;
+}
+
+// Problem under a field: alert icon and a short reason.
+component Problem inherits HorizontalLayout {
+    in property <string> text;
+    spacing: Theme.space-2;
+    Icon {
+        y: (parent.height - self.height) / 2;
+        commands: Icons.alert;
+        size: 16px;
+        tint: Theme.danger;
+    }
+    Text {
+        horizontal-stretch: 1;
+        text: root.text;
+        color: Theme.danger;
+        font-size: Theme.font-size-caption;
+        vertical-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+// Secondary sign-in way: icon and short name side by side.
+component WayButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked;
+    min-height: 40px;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius-control;
+    border-width: 1px;
+    border-color: Theme.control-border;
+    background: touch.has-hover && root.enabled ? Theme.divider : transparent;
+    opacity: root.enabled ? 1.0 : 0.5;
+    animate background {
+        duration: Theme.motion-fast;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        if root.enabled {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        alignment: center;
+        spacing: Theme.space-2;
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            commands: root.icon;
+            size: 18px;
+            tint: Theme.text-primary;
+        }
+        Text {
+            text: root.text;
+            color: Theme.text-primary;
+            font-size: Theme.font-size-body;
+            font-weight: Theme.font-weight-strong;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    KeyFocus {
+        enabled: root.enabled;
+        activated => {
+            root.clicked();
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
 }
 
 export component LoginPage inherits VerticalLayout {
@@ -15,6 +98,8 @@ export component LoginPage inherits VerticalLayout {
     property <string> password;
     property <bool> pending-check: !AppState.server-checked && !AppState.server-checking && AppState.server-error == 0;
     property <bool> can-submit: AppState.server-checked && !AppState.login-busy;
+    property <bool> no-method: AppState.server-checked && !AppState.supports-password && !AppState.supports-browser;
+    property <bool> waiting-browser: AppState.login-busy && AppState.browser-url != "";
 
     spacing: Theme.space-3;
     alignment: start;
@@ -44,56 +129,59 @@ export component LoginPage inherits VerticalLayout {
         spacing: Theme.space-3;
         alignment: start;
 
-        LoginLabel { text: @tr("Homeserver"); }
-
-        TextField {
-            text <=> AppState.homeserver;
-            placeholder: "matrix.org";
-            enabled: !AppState.login-busy;
-            edited => {
-                AppState.server-checked = false;
-                AppState.server-checking = false;
-                AppState.server-error = 0;
-                AppState.dismiss-error();
-                root.pending-check = AppState.homeserver != "";
-                if root.pending-check {
-                    debounce.restart();
+        VerticalLayout {
+            spacing: Theme.space-1;
+            LoginLabel { text: @tr("Homeserver"); }
+            TextField {
+                text <=> AppState.homeserver;
+                placeholder: "matrix.org";
+                enabled: !AppState.login-busy;
+                status: AppState.server-checking ? 1 : AppState.server-error != 0 || root.no-method ? 3 : AppState.server-checked ? 2 : 0;
+                status-label: AppState.server-checking ? @tr("Checking the server")
+                    : AppState.server-error != 0 ? Errors.text(AppState.server-error)
+                    : root.no-method ? @tr("No supported sign-in method")
+                    : AppState.server-checked ? @tr("Server found") : "";
+                edited => {
+                    AppState.server-checked = false;
+                    AppState.server-checking = false;
+                    AppState.server-error = 0;
+                    AppState.dismiss-error();
+                    root.pending-check = AppState.homeserver != "";
+                    if root.pending-check {
+                        debounce.restart();
+                    }
+                }
+                accepted(t) => {
+                    if !AppState.server-checking {
+                        root.check();
+                    }
                 }
             }
-            accepted(t) => {
-                if !AppState.server-checking {
-                    root.check();
-                }
+        }
+
+        if AppState.server-error != 0: HorizontalLayout {
+            spacing: Theme.space-3;
+            Problem {
+                text: Errors.text(AppState.server-error);
+            }
+            Button {
+                text: @tr("Retry");
+                primary: false;
+                clicked => { root.check(); }
             }
         }
-
-        if AppState.server-checking: BusyLine { label: @tr("Checking the server…"); }
-        if AppState.server-checked: LoginLabel { text: @tr("Server found."); }
-        if AppState.server-checked && !AppState.supports-password && !AppState.supports-browser: LoginLabel {
-            text: @tr("This server offers no sign-in method supported by Ferrolattice.");
-        }
-
-        if AppState.server-error != 0: LoginLabel {
-            text: Errors.text(AppState.server-error);
-            color: Theme.accent;
-        }
-
-        if AppState.server-error != 0: Button {
-            text: @tr("Check again");
-            primary: false;
-            clicked => { root.check(); }
+        if root.no-method: Problem {
+            text: @tr("No supported sign-in method");
         }
 
         if AppState.server-checked && AppState.supports-password: VerticalLayout {
             spacing: Theme.space-3;
-            LoginLabel { text: @tr("Username"); }
             TextField {
                 text <=> root.username;
                 placeholder: @tr("Username");
                 enabled: !AppState.login-busy;
                 accepted => { pass.focus(); }
             }
-            LoginLabel { text: @tr("Password"); }
             pass := TextField {
                 text <=> root.password;
                 placeholder: @tr("Password");
@@ -103,68 +191,134 @@ export component LoginPage inherits VerticalLayout {
             }
             Button {
                 text: @tr("Log in");
+                busy: AppState.login-busy && AppState.browser-url == "";
+                busy-label: @tr("Signing in");
                 enabled: root.can-submit && root.username != "" && root.password != "";
                 clicked => { root.sign-in(); }
             }
         }
 
-        if AppState.server-checked && AppState.supports-browser: Button {
-            text: @tr("Log in with browser");
-            primary: !AppState.supports-password;
-            enabled: root.can-submit;
-            clicked => {
-                root.password = "";
-                AppState.login-browser(AppState.homeserver);
+        if AppState.server-checked && !AppState.login-busy && AppState.supports-password && (AppState.supports-browser || Qr.login-available): HorizontalLayout {
+            spacing: Theme.space-3;
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: 1px;
+                horizontal-stretch: 1;
+                background: Theme.divider;
+            }
+            Text {
+                text: @tr("or");
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+            }
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: 1px;
+                horizontal-stretch: 1;
+                background: Theme.divider;
             }
         }
 
-        if AppState.server-checked && Qr.login-available: Button {
-            text: @tr("Sign in with QR code");
-            primary: false;
-            enabled: root.can-submit;
-            clicked => {
-                root.password = "";
-                Qr.start-sign-in(AppState.homeserver);
+        if AppState.server-checked && !AppState.login-busy && (AppState.supports-browser || Qr.login-available): HorizontalLayout {
+            spacing: Theme.space-3;
+            if AppState.supports-browser: WayButton {
+                icon: Icons.globe;
+                text: @tr("Browser");
+                enabled: root.can-submit;
+                clicked => {
+                    root.password = "";
+                    AppState.login-browser(AppState.homeserver);
+                }
+            }
+            if Qr.login-available: WayButton {
+                icon: Icons.qr;
+                text: @tr("QR code");
+                enabled: root.can-submit;
+                clicked => {
+                    root.password = "";
+                    Qr.start-sign-in(AppState.homeserver);
+                }
             }
         }
 
-        if AppState.server-checked && AppState.supports-registration: Button {
-            text: @tr("Create account in browser");
-            primary: false;
-            enabled: root.can-submit;
-            clicked => {
-                root.password = "";
-                AppState.register-browser(AppState.homeserver);
+        if root.waiting-browser: VerticalLayout {
+            spacing: Theme.space-2;
+            HorizontalLayout {
+                spacing: Theme.space-2;
+                Icon {
+                    y: (parent.height - self.height) / 2;
+                    commands: Icons.globe;
+                    size: 18px;
+                    tint: Theme.accent;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: @tr("Continue in your browser");
+                    color: Theme.text-primary;
+                    font-size: Theme.font-size-body;
+                    font-weight: Theme.font-weight-strong;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+            TextInput {
+                text: AppState.browser-url;
+                read-only: true;
+                wrap: word-wrap;
+                color: Theme.text-secondary;
+                font-size: Theme.font-size-caption;
+                accessible-label: @tr("Sign-in link");
             }
         }
 
-        if AppState.server-checked && !AppState.supports-registration: LoginLabel {
-            text: @tr("To create an account, follow this homeserver’s registration instructions or choose another server.");
-        }
-
-        if AppState.login-busy && AppState.browser-url == "": BusyLine {
-            label: @tr("Signing in…");
-        }
-        if AppState.login-busy && AppState.browser-url != "": LoginLabel {
-            text: @tr("Continue in your browser. If it did not open, copy this link:");
-        }
-        if AppState.login-busy && AppState.browser-url != "": TextInput {
-            text: AppState.browser-url;
-            read-only: true;
-            wrap: word-wrap;
-            color: Theme.text-primary;
-            font-size: Theme.font-size-caption;
-        }
-
-        if AppState.error-code != 0: LoginLabel {
+        if AppState.error-code != 0: Problem {
             text: Errors.text(AppState.error-code);
-            color: Theme.accent;
         }
 
-        if AppState.login-busy: Button {
-            text: @tr("Cancel");
-            primary: false;
-            clicked => { AppState.cancel-login(); }
+        if AppState.login-busy: HorizontalLayout {
+            alignment: start;
+            Button {
+                text: @tr("Cancel");
+                primary: false;
+                clicked => { AppState.cancel-login(); }
+            }
+        }
+
+        if AppState.server-checked && AppState.supports-registration && !AppState.login-busy: HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                height: 28px;
+                preferred-width: create.preferred-width + Theme.space-4;
+                accessible-role: button;
+                accessible-label: create.text;
+                accessible-action-default => {
+                    root.password = "";
+                    AppState.register-browser(AppState.homeserver);
+                }
+                create := Text {
+                    text: @tr("Create account");
+                    color: Theme.accent;
+                    font-size: Theme.font-size-body;
+                    font-weight: Theme.font-weight-strong;
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                }
+
+                KeyFocus {
+                    activated => {
+                        root.password = "";
+                        AppState.register-browser(AppState.homeserver);
+                    }
+                }
+
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.password = "";
+                        AppState.register-browser(AppState.homeserver);
+                    }
+                }
+            }
         }
     }
 }

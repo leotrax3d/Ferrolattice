@@ -484,7 +484,7 @@ export component ChatList inherits Rectangle {
 
             if AppState.rooms.length == 0 && AppState.rooms-loading: ChatListSkeleton {
                 y: 0;
-                label: @tr("Loading your chats…");
+                label: @tr("Loading your chats");
             }
             if AppState.rooms.length == 0 && !AppState.rooms-loading: Text {
                 text: AppState.search-text != "" ? @tr("No chats found") : AppState.filter-index == 4 ? @tr("No archived chats") : @tr("No chats yet");

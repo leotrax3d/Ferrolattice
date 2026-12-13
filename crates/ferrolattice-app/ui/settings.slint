@@ -3,7 +3,7 @@
 
 import { Theme } from "globals.slint";
 import { AboutSlint } from "std-widgets.slint";
-import { Avatar, Button, IconButton, Icons, TextField } from "controls.slint";
+import { Avatar, Button, Icon, IconButton, Icons, TextField } from "controls.slint";
 import { AppearancePanel } from "appearance.slint";
 import { DesktopOptions, LanguageChooser, NotificationOptions } from "settings_parts.slint";
 import { AppState } from "state.slint";
@@ -116,13 +116,6 @@ export component SettingsPage inherits Rectangle {
 
                 Section {
                     title: @tr("Security & devices");
-                    Text {
-                        text: @tr("Confirm this device, back up your messages and manage the devices where you are signed in.");
-                        color: Theme.text-secondary;
-                        font-size: Theme.font-size-body;
-                        wrap: word-wrap;
-                    }
-
                     HorizontalLayout {
                         alignment: start;
                         Button {
@@ -170,20 +163,26 @@ export component SettingsPage inherits Rectangle {
                         }
                         Button {
                             text: @tr("Save name");
-                            enabled: !AppState.profile-busy && name.text != "" && name.text != AppState.my-name;
+                            busy: AppState.profile-busy;
+                            busy-label: @tr("Saving");
+                            enabled: name.text != "" && name.text != AppState.my-name;
                             clicked => { AppState.save-name(name.text); }
                         }
                     }
-                    if AppState.profile-failed: Text {
-                        text: @tr("Could not update your public profile. Please try again.");
-                        wrap: word-wrap;
-                        color: Theme.accent;
-                    }
-                    Text {
-                        text: @tr("You are signed in as {}.", AppState.my-name);
-                        color: Theme.text-secondary;
-                        font-size: Theme.font-size-body;
-                        wrap: word-wrap;
+                    if AppState.profile-failed: HorizontalLayout {
+                        spacing: Theme.space-2;
+                        Icon {
+                            y: 0;
+                            commands: Icons.alert;
+                            size: 18px;
+                            tint: Theme.danger;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: @tr("Profile not updated. Try again.");
+                            wrap: word-wrap;
+                            color: Theme.danger;
+                        }
                     }
 
                     HorizontalLayout {
@@ -219,7 +218,7 @@ export component SettingsPage inherits Rectangle {
                         wrap: word-wrap;
                     }
                     Text {
-                        text: @tr("A lightweight Matrix chat app written in Rust. Free software under the MIT or Apache 2.0 license, at your option.");
+                        text: @tr("Matrix chat app written in Rust. Free software under the MIT or Apache 2.0 license.");
                         color: Theme.text-secondary;
                         font-size: Theme.font-size-body;
                         wrap: word-wrap;
@@ -231,13 +230,13 @@ export component SettingsPage inherits Rectangle {
                         wrap: word-wrap;
                     }
                     Text {
-                        text: @tr("Emoji pictures: Twemoji, © Twitter, Inc and other contributors, licensed under CC-BY 4.0. Font: Inter, licensed under the SIL Open Font License 1.1.");
+                        text: @tr("Emoji: Twemoji, © Twitter, Inc and other contributors, CC-BY 4.0. Font: Inter, SIL Open Font License 1.1.");
                         color: Theme.text-secondary;
                         font-size: Theme.font-size-body;
                         wrap: word-wrap;
                     }
                     Text {
-                        text: @tr("Ferrolattice uses third-party open-source components. Their licenses are listed in the file THIRD-PARTY-LICENSES that comes with the app.");
+                        text: @tr("Licenses of third-party components: see THIRD-PARTY-LICENSES, shipped with the app.");
                         color: Theme.text-secondary;
                         font-size: Theme.font-size-body;
                         wrap: word-wrap;

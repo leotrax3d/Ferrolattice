@@ -3,7 +3,7 @@
 
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
-import { Avatar, Button, Icon, IconButton, Icons, Spinner, SwitchRow, TextField, KeyFocus } from "controls.slint";
+import { Avatar, Button, Icon, IconButton, Icons, Spinner, StateMark, SwitchRow, TextField, KeyFocus } from "controls.slint";
 import { AppState } from "state.slint";
 import { TimelineRow } from "models.slint";
 import { EmojiGlyph } from "emoji_image.slint";
@@ -649,18 +649,17 @@ component BrowseDialog inherits Rectangle {
                             }
                         }
 
-                        if child.joined: Text {
-                            text: @tr("Joined");
-                            color: Theme.text-secondary;
-                            font-size: Theme.font-size-caption;
-                            vertical-alignment: center;
+                        if child.joined: StateMark {
+                            y: (parent.height - self.height) / 2;
+                            label: @tr("Joined");
                         }
                         if !child.joined: VerticalLayout {
                             alignment: center;
                             Button {
                                 min-height: 32px;
-                                text: child.joining ? @tr("Joining…") : @tr("Join");
-                                enabled: !child.joining;
+                                text: @tr("Join");
+                                busy: child.joining;
+                                busy-label: @tr("Joining");
                                 clicked => {
                                     AppState.browse-join(child.id);
                                 }
@@ -671,8 +670,12 @@ component BrowseDialog inherits Rectangle {
 
                 }
 
-                if AppState.browse-rows.length == 0: Text {
-                    text: AppState.browse-loading ? @tr("Loading…") : @tr("There are no chats in this group yet.");
+                if AppState.browse-rows.length == 0 && AppState.browse-loading: Spinner {
+                    size: Theme.spinner-medium;
+                    label: @tr("Loading chats");
+                }
+                if AppState.browse-rows.length == 0 && !AppState.browse-loading: Text {
+                    text: @tr("No chats in this group");
                     color: Theme.text-secondary;
                     font-size: Theme.font-size-body;
                     horizontal-alignment: center;
@@ -752,9 +755,9 @@ component ImageViewer inherits Reveal {
         y: (root.height - self.height) / 2 + root.pan-y;
     }
     if AppState.viewer-loading: Spinner {
-        size: 36px;
+        size: Theme.spinner-large;
         tint: #ffffff;
-        label: @tr("Loading…");
+        label: @tr("Loading picture");
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
     }
@@ -1249,7 +1252,7 @@ component LeaveDialog inherits Rectangle {
                 }
 
                 Text {
-                    text: @tr("You will no longer receive new messages from \"{}\". You can only come back if someone invites you again.", AppState.leave-room-name);
+                    text: @tr("You will no longer get messages from \"{}\". You can only come back if someone invites you.", AppState.leave-room-name);
                     color: Theme.text-secondary;
                     font-size: Theme.font-size-body;
                     wrap: word-wrap;

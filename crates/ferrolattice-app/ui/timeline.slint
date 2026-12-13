@@ -73,7 +73,7 @@ export global Texts {
             return SecurityTexts.utd-short(row.utd-reason);
         }
         if row.text-kind == 6 {
-            return @tr("This message type is not supported yet");
+            return @tr("Unsupported message");
         }
         return row.text;
     }
@@ -561,12 +561,22 @@ component TimelineRowView inherits Rectangle {
                                             root.retry(root.item.transaction-id);
                                         }
                                     }
-                                    Text {
-                                        text: @tr("Not sent. Click to try again.");
-                                        color: Theme.accent;
-                                        font-size: Theme.font-size-caption;
-                                        font-weight: Theme.font-weight-strong;
-                                        vertical-alignment: center;
+                                    HorizontalLayout {
+                                        spacing: Theme.space-1;
+                                        alignment: start;
+                                        Icon {
+                                            y: (parent.height - self.height) / 2;
+                                            commands: Icons.alert;
+                                            size: 16px;
+                                            tint: Theme.danger;
+                                        }
+                                        Text {
+                                            text: @tr("Retry");
+                                            color: Theme.accent;
+                                            font-size: Theme.font-size-caption;
+                                            font-weight: Theme.font-weight-strong;
+                                            vertical-alignment: center;
+                                        }
                                     }
 
                                     TouchArea {
@@ -816,10 +826,10 @@ export component Timeline inherits Rectangle {
         border-radius: 18px;
         background: Theme.surface;
         Spinner {
-            size: 20px;
-            x: 8px;
-            y: 8px;
-            label: @tr("Loading older messages…");
+            size: Theme.spinner-small;
+            x: 10px;
+            y: 10px;
+            label: @tr("Loading older messages");
         }
     }
 }

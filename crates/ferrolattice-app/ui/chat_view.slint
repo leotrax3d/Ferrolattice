@@ -38,7 +38,7 @@ export component EmptyState inherits Rectangle {
         }
 
         Text {
-            text: @tr("Select a chat on the left to start messaging.");
+            text: @tr("Select a chat");
             color: Theme.text-secondary;
             font-size: Theme.font-size-body;
             horizontal-alignment: center;
@@ -388,11 +388,18 @@ component MessageSearchPanel inherits Rectangle {
         if AppState.msg-search-done && AppState.msg-search-local-only: Rectangle {
             background: Theme.surface;
             height: note.preferred-height + 2 * Theme.space-2;
-            note := Text {
+            Icon {
                 x: Theme.space-4;
                 y: Theme.space-2;
-                width: parent.width - 2 * Theme.space-4;
-                text: @tr("This chat is encrypted, so only messages stored on this device are searched. Older messages may not be found.");
+                commands: Icons.shield;
+                size: 16px;
+                tint: Theme.text-secondary;
+            }
+            note := Text {
+                x: Theme.space-4 + 24px;
+                y: Theme.space-2;
+                width: parent.width - 2 * Theme.space-4 - 24px;
+                text: @tr("Encrypted chat: only messages on this device are searched.");
                 color: Theme.text-secondary;
                 font-size: Theme.font-size-caption;
                 wrap: word-wrap;
@@ -411,28 +418,34 @@ component MessageSearchPanel inherits Rectangle {
             }
 
             if AppState.msg-search-busy: Spinner {
-                size: 28px;
+                size: Theme.spinner-medium;
                 x: (parent.width - self.width) / 2;
-                y: Theme.space-6;
-                label: @tr("Searching…");
+                y: Theme.space-8;
+                label: @tr("Searching");
             }
-            if !AppState.msg-search-busy && AppState.msg-search-done && AppState.msg-search-results.length == 0: Text {
-                y: Theme.space-6;
-                width: parent.width;
-                text: @tr("No messages found.");
-                color: Theme.text-secondary;
-                font-size: Theme.font-size-body;
-                horizontal-alignment: center;
-            }
-            if !AppState.msg-search-busy && !AppState.msg-search-done: Text {
-                y: Theme.space-6;
-                x: Theme.space-4;
-                width: parent.width - 2 * Theme.space-4;
-                text: @tr("Type a word to find messages in this chat.");
-                color: Theme.text-secondary;
-                font-size: Theme.font-size-body;
-                horizontal-alignment: center;
-                wrap: word-wrap;
+            // Nothing typed yet / nothing found: a large search icon.
+            if !AppState.msg-search-busy && AppState.msg-search-results.length == 0: VerticalLayout {
+                y: Theme.space-8;
+                height: self.preferred-height;
+                spacing: Theme.space-2;
+                accessible-role: text;
+                accessible-label: AppState.msg-search-done ? @tr("No results") : @tr("Search in this chat");
+                HorizontalLayout {
+                    alignment: center;
+                    Icon {
+                        commands: Icons.search;
+                        size: 40px;
+                        line: 1.4px;
+                        tint: Theme.text-secondary;
+                        opacity: 0.6;
+                    }
+                }
+                if AppState.msg-search-done: Text {
+                    text: @tr("No results");
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-size-body;
+                    horizontal-alignment: center;
+                }
             }
         }
     }
