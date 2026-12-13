@@ -43,8 +43,8 @@
             <Directory Id="$(var.PlatformProgramFilesFolder)" Name="PFiles">
                 <Directory Id="APPLICATIONFOLDER" Name="Ferrolattice">
                     <Component Id="License" Guid="8A548C00-C4E6-4645-807C-07DEC7F59734">
-                        <File Id="LicenseFile" Name="License.rtf" DiskId="1" Source="wix\License.rtf" KeyPath="yes"/>
-                        <File Id="ThirdPartyFile" Name="THIRD-PARTY-LICENSES.html" DiskId="1" Source="..\..\THIRD-PARTY-LICENSES.html"/>
+                        <File Id="LicenseFile" Name="License.rtf" DiskId="1" Source="$(sys.SOURCEFILEDIR)License.rtf" KeyPath="yes"/>
+                        <File Id="ThirdPartyFile" Name="THIRD-PARTY-LICENSES.html" DiskId="1" Source="$(sys.SOURCEFILEDIR)..\..\..\THIRD-PARTY-LICENSES.html"/>
                     </Component>
 
                     <Directory Id="Bin" Name="bin">
@@ -91,7 +91,7 @@
 
         <SetProperty Id="ARPINSTALLLOCATION" Value="[APPLICATIONFOLDER]" After="CostFinalize"/>
 
-        <Icon Id="AppIcon" SourceFile="..\..\assets\icons\ferrolattice.ico"/>
+        <Icon Id="AppIcon" SourceFile="$(sys.SOURCEFILEDIR)..\..\..\assets\icons\ferrolattice.ico"/>
         <Property Id="ARPPRODUCTICON" Value="AppIcon"/>
         <Property Id="ARPHELPLINK" Value="https://github.com/leotrax3d/Ferrolattice"/>
 
@@ -101,6 +101,6 @@
             <Publish Dialog="LicenseAgreementDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="3">LicenseAccepted = "1"</Publish>
             <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="LicenseAgreementDlg" Order="3">1</Publish>
         </UI>
-        <WixVariable Id="WixUILicenseRtf" Value="wix\License.rtf"/>
+        <WixVariable Id="WixUILicenseRtf" Value="$(sys.SOURCEFILEDIR)License.rtf"/>
     </Product>
 </Wix>
