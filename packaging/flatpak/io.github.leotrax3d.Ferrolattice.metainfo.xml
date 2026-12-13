@@ -39,8 +39,8 @@
     </screenshot>
     <screenshot>
       <image>https://raw.githubusercontent.com/leotrax3d/Ferrolattice/main/packaging/flatpak/screenshots/chat-list.png</image>
-      <caption>Chat list with unread messages</caption>
-      <caption xml:lang="de">Chatliste mit ungelesenen Nachrichten</caption>
+      <caption>Chat list and a group chat in light mode</caption>
+      <caption xml:lang="de">Chatliste und Gruppenchat im hellen Modus</caption>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1">
@@ -65,7 +65,7 @@
     <control>touch</control>
   </supports>
   <releases>
-    <release version="0.1.0" date="2026-12-12">
+    <release version="0.1.0" date="2026-12-13">
       <description>
         <p>First release.</p>
       </description>

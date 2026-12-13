@@ -19,7 +19,7 @@ The screenshots show the mock backend with made-up data.
 
 | Chat list | Conversation (dark mode) |
 | --- | --- |
-| ![Chat list](packaging/flatpak/screenshots/chat-list.png) | ![Conversation in dark mode](packaging/flatpak/screenshots/chat-dark.png) |
+| ![Chat list and a group chat in light mode](packaging/flatpak/screenshots/chat-list.png) | ![Conversation in dark mode](packaging/flatpak/screenshots/chat-dark.png) |
 
 ## Features
 
