@@ -141,16 +141,19 @@ component TimelineRowView inherits Rectangle {
 
     // Quick reactions: shown when the mouse rests ~0.4 s on the bubble (or on
     // the bar itself), hidden 0.15 s after it left both, so moving from the
-    // bubble to the bar does not flicker.
-    property <length> bar-width: 6 * 34px + 40px + 2 * Theme.space-2;
+    // bubble to the bar does not flicker. The bar floats above the bubble's
+    // outer top corner and overlaps it a little.
+    property <length> bar-width: 8 * 32px + 2 * 4px + 5px;
+    property <length> bar-height: 40px;
     property <length> bubble-height: 0px;
     property <length> pad-left: Theme.space-4 + Theme.bubble-tail-width;
     property <length> bubble-x: root.item.outgoing ? root.width - root.pad-left - root.bubble-width : root.pad-left + (root.group ? 40px : 0px);
     property <length> bubble-y: root.item.first-in-group ? 8px : 2px;
-    property <length> zone-x0: root.bubble-x - (root.item.outgoing && root.bar-shown ? root.bar-width + 4px : 0px);
-    property <length> zone-x1: root.bubble-x + root.bubble-width + (!root.item.outgoing && root.bar-shown ? root.bar-width + 4px : 0px);
-    property <bool> hot: hover.has-hover && root.item.kind == 0 && hover.mouse-x >= root.zone-x0 && hover.mouse-x <= root.zone-x1 && hover.mouse-y >= root.bubble-y && hover.mouse-y <= root.bubble-y + root.bubble-height;
-    property <bool> bar-allowed: root.has-event && root.free-side > 300px;
+    property <length> bar-x: root.item.outgoing ? max(Theme.space-1, root.bubble-x + 16px - root.bar-width) : min(root.width - root.bar-width - Theme.space-1, root.bubble-x + root.bubble-width - 16px);
+    property <length> bar-y: root.bubble-y - root.bar-height + 8px;
+    property <bool> bar-hover: false;
+    property <bool> hot: (hover.has-hover && root.item.kind == 0 && hover.mouse-x >= root.bubble-x && hover.mouse-x <= root.bubble-x + root.bubble-width && hover.mouse-y >= root.bubble-y && hover.mouse-y <= root.bubble-y + root.bubble-height) || (root.bar-shown && root.bar-hover);
+    property <bool> bar-allowed: root.has-event && root.width >= root.bar-width + 2 * root.pad-left;
     property <bool> bar-shown: false;
     Timer {
         interval: 400ms;
@@ -165,6 +168,7 @@ component TimelineRowView inherits Rectangle {
         running: (!root.hot || AppState.menu-open) && root.bar-shown;
         triggered => {
             root.bar-shown = false;
+            root.bar-hover = false;
         }
     }
 
@@ -307,18 +311,6 @@ component TimelineRowView inherits Rectangle {
                 spacing: 0px;
                 if root.item.outgoing: Rectangle {
                     horizontal-stretch: 1;
-                    // Quick reactions beside the bubble, level with its top edge.
-                    if root.bar-shown: QuickReactions {
-                        x: parent.width - self.width;
-                        y: 2px;
-                        z: 10;
-                        picked(e) => {
-                            AppState.react(root.index, e);
-                        }
-                        more => {
-                            AppState.open-picker(1, root.index);
-                        }
-                    }
                 }
                 if !root.item.outgoing && root.group: Rectangle {
                     width: 40px;
@@ -590,7 +582,7 @@ component TimelineRowView inherits Rectangle {
                         }
 
                         // Arrow in the corner of the bubble: opens the menu.
-                        if root.hot && root.item.text-kind != 4: Rectangle {
+                        if root.hot && !root.bar-allowed && root.item.text-kind != 4: Rectangle {
                             x: parent.width - self.width - 4px;
                             y: 3px;
                             width: 24px;
@@ -630,17 +622,6 @@ component TimelineRowView inherits Rectangle {
 
                 if !root.item.outgoing: Rectangle {
                     horizontal-stretch: 1;
-                    if root.bar-shown: QuickReactions {
-                        x: 0px;
-                        y: 2px;
-                        z: 10;
-                        picked(e) => {
-                            AppState.react(root.index, e);
-                        }
-                        more => {
-                            AppState.open-picker(1, root.index);
-                        }
-                    }
                 }
             }
             // Group chats: small pictures of the people who have read up to here.
@@ -665,6 +646,30 @@ component TimelineRowView inherits Rectangle {
                     color: Theme.text-secondary;
                     font-size: 11px;
                     vertical-alignment: center;
+                }
+            }
+        }
+
+        // The quick reaction bar, above the bubble's outer top corner.
+        if root.bar-shown: Reveal {
+            x: root.bar-x + root.swipe;
+            y: root.bar-y;
+            width: root.bar-width;
+            height: root.bar-height;
+            slide: Theme.motion-distance / 2;
+            duration: Theme.motion-fast;
+            QuickReactions {
+                changed hovered => {
+                    root.bar-hover = self.hovered;
+                }
+                picked(e) => {
+                    AppState.react(root.index, e);
+                }
+                more => {
+                    AppState.open-picker(1, root.index);
+                }
+                menu => {
+                    root.open-menu(self.absolute-position.x + self.width - 200px, self.absolute-position.y + self.height + 4px);
                 }
             }
         }

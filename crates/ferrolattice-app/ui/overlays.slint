@@ -64,52 +64,101 @@ export component EmojiButton inherits Rectangle {
     }
 }
 
-// Pill with the frequent emojis and a "more" button.
+// Pill with the frequent emojis, a "more emojis" and a menu button. All
+// buttons share one size and sit on the pill's center line. `hovered` is
+// true while the pointer is anywhere on the pill.
 export component QuickReactions inherits Rectangle {
     callback picked(string);
     callback more();
-    height: 40px;
-    width: 6 * 34px + 40px + 2 * Theme.space-2;
-    border-radius: 20px;
+    callback menu();
+    // Show the menu button (not inside the menu itself).
+    in property <bool> with-menu: true;
+    out property <bool> hovered: pill-touch.has-hover;
+    property <length> cell: 32px;
+    property <length> pad: 4px;
+    height: root.cell + 2 * root.pad;
+    width: (Quick.emojis.length + (root.with-menu ? 2 : 1)) * root.cell + 2 * root.pad + (root.with-menu ? 5px : 0px);
+    border-radius: self.height / 2;
     background: Theme.surface;
     border-width: 1px;
     border-color: Theme.divider;
-    HorizontalLayout {
-        padding: Theme.space-2;
-        spacing: 0px;
-        alignment: center;
-        for emoji in Quick.emojis: EmojiButton {
-            emoji: emoji;
-            size: 34px;
-            y: (parent.height - self.height) / 2;
-            picked(e) => {
-                root.picked(e);
-            }
-        }
-        Rectangle {
-            width: 34px;
-            height: 34px;
-            border-radius: 17px;
-            background: more-touch.has-hover ? Theme.divider : transparent;
-            accessible-role: button;
-            accessible-label: @tr("More emojis");
-            Icon {
-                commands: Icons.plus;
-                size: 20px;
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
-            }
+    accessible-role: groupbox;
+    accessible-label: @tr("Reactions");
 
-            KeyFocus {
-                activated => {
-                    root.more();
+    pill-touch := TouchArea {
+        HorizontalLayout {
+            padding: root.pad;
+            spacing: 0px;
+            for emoji in Quick.emojis: EmojiButton {
+                emoji: emoji;
+                size: root.cell;
+                picked(e) => {
+                    root.picked(e);
                 }
             }
+            Rectangle {
+                width: root.cell;
+                height: root.cell;
+                border-radius: root.cell / 2;
+                background: more-touch.has-hover ? Theme.divider : transparent;
+                accessible-role: button;
+                accessible-label: @tr("More emojis");
+                Icon {
+                    commands: Icons.plus;
+                    size: 18px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
 
-            more-touch := TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                    root.more();
+                KeyFocus {
+                    ring-radius: root.cell / 2;
+                    activated => {
+                        root.more();
+                    }
+                }
+
+                more-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.more();
+                    }
+                }
+            }
+            // Divider between reacting and the message menu.
+            if root.with-menu: Rectangle {
+                width: 1px + 2 * 2px;
+                Rectangle {
+                    width: 1px;
+                    height: root.cell - 12px;
+                    background: Theme.divider;
+                }
+            }
+            if root.with-menu: Rectangle {
+                width: root.cell;
+                height: root.cell;
+                border-radius: root.cell / 2;
+                background: menu-touch.has-hover ? Theme.divider : transparent;
+                accessible-role: button;
+                accessible-label: @tr("Message menu");
+                Icon {
+                    commands: Icons.dots;
+                    size: 18px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+
+                KeyFocus {
+                    ring-radius: root.cell / 2;
+                    activated => {
+                        root.menu();
+                    }
+                }
+
+                menu-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.menu();
+                    }
                 }
             }
         }
@@ -272,8 +321,7 @@ component ContextMenu inherits Rectangle {
     VerticalLayout {
         spacing: 8px;
         if root.msg.event-id != "": QuickReactions {
-            x: 0px;
-            width: root.panel-width;
+            with-menu: false;
             picked(e) => {
                 AppState.menu-open = false;
                 AppState.react(AppState.menu-index, e);
