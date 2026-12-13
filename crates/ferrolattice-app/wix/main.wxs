@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="windows-1252"?>
 <!--
   Windows installer for Ferrolattice (WiX Toolset v3, built by cargo-wix).
-  Build: cargo wix -p ferrolattice-app --nocapture   (see packaging/README.md)
+  Build: cargo wix, see packaging/README.md for the exact command.
   The UpgradeCode must never change; it lets newer versions replace older ones.
   The two component GUIDs are fixed as well.
 -->
