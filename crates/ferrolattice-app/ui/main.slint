@@ -18,7 +18,7 @@ import { Setup } from "setup_state.slint";
 import { Errors } from "errors.slint";
 import { SecurityDialogs, SessionBanner } from "security.slint";
 import { Security } from "security_state.slint";
-import { Latch } from "motion.slint";
+import { Latch, Reveal } from "motion.slint";
 
 export { Theme, Swatch, ChatPalette } from "globals.slint";
 export { Setup } from "setup_state.slint";
@@ -341,7 +341,20 @@ export component MainWindow inherits Window {
             }
         }
         if !root.show-theme-demo && !Setup.active && AppState.screen == 2: Chats { }
-        if !root.show-theme-demo && !Setup.active && AppState.screen == 2 && Setup.settings-open: SettingsPage { }
+        // Settings slide in from the right and fade out when closed.
+        settings-latch := Latch {
+            open: Setup.settings-open;
+        }
+        if !root.show-theme-demo && !Setup.active && AppState.screen == 2 && settings-latch.alive: Reveal {
+            open: Setup.settings-open;
+            slide-x: Theme.motion-page;
+            width: parent.width;
+            height: parent.height;
+            SettingsPage {
+                width: parent.width;
+                height: parent.height;
+            }
+        }
         if !root.show-theme-demo && !Setup.active && AppState.screen == 2: Overlays {
             width: parent.width;
             height: parent.height;

@@ -179,6 +179,10 @@ export global AppState {
     in-out property <int> jump-row: 0;
     in-out property <int> jump-token: 0;
     in-out property <string> highlight-id;
+    // The reaction the user just toggled (row id and emoji): its chip pops
+    // when it turns into an own reaction. Cleared again by the timeline.
+    in-out property <string> reaction-pop-id;
+    in-out property <string> reaction-pop-key;
 
     callback react(int, string);
     callback emoji-picked(string);

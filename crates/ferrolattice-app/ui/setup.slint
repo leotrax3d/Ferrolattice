@@ -7,6 +7,7 @@ import { AppState } from "state.slint";
 import { Security } from "security_state.slint";
 import { Failure, SecurityItem } from "security.slint";
 import { Setup } from "setup_state.slint";
+import { PageIn } from "motion.slint";
 
 component SetupHeading inherits Text {
     color: Theme.text-primary;
@@ -119,6 +120,9 @@ component Done inherits VerticalLayout {
 
 export component SetupWizard inherits Rectangle {
     property <bool> ready-to-leave: !AppState.login-busy && Security.dialog == 0 && !Security.busy;
+    // Direction of the last step change: the new step slides in from the
+    // right going forward, from the left going back.
+    property <int> dir: 1;
     min-width: 0px;
 
     card := Rectangle {
@@ -128,6 +132,9 @@ export component SetupWizard inherits Rectangle {
         border-width: 1px;
         border-color: Theme.divider;
         border-radius: Theme.radius-bubble;
+        drop-shadow-color: Theme.shadow-2;
+        drop-shadow-blur: Theme.shadow-2-blur;
+        drop-shadow-offset-y: Theme.shadow-2-y;
 
         VerticalLayout {
             padding: parent.width < 420px ? Theme.space-4 : Theme.space-6;
@@ -172,21 +179,37 @@ export component SetupWizard inherits Rectangle {
                 body := VerticalLayout {
                     width: scroll.width;
                     alignment: start;
-                    if Setup.step == 0: AppearancePanel {
-                        wide: card.width >= 680px;
-                        with-language: true;
-                        preview-height: clamp(card.height - 168px, 200px, 360px);
+                    if Setup.step == 0: PageIn {
+                        from: root.dir * Theme.motion-page;
+                        AppearancePanel {
+                            wide: card.width >= 680px;
+                            with-language: true;
+                            preview-height: clamp(card.height - 168px, 200px, 360px);
+                        }
                     }
-                    if Setup.step == 1 && AppState.screen != 2: LoginPage { }
-                    if Setup.step == 1 && AppState.screen == 2: SignedIn { }
-                    if Setup.step == 2: SecurityStep { }
-                    if Setup.step == 3: VerticalLayout {
+                    if Setup.step == 1 && AppState.screen != 2: PageIn {
+                        from: root.dir * Theme.motion-page;
+                        LoginPage { }
+                    }
+                    if Setup.step == 1 && AppState.screen == 2: PageIn {
+                        from: root.dir * Theme.motion-page;
+                        SignedIn { }
+                    }
+                    if Setup.step == 2: PageIn {
+                        from: root.dir * Theme.motion-page;
+                        SecurityStep { }
+                    }
+                    if Setup.step == 3: PageIn {
+                        from: root.dir * Theme.motion-page;
                         spacing: Theme.space-5;
                         NotificationOptions { }
                         DesktopOptions { }
                     }
-                    if Setup.step == 4: Done {
-                        height: max(self.min-height, card.height - 168px);
+                    if Setup.step == 4: PageIn {
+                        from: root.dir * Theme.motion-page;
+                        Done {
+                            height: max(self.min-height, card.height - 168px);
+                        }
                     }
                 }
             }
@@ -216,7 +239,10 @@ export component SetupWizard inherits Rectangle {
                     text: @tr("Back");
                     primary: false;
                     enabled: root.ready-to-leave;
-                    clicked => { Setup.step -= 1; }
+                    clicked => {
+                        root.dir = -1;
+                        Setup.step -= 1;
+                    }
                 }
                 Rectangle {
                     horizontal-stretch: 1;
@@ -233,7 +259,10 @@ export component SetupWizard inherits Rectangle {
                     text: @tr("Skip");
                     primary: false;
                     enabled: root.ready-to-leave;
-                    clicked => { Setup.step += 1; }
+                    clicked => {
+                        root.dir = 1;
+                        Setup.step += 1;
+                    }
                 }
                 Button {
                     horizontal-stretch: 0;
@@ -243,6 +272,7 @@ export component SetupWizard inherits Rectangle {
                         if Setup.step == 4 {
                             Setup.finish();
                         } else {
+                            root.dir = 1;
                             Setup.step += 1;
                         }
                     }

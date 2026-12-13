@@ -7,7 +7,6 @@ import { Theme } from "globals.slint";
 import { Bubble, ChatWallpaper, UnreadBadge } from "components.slint";
 import { LinkCard, MentionTag } from "people_parts.slint";
 import { PictureBlock, VoiceBlock, FileBlock, PollBlock, LocationBlock, ReplyQuote, ReactionRow } from "message_parts.slint";
-import { QuickReactions } from "overlays.slint";
 import { Reveal, Latch } from "motion.slint";
 import { Avatar, Icon, Icons, Spinner, KeyFocus } from "controls.slint";
 import { Ticks } from "chat_list.slint";
@@ -82,6 +81,8 @@ export global Texts {
 // Edited marker, time and delivery ticks at the end of a bubble.
 component MetaRow inherits HorizontalLayout {
     in property <TimelineRow> item;
+    // The row is one of the newest: state changes of the ticks animate.
+    in property <bool> live: false;
     spacing: 3px;
     if root.item.edited: Text {
         text: @tr("edited");
@@ -98,6 +99,7 @@ component MetaRow inherits HorizontalLayout {
 
     if root.item.outgoing: Ticks {
         state: root.item.send-state;
+        animated: root.live;
     }
 }
 
@@ -105,12 +107,11 @@ component TimelineRowView inherits Rectangle {
     in property <TimelineRow> item;
     in property <int> index;
     in property <bool> group;
+    property <bool> live: root.item.outgoing && AppState.at-bottom && root.index >= AppState.timeline.length - 4;
     callback retry(string);
     property <length> max-text-width: min(520px, root.width * 0.7 - 2 * Theme.space-3);
     property <bool> has-event: root.item.event-id != "";
     property <length> bubble-width: 0px;
-    // Room beside the bubble for the quick reaction bar.
-    property <length> free-side: root.width - root.bubble-width - 2 * (Theme.space-4 + Theme.bubble-tail-width) - (root.group && !root.item.outgoing ? 40px : 0px);
     height: col.preferred-height;
     // New message at the bottom: fades and slides in. Other rows (created
     // while scrolling) appear at once.
@@ -139,38 +140,18 @@ component TimelineRowView inherits Rectangle {
         }
     }
 
-    // Quick reactions: shown when the mouse rests ~0.4 s on the bubble (or on
-    // the bar itself), hidden 0.15 s after it left both, so moving from the
-    // bubble to the bar does not flicker. The bar floats above the bubble's
-    // outer top corner and overlaps it a little.
-    property <length> bar-width: 8 * 32px + 2 * 4px + 5px;
-    property <length> bar-height: 40px;
+    // While the pointer is on the bubble (or the button next to it), a small
+    // menu button shows beside the bubble's top, on the free side, so it
+    // covers neither text nor time. Reactions live in the context menu.
     property <length> bubble-height: 0px;
     property <length> pad-left: Theme.space-4 + Theme.bubble-tail-width;
     property <length> bubble-x: root.item.outgoing ? root.width - root.pad-left - root.bubble-width : root.pad-left + (root.group ? 40px : 0px);
     property <length> bubble-y: root.item.first-in-group ? 8px : 2px;
-    property <length> bar-x: root.item.outgoing ? max(Theme.space-1, root.bubble-x + 16px - root.bar-width) : min(root.width - root.bar-width - Theme.space-1, root.bubble-x + root.bubble-width - 16px);
-    property <length> bar-y: root.bubble-y - root.bar-height + 8px;
-    property <bool> bar-hover: false;
-    property <bool> hot: (hover.has-hover && root.item.kind == 0 && hover.mouse-x >= root.bubble-x && hover.mouse-x <= root.bubble-x + root.bubble-width && hover.mouse-y >= root.bubble-y && hover.mouse-y <= root.bubble-y + root.bubble-height) || (root.bar-shown && root.bar-hover);
-    property <bool> bar-allowed: root.has-event && root.width >= root.bar-width + 2 * root.pad-left;
-    property <bool> bar-shown: false;
-    Timer {
-        interval: 400ms;
-        running: root.hot && root.bar-allowed && !root.bar-shown && !AppState.menu-open;
-        triggered => {
-            root.bar-shown = true;
-        }
-    }
-
-    Timer {
-        interval: 150ms;
-        running: (!root.hot || AppState.menu-open) && root.bar-shown;
-        triggered => {
-            root.bar-shown = false;
-            root.bar-hover = false;
-        }
-    }
+    property <length> menu-button-size: 26px;
+    property <length> menu-button-x: root.item.outgoing ? root.bubble-x - root.menu-button-size - Theme.space-1 : root.bubble-x + root.bubble-width + Theme.space-1;
+    property <length> zone-left: root.item.outgoing ? root.menu-button-x : root.bubble-x;
+    property <length> zone-right: root.item.outgoing ? root.bubble-x + root.bubble-width : root.menu-button-x + root.menu-button-size;
+    property <bool> hot: hover.has-hover && root.item.kind == 0 && hover.mouse-x >= root.zone-left && hover.mouse-x <= root.zone-right && hover.mouse-y >= root.bubble-y && hover.mouse-y <= root.bubble-y + root.bubble-height;
 
     // Long press (touch) opens the menu, like the right mouse button.
     property <bool> pressing: false;
@@ -441,6 +422,7 @@ component TimelineRowView inherits Rectangle {
 
                                     MetaRow {
                                         item: root.item;
+                                        live: root.live;
                                         width: self.preferred-width;
                                         height: self.preferred-height;
                                         x: parent.width - self.width;
@@ -455,6 +437,7 @@ component TimelineRowView inherits Rectangle {
                                     alignment: end;
                                     MetaRow {
                                         item: root.item;
+                                        live: root.live;
                                     }
                                 }
                                 // The message starts a thread: opens it.
@@ -581,36 +564,6 @@ component TimelineRowView inherits Rectangle {
                             }
                         }
 
-                        // Arrow in the corner of the bubble: opens the menu.
-                        if root.hot && !root.bar-allowed && root.item.text-kind != 4: Rectangle {
-                            x: parent.width - self.width - 4px;
-                            y: 3px;
-                            width: 24px;
-                            height: 24px;
-                            border-radius: 12px;
-                            background: (root.item.outgoing ? Theme.bubble-outgoing : Theme.bubble-incoming).with-alpha(0.92);
-                            accessible-role: button;
-                            accessible-label: @tr("Message menu");
-                            Icon {
-                                commands: Icons.chevron-down;
-                                size: 18px;
-                                x: (parent.width - self.width) / 2;
-                                y: (parent.height - self.height) / 2;
-                            }
-
-                            KeyFocus {
-                                activated => {
-                                    root.open-menu(parent.absolute-position.x - 190px, parent.absolute-position.y + 26px);
-                                }
-                            }
-
-                            TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
-                                    root.open-menu(parent.absolute-position.x - 190px, parent.absolute-position.y + 26px);
-                                }
-                            }
-                        }
                     }
 
                     if root.item.reactions.length > 0: ReactionRow {
@@ -650,26 +603,49 @@ component TimelineRowView inherits Rectangle {
             }
         }
 
-        // The quick reaction bar, above the bubble's outer top corner.
-        if root.bar-shown: Reveal {
-            x: root.bar-x + root.swipe;
-            y: root.bar-y;
-            width: root.bar-width;
-            height: root.bar-height;
-            slide: Theme.motion-distance / 2;
+        // Small menu button beside the bubble's top: opens the same menu as
+        // a right click (reactions and all actions).
+        if root.hot && root.has-event && root.item.text-kind != 4 && !AppState.menu-open: Reveal {
+            x: root.menu-button-x + root.swipe;
+            y: root.bubble-y + 4px;
+            width: root.menu-button-size;
+            height: root.menu-button-size;
             duration: Theme.motion-fast;
-            QuickReactions {
-                changed hovered => {
-                    root.bar-hover = self.hovered;
+            Rectangle {
+                border-radius: root.menu-button-size / 2;
+                background: menu-touch.pressed ? Theme.press-fill : menu-touch.has-hover ? Theme.hover-fill : Theme.surface.with-alpha(0.85);
+                animate background {
+                    duration: Theme.press-time(menu-touch.pressed);
+                    easing: cubic-bezier(0.2, 0, 0, 1);
                 }
-                picked(e) => {
-                    AppState.react(root.index, e);
+                accessible-role: button;
+                accessible-label: @tr("Message menu");
+                accessible-action-default => {
+                    root.open-menu(self.absolute-position.x, self.absolute-position.y + root.menu-button-size + 4px);
                 }
-                more => {
-                    AppState.open-picker(1, root.index);
+                Icon {
+                    commands: Icons.chevron-down;
+                    size: 18px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2 + (menu-touch.pressed ? Theme.press-sink : 0px);
+                    animate y {
+                        duration: Theme.press-time(menu-touch.pressed);
+                        easing: cubic-bezier(0.3, 1.5, 0.55, 1);
+                    }
                 }
-                menu => {
-                    root.open-menu(self.absolute-position.x + self.width - 200px, self.absolute-position.y + self.height + 4px);
+
+                KeyFocus {
+                    ring-radius: root.menu-button-size / 2;
+                    activated => {
+                        root.open-menu(parent.absolute-position.x, parent.absolute-position.y + root.menu-button-size + 4px);
+                    }
+                }
+
+                menu-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.open-menu(self.absolute-position.x, self.absolute-position.y + root.menu-button-size + 4px);
+                    }
                 }
             }
         }
@@ -708,6 +684,15 @@ export component Timeline inherits Rectangle {
     }
 
     ChatWallpaper { }
+
+    // The chip of a just toggled reaction pops only once.
+    Timer {
+        interval: 1500ms;
+        running: AppState.reaction-pop-id != "";
+        triggered => {
+            AppState.reaction-pop-id = "";
+        }
+    }
 
     lv := ListView {
         vertical-scrollbar-policy: always-off;
@@ -787,7 +772,14 @@ export component Timeline inherits Rectangle {
         y: parent.height - self.height - Theme.space-4;
         Rectangle {
             border-radius: 22px;
-            background: Theme.surface;
+            background: btn-touch.pressed ? Theme.press-fill : btn-touch.has-hover ? Theme.hover-fill : Theme.surface;
+            animate background {
+                duration: Theme.press-time(btn-touch.pressed);
+                easing: cubic-bezier(0.2, 0, 0, 1);
+            }
+            drop-shadow-color: Theme.shadow-2;
+            drop-shadow-blur: Theme.shadow-2-blur;
+            drop-shadow-offset-y: Theme.shadow-2-y;
             border-color: Theme.divider;
             border-width: 1px;
             accessible-role: button;
@@ -799,7 +791,11 @@ export component Timeline inherits Rectangle {
                 commands: Icons.arrow-down;
                 size: 24px;
                 x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
+                y: (parent.height - self.height) / 2 + (btn-touch.pressed ? 2 * Theme.press-sink : 0px);
+                animate y {
+                    duration: Theme.press-time(btn-touch.pressed);
+                    easing: cubic-bezier(0.3, 1.5, 0.55, 1);
+                }
             }
 
             KeyFocus {
@@ -830,6 +826,9 @@ export component Timeline inherits Rectangle {
         height: 36px;
         border-radius: 18px;
         background: Theme.surface;
+        drop-shadow-color: Theme.shadow-2;
+        drop-shadow-blur: Theme.shadow-2-blur;
+        drop-shadow-offset-y: Theme.shadow-2-y;
         Spinner {
             size: Theme.spinner-small;
             x: 10px;

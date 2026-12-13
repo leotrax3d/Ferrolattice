@@ -29,21 +29,22 @@ export component EmojiButton inherits Rectangle {
     width: root.size;
     height: root.size;
     border-radius: root.size / 2;
-    background: touch.has-hover && root.emoji != "" ? Theme.divider : transparent;
+    background: Theme.fill(touch.has-hover && root.emoji != "", touch.pressed && root.emoji != "");
     animate background {
-        duration: Theme.motion-fast;
+        duration: Theme.press-time(touch.pressed);
         easing: cubic-bezier(0.2, 0, 0, 1);
     }
     accessible-role: button;
     accessible-label: root.emoji;
     if root.emoji != "": EmojiGlyph {
         emoji: root.emoji;
-        size: root.size * (touch.pressed ? 0.52 : 0.6);
+        size: root.size * 0.6;
         x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        animate width, height {
-            duration: Theme.motion-fast;
-            easing: cubic-bezier(0.2, 0, 0, 1);
+        // Hovered emojis lift a little, pressed ones sink.
+        y: (parent.height - self.height) / 2 + (touch.pressed ? Theme.press-sink : touch.has-hover && !Theme.reduced-motion ? -2px : 0px);
+        animate y {
+            duration: Theme.press-time(touch.pressed);
+            easing: cubic-bezier(0.3, 1.5, 0.55, 1);
         }
     }
 
@@ -64,102 +65,60 @@ export component EmojiButton inherits Rectangle {
     }
 }
 
-// Pill with the frequent emojis, a "more emojis" and a menu button. All
-// buttons share one size and sit on the pill's center line. `hovered` is
-// true while the pointer is anywhere on the pill.
-export component QuickReactions inherits Rectangle {
+// Reaction row at the top of a message's context menu: the frequent emojis
+// and "+" (full picker), all one size on one center line. Each is a Tab stop.
+component QuickReactions inherits HorizontalLayout {
     callback picked(string);
     callback more();
-    callback menu();
-    // Show the menu button (not inside the menu itself).
-    in property <bool> with-menu: true;
-    out property <bool> hovered: pill-touch.has-hover;
     property <length> cell: 32px;
-    property <length> pad: 4px;
-    height: root.cell + 2 * root.pad;
-    width: (Quick.emojis.length + (root.with-menu ? 2 : 1)) * root.cell + 2 * root.pad + (root.with-menu ? 5px : 0px);
-    border-radius: self.height / 2;
-    background: Theme.surface;
-    border-width: 1px;
-    border-color: Theme.divider;
+    alignment: center;
+    spacing: 0px;
+    height: root.cell;
     accessible-role: groupbox;
     accessible-label: @tr("Reactions");
-
-    pill-touch := TouchArea {
-        HorizontalLayout {
-            padding: root.pad;
-            spacing: 0px;
-            for emoji in Quick.emojis: EmojiButton {
-                emoji: emoji;
-                size: root.cell;
-                picked(e) => {
-                    root.picked(e);
-                }
+    for emoji in Quick.emojis: EmojiButton {
+        emoji: emoji;
+        size: root.cell;
+        picked(e) => {
+            root.picked(e);
+        }
+    }
+    Rectangle {
+        width: root.cell;
+        height: root.cell;
+        border-radius: root.cell / 2;
+        background: Theme.fill(more-touch.has-hover, more-touch.pressed);
+        animate background {
+            duration: Theme.press-time(more-touch.pressed);
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
+        accessible-role: button;
+        accessible-label: @tr("More emojis");
+        accessible-action-default => {
+            root.more();
+        }
+        Icon {
+            commands: Icons.plus;
+            size: 18px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2 + (more-touch.pressed ? Theme.press-sink : 0px);
+            animate y {
+                duration: Theme.press-time(more-touch.pressed);
+                easing: cubic-bezier(0.3, 1.5, 0.55, 1);
             }
-            Rectangle {
-                width: root.cell;
-                height: root.cell;
-                border-radius: root.cell / 2;
-                background: more-touch.has-hover ? Theme.divider : transparent;
-                accessible-role: button;
-                accessible-label: @tr("More emojis");
-                Icon {
-                    commands: Icons.plus;
-                    size: 18px;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                }
+        }
 
-                KeyFocus {
-                    ring-radius: root.cell / 2;
-                    activated => {
-                        root.more();
-                    }
-                }
-
-                more-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        root.more();
-                    }
-                }
+        KeyFocus {
+            ring-radius: root.cell / 2;
+            activated => {
+                root.more();
             }
-            // Divider between reacting and the message menu.
-            if root.with-menu: Rectangle {
-                width: 1px + 2 * 2px;
-                Rectangle {
-                    width: 1px;
-                    height: root.cell - 12px;
-                    background: Theme.divider;
-                }
-            }
-            if root.with-menu: Rectangle {
-                width: root.cell;
-                height: root.cell;
-                border-radius: root.cell / 2;
-                background: menu-touch.has-hover ? Theme.divider : transparent;
-                accessible-role: button;
-                accessible-label: @tr("Message menu");
-                Icon {
-                    commands: Icons.dots;
-                    size: 18px;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                }
+        }
 
-                KeyFocus {
-                    ring-radius: root.cell / 2;
-                    activated => {
-                        root.menu();
-                    }
-                }
-
-                menu-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        root.menu();
-                    }
-                }
+        more-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.more();
             }
         }
     }
@@ -172,9 +131,9 @@ component CategoryTab inherits Rectangle {
     width: 34px;
     height: 34px;
     border-radius: 8px;
-    background: root.selected ? Theme.accent.with-alpha(0.25) : touch.has-hover ? Theme.divider : transparent;
+    background: root.selected ? Theme.accent.with-alpha(0.25) : Theme.fill(touch.has-hover, touch.pressed);
     animate background {
-        duration: Theme.motion-fast;
+        duration: Theme.press-time(touch.pressed);
         easing: cubic-bezier(0.2, 0, 0, 1);
     }
     EmojiGlyph {
@@ -197,6 +156,9 @@ component EmojiPicker inherits Rectangle {
     height: 400px;
     border-radius: Theme.radius-control;
     background: Theme.surface;
+    drop-shadow-color: Theme.shadow-3;
+    drop-shadow-blur: Theme.shadow-3-blur;
+    drop-shadow-offset-y: Theme.shadow-3-y;
     border-width: 1px;
     border-color: Theme.divider;
     VerticalLayout {
@@ -250,9 +212,9 @@ component MenuEntry inherits Rectangle {
     in property <bool> danger: false;
     callback clicked;
     height: 38px;
-    background: touch.has-hover ? Theme.divider : transparent;
+    background: Theme.fill(touch.has-hover, touch.pressed);
     animate background {
-        duration: Theme.motion-fast;
+        duration: Theme.press-time(touch.pressed);
         easing: cubic-bezier(0.2, 0, 0, 1);
     }
     accessible-role: button;
@@ -293,8 +255,9 @@ component MenuEntry inherits Rectangle {
 component ContextMenu inherits Rectangle {
     in property <bool> open: true;
     property <TimelineRow> msg: AppState.timeline[AppState.menu-index];
-    property <length> panel-width: 230px;
-    property <length> panel-height: (root.msg.event-id != "" ? 48px : 0px) + panel.preferred-height + 8px;
+    // Wide enough for the reaction row (7 cells of 32 px) and its padding.
+    property <length> panel-width: 7 * 32px + 2 * Theme.space-2;
+    property <length> panel-height: panel.preferred-height;
     changed open => {
         if !root.open {
             AppState.refocus-token += 1;
@@ -312,32 +275,22 @@ component ContextMenu inherits Rectangle {
 
     Reveal {
         open: root.open;
-        x: clamp(AppState.menu-x, 8px, root.width - 238px);
+        x: clamp(AppState.menu-x, 8px, root.width - root.panel-width - 8px);
         y: clamp(AppState.menu-y, 8px, root.height - root.panel-height - 8px);
         width: root.panel-width;
         height: root.panel-height;
         slide: Theme.motion-distance;
         duration: Theme.motion-fast;
-    VerticalLayout {
-        spacing: 8px;
-        if root.msg.event-id != "": QuickReactions {
-            with-menu: false;
-            picked(e) => {
-                AppState.menu-open = false;
-                AppState.react(AppState.menu-index, e);
-            }
-            more => {
-                AppState.menu-open = false;
-                AppState.open-picker(1, AppState.menu-index);
-            }
-        }
         panel := Rectangle {
             background: Theme.surface;
+            drop-shadow-color: Theme.shadow-3;
+            drop-shadow-blur: Theme.shadow-3-blur;
+            drop-shadow-offset-y: Theme.shadow-3-y;
             border-radius: Theme.radius-control;
             border-width: 1px;
             border-color: Theme.divider;
-            preferred-height: entries.preferred-height + 8px;
-            // Keyboard focus starts here; Tab moves to the first entry.
+            preferred-height: entries.preferred-height;
+            // Keyboard focus starts here; Tab moves to the first reaction.
             FocusScope {
                 focus-on-tab-navigation: false;
                 init => {
@@ -348,6 +301,27 @@ component ContextMenu inherits Rectangle {
             entries := VerticalLayout {
                 padding-top: 4px;
                 padding-bottom: 4px;
+                // Reactions first, then the actions.
+                if root.msg.event-id != "": VerticalLayout {
+                    padding-left: Theme.space-2;
+                    padding-right: Theme.space-2;
+                    padding-bottom: 4px;
+                    spacing: 4px;
+                    QuickReactions {
+                        picked(e) => {
+                            AppState.menu-open = false;
+                            AppState.react(AppState.menu-index, e);
+                        }
+                        more => {
+                            AppState.menu-open = false;
+                            AppState.open-picker(1, AppState.menu-index);
+                        }
+                    }
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.divider;
+                    }
+                }
                 if root.msg.can-reply: MenuEntry {
                     icon: Icons.reply;
                     text: @tr("Reply");
@@ -408,7 +382,6 @@ component ContextMenu inherits Rectangle {
             }
         }
     }
-    }
 }
 
 component Scrim inherits Rectangle {
@@ -435,6 +408,9 @@ component SendDialog inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         background: Theme.surface;
+        drop-shadow-color: Theme.shadow-3;
+        drop-shadow-blur: Theme.shadow-3-blur;
+        drop-shadow-offset-y: Theme.shadow-3-y;
         border-radius: Theme.radius-control;
         // Swallow clicks so they do not dismiss the dialog.
         TouchArea { }
@@ -531,6 +507,9 @@ component ForwardDialog inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         background: Theme.surface;
+        drop-shadow-color: Theme.shadow-3;
+        drop-shadow-blur: Theme.shadow-3-blur;
+        drop-shadow-offset-y: Theme.shadow-3-y;
         border-radius: Theme.radius-control;
         TouchArea { }
 
@@ -555,7 +534,11 @@ component ForwardDialog inherits Rectangle {
                 vertical-stretch: 1;
                 for room in AppState.forward-rooms: Rectangle {
                     height: 52px;
-                    background: touch.has-hover ? Theme.divider : transparent;
+                    background: Theme.fill(touch.has-hover, touch.pressed);
+                    animate background {
+                        duration: Theme.press-time(touch.pressed);
+                        easing: cubic-bezier(0.2, 0, 0, 1);
+                    }
                     border-radius: 6px;
                     accessible-role: button;
                     accessible-label: room.name;
@@ -626,6 +609,9 @@ component BrowseDialog inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         background: Theme.surface;
+        drop-shadow-color: Theme.shadow-3;
+        drop-shadow-blur: Theme.shadow-3-blur;
+        drop-shadow-offset-y: Theme.shadow-3-y;
         border-radius: Theme.radius-control;
         TouchArea { }
 
@@ -646,7 +632,11 @@ component BrowseDialog inherits Rectangle {
                 for child in AppState.browse-rows: Rectangle {
                     height: 64px;
                     border-radius: 6px;
-                    background: touch.has-hover && child.joined ? Theme.divider : transparent;
+                    background: Theme.fill(touch.has-hover && child.joined, touch.pressed && child.joined);
+                    animate background {
+                        duration: Theme.press-time(touch.pressed);
+                        easing: cubic-bezier(0.2, 0, 0, 1);
+                    }
                     accessible-role: button;
                     accessible-label: child.name;
                     KeyFocus {
@@ -992,6 +982,9 @@ component PopupMenu inherits Rectangle {
         duration: Theme.motion-fast;
         panel := Rectangle {
             background: Theme.surface;
+            drop-shadow-color: Theme.shadow-3;
+            drop-shadow-blur: Theme.shadow-3-blur;
+            drop-shadow-offset-y: Theme.shadow-3-y;
             border-radius: Theme.radius-control;
             border-width: 1px;
             border-color: Theme.divider;
@@ -1142,6 +1135,9 @@ component PollDialog inherits Rectangle {
         slide: Theme.motion-distance;
         card := Rectangle {
             background: Theme.surface;
+            drop-shadow-color: Theme.shadow-3;
+            drop-shadow-blur: Theme.shadow-3-blur;
+            drop-shadow-offset-y: Theme.shadow-3-y;
             border-radius: Theme.radius-control;
             preferred-height: col.preferred-height;
             TouchArea { }
@@ -1286,6 +1282,9 @@ component LeaveDialog inherits Rectangle {
         slide: Theme.motion-distance;
         Rectangle {
             background: Theme.surface;
+            drop-shadow-color: Theme.shadow-3;
+            drop-shadow-blur: Theme.shadow-3-blur;
+            drop-shadow-offset-y: Theme.shadow-3-y;
             border-radius: Theme.radius-control;
             TouchArea { }
 

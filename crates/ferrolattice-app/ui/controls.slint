@@ -227,13 +227,16 @@ export component IconButton inherits Rectangle {
     in property <bool> enabled: true;
     in property <string> label;
     in property <length> button-size: 40px;
+    // Moves the icon sideways (e.g. the send button's kick after sending).
+    in property <length> nudge: 0px;
+    property <bool> pressed: touch.pressed && root.enabled;
     callback clicked;
     width: root.button-size;
     height: root.button-size;
     border-radius: self.width / 2;
-    background: touch.pressed && root.enabled ? Theme.divider.darker(0.12) : touch.has-hover && root.enabled ? Theme.divider : transparent;
+    background: Theme.fill(touch.has-hover && root.enabled, root.pressed);
     animate background {
-        duration: Theme.motion-fast;
+        duration: Theme.press-time(root.pressed);
         easing: cubic-bezier(0.2, 0, 0, 1);
     }
     accessible-role: button;
@@ -242,13 +245,21 @@ export component IconButton inherits Rectangle {
         root.clicked();
     }
     Icon {
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
+        x: (parent.width - self.width) / 2 + root.nudge;
+        y: (parent.height - self.height) / 2 + (root.pressed ? Theme.press-sink : 0px);
+        animate x {
+            duration: Theme.motion-fast;
+            easing: cubic-bezier(0.4, 0, 1, 1);
+        }
+        animate y {
+            duration: Theme.press-time(root.pressed);
+            easing: cubic-bezier(0.3, 1.5, 0.55, 1);
+        }
         commands: root.icon;
         filled: root.filled;
         tint: root.tint;
         size: 22px;
-        opacity: !root.enabled ? 0.4 : touch.pressed ? 0.65 : 1.0;
+        opacity: root.enabled ? 1.0 : 0.4;
         animate opacity {
             duration: Theme.motion-fast;
             easing: cubic-bezier(0.2, 0, 0, 1);
@@ -282,18 +293,25 @@ export component Button inherits Rectangle {
     in property <bool> busy: false;
     in property <string> busy-label;
     property <bool> active: root.enabled && !root.busy;
+    property <bool> pressed: touch.pressed && root.active;
+    property <bool> hovered: touch.has-hover && root.active;
     callback clicked;
     min-height: 40px;
+    max-height: 40px;
     preferred-width: label.preferred-width + 2 * Theme.space-6;
     border-radius: Theme.radius-control;
-    background: !root.enabled && !root.busy ? Theme.divider : root.primary ? (touch.pressed && root.active ? Theme.accent.darker(0.2) : touch.has-hover && root.active ? Theme.accent.darker(0.1) : Theme.accent) : (touch.has-hover && root.active ? Theme.divider : transparent);
+    background: !root.enabled && !root.busy ? Theme.divider : root.primary ? (root.pressed ? Theme.accent.darker(0.22) : root.hovered ? Theme.accent.darker(0.1) : Theme.accent) : Theme.fill(root.hovered, root.pressed);
     animate background {
-        duration: Theme.motion-fast;
+        duration: Theme.press-time(root.pressed);
         easing: cubic-bezier(0.2, 0, 0, 1);
     }
-    opacity: touch.pressed && root.active ? 0.85 : 1.0;
-    animate opacity {
-        duration: Theme.motion-fast;
+    // A primary button rests a little above the surface and goes down
+    // when pressed.
+    drop-shadow-color: root.primary && root.enabled && !root.pressed ? Theme.shadow-1 : Theme.shadow-1.with-alpha(0);
+    drop-shadow-blur: Theme.shadow-1-blur;
+    drop-shadow-offset-y: Theme.shadow-1-y;
+    animate drop-shadow-color {
+        duration: Theme.press-time(root.pressed);
         easing: cubic-bezier(0.2, 0, 0, 1);
     }
     border-width: root.primary ? 0px : 1px;
@@ -307,6 +325,11 @@ export component Button inherits Rectangle {
         }
     }
     label := Text {
+        y: (parent.height - self.height) / 2 + (root.pressed ? Theme.press-sink : 0px);
+        animate y {
+            duration: Theme.press-time(root.pressed);
+            easing: cubic-bezier(0.3, 1.5, 0.55, 1);
+        }
         text: root.text;
         color: !root.enabled && !root.busy ? Theme.text-secondary : root.primary ? Theme.accent-text : Theme.text-primary;
         font-size: Theme.font-size-body;
@@ -485,18 +508,29 @@ export component ChatListSkeleton inherits VerticalLayout {
     }
 }
 
-// One on/off switch of fixed size, used by the wizard and by Settings.
+// One on/off switch of fixed size, used by the wizard and by Settings. The
+// knob springs to its side with a small overshoot; while pressed it leans
+// toward the other side.
 export component Switch inherits Rectangle {
     in property <bool> checked;
     in property <bool> enabled: true;
     in property <string> label;
+    property <bool> pressed: touch.pressed && root.enabled;
     callback toggled;
     width: 44px;
     height: 24px;
     border-radius: 12px;
-    background: root.checked ? Theme.accent : Theme.divider;
-    border-width: root.checked ? 0px : 1px;
-    border-color: Theme.control-border;
+    background: root.checked ? (root.pressed ? Theme.accent.darker(0.15) : Theme.accent) : (root.pressed ? Theme.press-fill : Theme.divider);
+    animate background {
+        duration: Theme.press-time(root.pressed);
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
+    border-width: 1px;
+    border-color: root.checked ? Theme.control-border.with-alpha(0) : Theme.control-border;
+    animate border-color {
+        duration: Theme.motion-medium;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
     opacity: root.enabled ? 1.0 : 0.5;
     accessible-role: switch;
     accessible-label: root.label;
@@ -509,13 +543,23 @@ export component Switch inherits Rectangle {
     }
 
     Rectangle {
-        x: root.checked ? parent.width - self.width - 3px : 3px;
+        x: (root.checked ? parent.width - self.width - 3px : 3px) + (root.pressed && !Theme.reduced-motion ? (root.checked ? -2px : 2px) : 0px);
         y: 3px;
         width: 18px;
         height: 18px;
         border-radius: 9px;
         background: root.checked ? Theme.accent-text : Theme.surface;
-        animate x { duration: Theme.motion-fast; easing: ease-in-out; }
+        animate background {
+            duration: Theme.motion-medium;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
+        drop-shadow-color: Theme.shadow-1;
+        drop-shadow-blur: 2px;
+        drop-shadow-offset-y: 1px;
+        animate x {
+            duration: root.pressed ? Theme.press-in * 2 : Theme.motion-slow;
+            easing: cubic-bezier(0.3, 1.5, 0.55, 1);
+        }
     }
 
     KeyFocus {
@@ -526,7 +570,7 @@ export component Switch inherits Rectangle {
         }
     }
 
-    TouchArea {
+    touch := TouchArea {
         mouse-cursor: root.enabled ? pointer : default;
         clicked => {
             if root.enabled {

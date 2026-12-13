@@ -8,6 +8,7 @@ import { AppState } from "state.slint";
 import { MediaText } from "message_parts.slint";
 import { People } from "people_state.slint";
 import { MentionPopup } from "people_parts.slint";
+import { Reveal } from "motion.slint";
 
 component BottomSlot inherits Rectangle {
     width: 40px;
@@ -131,10 +132,13 @@ component RecordingBar inherits Rectangle {
 export component Composer inherits Rectangle {
     // Brief glow behind the send button after sending.
     property <bool> flash: false;
+    // The send arrow flies off to the right before the microphone returns.
+    property <bool> kick: false;
     // Enter sends, Shift+Enter inserts a new line.
     function submit() {
         if (input.text != "") {
             root.flash = true;
+            root.kick = !Theme.reduced-motion;
             let text = input.text;
             input.text = "";
             AppState.send(text);
@@ -203,6 +207,9 @@ export component Composer inherits Rectangle {
                     height: min(max(44px, input.preferred-height + 2 * Theme.space-3), 140px);
                     border-radius: 22px;
                     background: Theme.surface;
+                    drop-shadow-color: Theme.shadow-1;
+                    drop-shadow-blur: Theme.shadow-1-blur;
+                    drop-shadow-offset-y: Theme.shadow-1-y;
                     border-width: 1px;
                     border-color: input.has-focus ? Theme.accent : Theme.control-border;
 
@@ -264,9 +271,15 @@ export component Composer inherits Rectangle {
                     }
                 }
 
-                if input.text != "": BottomSlot {
+                if input.text != "" || root.kick: BottomSlot {
                     IconButton {
                         y: parent.height - 44px + (44px - self.height) / 2;
+                        nudge: root.kick ? 14px : 0px;
+                        opacity: root.kick ? 0.0 : 1.0;
+                        animate opacity {
+                            duration: Theme.motion-fast;
+                            easing: cubic-bezier(0.4, 0, 1, 1);
+                        }
                         icon: Icons.send;
                         filled: true;
                         tint: Theme.accent;
@@ -276,14 +289,19 @@ export component Composer inherits Rectangle {
                         }
                     }
                 }
-                if input.text == "": BottomSlot {
-                    IconButton {
-                        y: parent.height - 44px + (44px - self.height) / 2;
-                        icon: Icons.mic;
-                        label: @tr("Voice message");
-                        enabled: AppState.compose-mode != 2;
-                        clicked => {
-                            AppState.start-recording();
+                if input.text == "" && !root.kick: BottomSlot {
+                    Reveal {
+                        width: parent.width;
+                        height: parent.height;
+                        duration: Theme.motion-fast;
+                        IconButton {
+                            y: parent.height - 44px + (44px - self.height) / 2;
+                            icon: Icons.mic;
+                            label: @tr("Voice message");
+                            enabled: AppState.compose-mode != 2;
+                            clicked => {
+                                AppState.start-recording();
+                            }
                         }
                     }
                 }
@@ -309,6 +327,14 @@ export component Composer inherits Rectangle {
                 running: root.flash;
                 triggered => {
                     root.flash = false;
+                }
+            }
+
+            Timer {
+                interval: 170ms;
+                running: root.kick;
+                triggered => {
+                    root.kick = false;
                 }
             }
 

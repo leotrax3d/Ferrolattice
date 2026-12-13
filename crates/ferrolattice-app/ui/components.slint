@@ -38,6 +38,10 @@ export component Bubble inherits Rectangle {
     body := Rectangle {
         background: root.fill;
         border-radius: Theme.radius-bubble;
+        // Lifts the bubble off the wallpaper, very lightly.
+        drop-shadow-color: Theme.shadow-1;
+        drop-shadow-blur: 2px;
+        drop-shadow-offset-y: 1px;
         // Flatten the corner the tail grows from.
         VerticalLayout {
             padding-left: Theme.space-3;
@@ -71,15 +75,20 @@ export component Bubble inherits Rectangle {
 export component ChipButton inherits Rectangle {
     in property <string> text;
     in property <bool> selected;
+    property <bool> pressed: touch.pressed;
     callback clicked;
     border-radius: Theme.radius-chip;
-    background: selected ? Theme.accent : touch.has-hover ? Theme.divider : Theme.surface;
+    background: root.selected ? (root.pressed ? Theme.accent.darker(0.18) : Theme.accent) : root.pressed ? Theme.press-fill : touch.has-hover ? Theme.hover-fill : Theme.surface;
     animate background {
-        duration: Theme.motion-fast;
+        duration: Theme.press-time(root.pressed);
         easing: cubic-bezier(0.2, 0, 0, 1);
     }
-    border-width: selected ? 0px : 1px;
-    border-color: Theme.control-border;
+    border-width: 1px;
+    border-color: root.selected ? Theme.control-border.with-alpha(0) : Theme.control-border;
+    animate border-color {
+        duration: Theme.motion-medium;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
     min-height: 32px;
     preferred-width: label.preferred-width + 2 * Theme.space-4;
     accessible-role: button;
@@ -103,7 +112,7 @@ export component ChipButton inherits Rectangle {
         font-size: Theme.font-size-body;
         font-weight: Theme.font-weight-strong;
         animate color {
-            duration: Theme.motion-fast;
+            duration: Theme.motion-medium;
             easing: cubic-bezier(0.2, 0, 0, 1);
         }
     }
@@ -116,18 +125,52 @@ export component ChipButton inherits Rectangle {
     }
 }
 
+// Round count badge. It fades in when it appears (unless `animated` is false,
+// for rows that are recycled while scrolling); bumping `roll` (a higher count
+// arrived) rolls the number in from below.
 export component UnreadBadge inherits Rectangle {
     in property <string> text;
+    in property <bool> animated: true;
+    in property <int> roll: 0;
+    property <bool> shown: !root.animated;
+    property <bool> rolling: false;
     background: Theme.unread-badge;
     border-radius: self.height / 2;
     height: 20px;
     min-width: 20px;
     preferred-width: label.preferred-width + 2 * Theme.space-2;
+    max-width: max(20px, label.preferred-width + 2 * Theme.space-2);
+    horizontal-stretch: 0;
+    opacity: root.shown ? 1.0 : 0.0;
+    animate opacity {
+        duration: Theme.motion-medium;
+        easing: cubic-bezier(0.2, 0, 0, 1);
+    }
+    clip: true;
+    changed roll => {
+        if !Theme.reduced-motion {
+            root.rolling = true;
+        }
+    }
     label := Text {
+        y: (parent.height - self.height) / 2 + (root.rolling ? 8px : root.shown ? 0px : 4px);
+        animate y {
+            duration: root.rolling ? 0ms : Theme.motion-medium;
+            easing: cubic-bezier(0.3, 1.5, 0.55, 1);
+        }
         text: root.text;
         color: Theme.accent-text;
         font-family: Theme.font-family;
         font-size: Theme.font-size-caption;
         font-weight: Theme.font-weight-strong;
+    }
+
+    Timer {
+        interval: 16ms;
+        running: !root.shown || root.rolling;
+        triggered => {
+            root.shown = true;
+            root.rolling = false;
+        }
     }
 }

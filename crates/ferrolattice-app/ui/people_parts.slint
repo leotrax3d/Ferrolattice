@@ -9,12 +9,16 @@ import { TimelineRow } from "models.slint";
 import { People, PeopleIcons, UserRow } from "people_state.slint";
 import { PeopleDialog } from "new_chat.slint";
 import { ChatInfoPanel, ConfirmDialog } from "chat_info.slint";
+import { Reveal } from "motion.slint";
 
 // Members matching the text after "@" in the composer; arrow keys move,
 // Enter or Tab inserts, Escape closes (handled by the composer).
 export component MentionPopup inherits Rectangle {
     height: min(People.mention-rows.length, 6) * 48px + 2 * Theme.space-1;
     background: Theme.surface;
+    drop-shadow-color: Theme.shadow-3;
+    drop-shadow-blur: Theme.shadow-3-blur;
+    drop-shadow-offset-y: Theme.shadow-3-y;
     border-radius: Theme.radius-control;
     border-width: 1px;
     border-color: Theme.divider;
@@ -292,16 +296,32 @@ export component PrivacyOptions inherits VerticalLayout {
 
 // All people dialogs, above the chat layout.
 export component PeopleOverlays inherits Rectangle {
-    if People.info-open: ChatInfoPanel {
+    // Each layer fades in (the info panel also slides in from the right).
+    if People.info-open: Reveal {
         width: parent.width;
         height: parent.height;
+        slide-x: Theme.motion-page;
+        ChatInfoPanel {
+            width: parent.width;
+            height: parent.height;
+        }
     }
-    if People.dialog != 0: PeopleDialog {
+    if People.dialog != 0: Reveal {
         width: parent.width;
         height: parent.height;
+        duration: Theme.motion-fast;
+        PeopleDialog {
+            width: parent.width;
+            height: parent.height;
+        }
     }
-    if People.confirm != 0: ConfirmDialog {
+    if People.confirm != 0: Reveal {
         width: parent.width;
         height: parent.height;
+        duration: Theme.motion-fast;
+        ConfirmDialog {
+            width: parent.width;
+            height: parent.height;
+        }
     }
 }
