@@ -1,6 +1,6 @@
 name: Release
 
-# Builds the Linux (AppImage, .deb, tar.gz) and Windows (.msi, portable zip)
+# Builds the Linux (AppImage, .deb, tar.gz, Flatpak bundle) and Windows (.msi, portable zip)
 # artifacts and attaches them, plus SHA256SUMS, to a DRAFT GitHub release.
 # Nothing is published until the draft is reviewed and published by hand.
 on:
@@ -84,9 +84,41 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  flatpak:
+    name: Linux (Flatpak bundle)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Flatpak tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Build and bundle
+        run: |
+          # Build from a snapshot of the tracked files (as in packaging/flatpak/README.md),
+          # with all builder state outside it.
+          work="$RUNNER_TEMP/fp"
+          mkdir -p "$work/source" dist
+          git archive HEAD | tar -xf - -C "$work/source"
+          flatpak-builder --user --install-deps-from=flathub --disable-rofiles-fuse \
+            --state-dir="$work/state" --repo="$work/repo" --force-clean \
+            "$work/build-dir" "$work/source/packaging/flatpak/io.github.leotrax3d.Ferrolattice.yml"
+          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            "$work/repo" "dist/Ferrolattice-$version-x86_64.flatpak" io.github.leotrax3d.Ferrolattice
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak
+          path: dist/*
+          if-no-files-found: error
+
   release:
     name: Draft release
-    needs: [linux, windows]
+    needs: [linux, windows, flatpak]
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the draft release
