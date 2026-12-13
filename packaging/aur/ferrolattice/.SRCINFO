@@ -22,6 +22,6 @@ pkgbase = ferrolattice
 	optdepends = libx11: run on X11
 	options = !lto
 	source = ferrolattice-0.1.0.tar.gz::https://github.com/leotrax3d/Ferrolattice/archive/refs/tags/v0.1.0.tar.gz
-	sha256sums = SKIP
+	sha256sums = ae234b57d8b33224130290a6aaec1978de79fc3fb44fb3203ff5657c59563646
 
 pkgname = ferrolattice

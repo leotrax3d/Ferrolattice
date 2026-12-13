@@ -22,6 +22,6 @@ pkgbase = ferrolattice-bin
 	conflicts = ferrolattice
 	options = !strip
 	source = ferrolattice-0.1.0-x86_64-linux.tar.gz::https://github.com/leotrax3d/Ferrolattice/releases/download/v0.1.0/ferrolattice-0.1.0-x86_64-linux.tar.gz
-	sha256sums = SKIP
+	sha256sums = 3536767f053997400b4a7456d1ed0c4c1726db0a0f2ad4ffdae90d2e04dee537
 
 pkgname = ferrolattice-bin

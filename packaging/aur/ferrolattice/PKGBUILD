@@ -17,7 +17,7 @@ optdepends=('gnome-keyring: store the database key and login (needs a Secret Ser
 options=('!lto')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 # Replace with the real checksum when the release tag exists (updpkgsums).
-sha256sums=('SKIP')
+sha256sums=('ae234b57d8b33224130290a6aaec1978de79fc3fb44fb3203ff5657c59563646')
 
 prepare() {
   cd "Ferrolattice-$pkgver"

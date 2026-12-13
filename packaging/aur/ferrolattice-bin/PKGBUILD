@@ -19,7 +19,7 @@ conflicts=("$_name")
 options=('!strip')
 source=("$_name-$pkgver-x86_64-linux.tar.gz::$url/releases/download/v$pkgver/$_name-$pkgver-x86_64-linux.tar.gz")
 # Replace with the checksum from the release's SHA256SUMS (updpkgsums).
-sha256sums=('SKIP')
+sha256sums=('3536767f053997400b4a7456d1ed0c4c1726db0a0f2ad4ffdae90d2e04dee537')
 
 package() {
   cd "$_name-$pkgver-x86_64-linux"
