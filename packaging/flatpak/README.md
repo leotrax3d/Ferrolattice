@@ -28,6 +28,25 @@ flatpak run org.flatpak.Builder --user --repo=repo build-dir \
 For a local installation, add `--install` to the builder command. Then run
 `flatpak run io.github.leotrax3d.Ferrolattice`.
 
+### Notes from the local test build
+
+- `org.flatpak.Builder` is itself a Flatpak with a private `/tmp` and `$HOME`
+  as working directory. Use absolute paths, grant the scratch directory with
+  `--filesystem=<scratch>` and pass `--state-dir=<scratch>/state`; otherwise
+  the builder writes `.flatpak-builder` into the repository and fails because
+  state and target are on different file systems.
+- Lint: `flatpak run --filesystem=<scratch> --command=flatpak-builder-lint org.flatpak.Builder repo <scratch>/repo`
+  (also `manifest <file>` and `appstream <metainfo>`). Before the first public
+  release the linter reports only the unreachable GitHub URLs and the missing
+  screenshots (`appid-url-not-reachable`, `appstream-missing-screenshots`,
+  `appstream-screenshots-not-mirrored-in-ostree`); they disappear once the
+  repository is public.
+- Smoke test next to a running instance: every launch of the same app ID shares
+  one private runtime directory, so the single-instance lock works inside the
+  sandbox (a second `flatpak run` just activates the first window and exits).
+  For an independent test run
+  `flatpak run --env=XDG_RUNTIME_DIR=/tmp/rt --env=WAYLAND_DISPLAY=/run/user/1000/wayland-1 --env=XDG_DATA_HOME=/tmp/x --env=XDG_CONFIG_HOME=/tmp/y io.github.leotrax3d.Ferrolattice`.
+
 ## Update the offline Cargo sources
 
 After changing `Cargo.lock`, regenerate the list using the script from
