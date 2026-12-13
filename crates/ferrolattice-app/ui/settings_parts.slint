@@ -2,19 +2,35 @@
 // two always show the same controls.
 
 import { Theme } from "globals.slint";
-import { BusyLine, SwitchRow } from "controls.slint";
+import { Icon, Icons, SwitchRow } from "controls.slint";
 import { ChipButton } from "components.slint";
 import { Setup } from "setup_state.slint";
 
-component Hint inherits Text {
-    color: Theme.text-secondary;
-    font-size: Theme.font-size-body;
-    wrap: word-wrap;
+// A short note with an icon in front (problems use `Theme.danger`).
+component Hint inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> problem: false;
+    spacing: Theme.space-2;
+    Icon {
+        y: (parent.height - self.height) / 2;
+        commands: Icons.alert;
+        size: 16px;
+        tint: root.problem ? Theme.danger : Theme.text-secondary;
+    }
+    Text {
+        horizontal-stretch: 1;
+        text: root.text;
+        color: root.problem ? Theme.danger : Theme.text-secondary;
+        font-size: Theme.font-size-caption;
+        vertical-alignment: center;
+        wrap: word-wrap;
+    }
 }
 
 export component LanguageChooser inherits HorizontalLayout {
-    spacing: Theme.space-3;
+    spacing: Theme.space-2;
     alignment: start;
+    max-height: 32px;
     ChipButton {
         text: @tr("English");
         selected: !Setup.german;
@@ -47,7 +63,7 @@ export component NotificationOptions inherits VerticalLayout {
         }
     }
     SwitchRow {
-        label: @tr("Show message text in notifications");
+        label: @tr("Show message text");
         checked: Setup.preview;
         enabled: Setup.notifications;
         toggled => {
@@ -60,9 +76,11 @@ export component NotificationOptions inherits VerticalLayout {
 export component DesktopOptions inherits VerticalLayout {
     spacing: Theme.space-3;
     SwitchRow {
-        label: @tr("Start Ferrolattice when you sign in to your computer");
+        label: @tr("Start with your computer");
         checked: Setup.autostart;
         enabled: !Setup.autostart-pending;
+        busy: Setup.autostart-pending;
+        busy-label: @tr("Waiting for your system");
         toggled => { Setup.toggle-autostart(); }
     }
     SwitchRow {
@@ -71,15 +89,12 @@ export component DesktopOptions inherits VerticalLayout {
         enabled: !Setup.autostart-pending && Setup.tray-available;
         toggled => { Setup.toggle-start-minimized(); }
     }
-    if Setup.autostart-pending: BusyLine {
-        label: @tr("Waiting for your system to confirm…");
-    }
     if Setup.autostart-error: Hint {
-        text: @tr("Could not change automatic startup. Check your system settings.");
-        color: Theme.accent;
+        text: @tr("Your system did not allow automatic startup.");
+        problem: true;
     }
     SwitchRow {
-        label: @tr("Keep running in the tray when the window closes");
+        label: @tr("Keep running in the tray when closed");
         checked: Setup.close-to-tray && Setup.tray-available;
         enabled: Setup.tray-available;
         toggled => {
@@ -88,6 +103,6 @@ export component DesktopOptions inherits VerticalLayout {
         }
     }
     if !Setup.tray-available: Hint {
-        text: @tr("No system tray detected. Ferrolattice will open in a window.");
+        text: @tr("No system tray found");
     }
 }

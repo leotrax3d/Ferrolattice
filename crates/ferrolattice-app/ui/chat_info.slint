@@ -452,7 +452,7 @@ component InfoHeader inherits VerticalLayout {
 
     InfoLine {
         icon: PeopleIcons.lock;
-        text: People.info-encrypted ? @tr("Messages are end-to-end encrypted. Only the people in this chat can read them.") : @tr("Messages in this chat are not encrypted.");
+        text: People.info-encrypted ? @tr("End-to-end encrypted") : @tr("Not encrypted");
     }
 
     Rectangle {
@@ -518,8 +518,8 @@ component InfoHeader inherits VerticalLayout {
         }
 
         if People.members-loading: Spinner {
-            size: 16px;
-            label: @tr("Loading members…");
+            size: Theme.spinner-small;
+            label: @tr("Loading members");
         }
     }
 }
@@ -630,7 +630,7 @@ export component ConfirmDialog inherits Rectangle {
             }
 
             Text {
-                text: People.confirm == 1 ? @tr("You will no longer receive messages from this chat. To come back, someone has to invite you again.") : People.confirm == 2 ? @tr("They can come back if someone invites them again.") : People.confirm == 3 ? @tr("They cannot come back until an admin lifts the ban.") : @tr("You will no longer see their messages or invitations. They are not told about it. You can undo this in Settings.");
+                text: People.confirm == 1 ? @tr("To come back, someone has to invite you.") : People.confirm == 2 ? @tr("They can come back if someone invites them.") : People.confirm == 3 ? @tr("They cannot come back until an admin lifts the ban.") : @tr("You will not see their messages or invitations. They are not told.");
                 color: Theme.text-secondary;
                 font-size: Theme.font-size-body;
                 wrap: word-wrap;

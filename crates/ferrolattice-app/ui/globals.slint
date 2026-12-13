@@ -80,6 +80,16 @@ export global Theme {
     out property <length> bubble-tail-width: 8px;
     out property <length> bubble-tail-height: 10px;
 
+    // ---- Busy indicators (`Spinner`): small inside buttons, fields and list
+    // rows; medium for a section or panel that loads; large for a whole
+    // screen. ----
+    out property <length> spinner-small: 16px;
+    out property <length> spinner-medium: 24px;
+    out property <length> spinner-large: 32px;
+    // Spinners appear only when the work takes longer than this, so quick
+    // operations do not flicker.
+    out property <duration> busy-delay: 150ms;
+
     // ---- Motion: subtle, short, ease-out. Animations use these durations with
     // `easing: cubic-bezier(0.2, 0, 0, 1)` (an easing cannot be a property).
     // All durations are 0 when the user prefers reduced motion

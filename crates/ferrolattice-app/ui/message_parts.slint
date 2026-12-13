@@ -2,7 +2,7 @@
 // the quote of a reply and the reaction chips.
 
 import { Theme } from "globals.slint";
-import { Icon, Icons, Button, KeyFocus } from "controls.slint";
+import { Icon, Icons, Button, KeyFocus, Spinner } from "controls.slint";
 import { People } from "people_state.slint";
 import { AppState } from "state.slint";
 import { TimelineRow, PollAnswerRow } from "models.slint";
@@ -324,13 +324,22 @@ export component FileBlock inherits Rectangle {
             }
 
             Text {
-                text: root.item.upload-progress >= 0 ? "\{root.item.upload-progress} %" : root.item.file-state == 1 ? @tr("Downloading…") : root.item.file-size;
+                text: root.item.upload-progress >= 0 ? "\{root.item.upload-progress} %" : root.item.file-size;
                 color: Theme.text-secondary;
                 font-size: Theme.font-size-caption;
                 overflow: elide;
             }
         }
 
+        if root.item.file-state == 1 && root.item.upload-progress < 0: Rectangle {
+            width: 32px;
+            height: 32px;
+            y: (parent.height - self.height) / 2;
+            Spinner {
+                size: Theme.spinner-small;
+                label: @tr("Downloading");
+            }
+        }
         if root.item.file-state != 1 && root.item.upload-progress < 0: Rectangle {
             width: 32px;
             height: 32px;
@@ -432,26 +441,36 @@ export component ReplyQuote inherits Rectangle {
     }
 }
 
-// Reaction chips under a bubble.
+// Reaction chips under a bubble: one pill per emoji, all the same height,
+// on the sender's side (own messages right, others left). Own reactions are
+// tinted in the accent color.
 export component ReactionRow inherits HorizontalLayout {
     in property <TimelineRow> item;
     in property <int> index;
     in property <bool> outgoing;
     alignment: root.outgoing ? end : start;
-    spacing: 4px;
+    spacing: Theme.space-1;
+    padding-top: 2px;
     for reaction in root.item.reactions: Rectangle {
-        height: 24px;
-        preferred-width: (reaction.count > 1 ? 16px + 3px + (reaction.count > 9 ? 14px : 8px) : 16px) + 14px;
-        border-radius: 12px;
-        background: reaction.own ? Theme.accent.with-alpha(0.25) : Theme.surface;
+        height: 26px;
+        preferred-width: chip.preferred-width;
+        horizontal-stretch: 0;
+        border-radius: 13px;
+        background: reaction.own ? Theme.accent.with-alpha(0.2) : touch.has-hover ? Theme.divider : Theme.surface;
+        animate background {
+            duration: Theme.motion-fast;
+            easing: cubic-bezier(0.2, 0, 0, 1);
+        }
         border-width: 1px;
         border-color: reaction.own ? Theme.accent : Theme.divider;
         accessible-role: button;
         accessible-label: "\{reaction.key} \{reaction.count}";
-        HorizontalLayout {
-            padding-left: 7px;
-            padding-right: 7px;
-            spacing: 3px;
+        accessible-checkable: true;
+        accessible-checked: reaction.own;
+        chip := HorizontalLayout {
+            padding-left: 8px;
+            padding-right: reaction.count > 1 ? 9px : 8px;
+            spacing: 4px;
             alignment: center;
             EmojiGlyph {
                 emoji: reaction.key;
@@ -459,21 +478,23 @@ export component ReactionRow inherits HorizontalLayout {
                 y: (parent.height - self.height) / 2;
             }
 
-            if reaction.count > 1: chip-text := Text {
+            if reaction.count > 1: Text {
                 text: "\{reaction.count}";
-                color: Theme.text-primary;
+                color: reaction.own ? Theme.text-primary : Theme.text-secondary;
                 font-size: Theme.font-size-caption;
+                font-weight: Theme.font-weight-strong;
                 vertical-alignment: center;
             }
         }
 
         KeyFocus {
+            ring-radius: 13px;
             activated => {
                 AppState.react(root.index, reaction.key);
             }
         }
 
-        TouchArea {
+        touch := TouchArea {
             mouse-cursor: pointer;
             clicked => {
                 AppState.react(root.index, reaction.key);

@@ -5,7 +5,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
 import { Bubble, ChatWallpaper, UnreadBadge } from "components.slint";
-import { Avatar, Icon, IconButton, Icons, KeyFocus } from "controls.slint";
+import { Avatar, Icon, IconButton, Icons, KeyFocus, Spinner } from "controls.slint";
 import { MediaText } from "message_parts.slint";
 import { Texts } from "timeline.slint";
 import { Ticks } from "chat_list.slint";
@@ -220,15 +220,31 @@ component ThreadList inherits Rectangle {
         }
     }
 
-    if AppState.threads.length == 0: Text {
-        text: AppState.threads-loading ? @tr("Loading…") : @tr("No threads in this chat yet. Reply to a message in a thread to start one.");
-        color: Theme.text-secondary;
-        font-size: Theme.font-size-body;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        wrap: word-wrap;
-        x: Theme.space-6;
-        width: parent.width - 2 * Theme.space-6;
+    if AppState.threads.length == 0 && AppState.threads-loading: Spinner {
+        size: Theme.spinner-medium;
+        label: @tr("Loading threads");
+    }
+    if AppState.threads.length == 0 && !AppState.threads-loading: VerticalLayout {
+        alignment: center;
+        spacing: Theme.space-2;
+        accessible-role: text;
+        accessible-label: @tr("No threads yet");
+        HorizontalLayout {
+            alignment: center;
+            Icon {
+                commands: Icons.thread;
+                size: 40px;
+                line: 1.4px;
+                tint: Theme.text-secondary;
+                opacity: 0.6;
+            }
+        }
+        Text {
+            text: @tr("No threads yet");
+            color: Theme.text-secondary;
+            font-size: Theme.font-size-body;
+            horizontal-alignment: center;
+        }
     }
 }
 
@@ -322,12 +338,22 @@ component ThreadMessage inherits Rectangle {
                                         root.retry(root.item.transaction-id);
                                     }
                                 }
-                                Text {
-                                    text: @tr("Not sent. Click to try again.");
-                                    color: Theme.accent;
-                                    font-size: Theme.font-size-caption;
-                                    font-weight: Theme.font-weight-strong;
-                                    vertical-alignment: center;
+                                HorizontalLayout {
+                                    spacing: Theme.space-1;
+                                    alignment: start;
+                                    Icon {
+                                        y: (parent.height - self.height) / 2;
+                                        commands: Icons.alert;
+                                        size: 16px;
+                                        tint: Theme.danger;
+                                    }
+                                    Text {
+                                        text: @tr("Retry");
+                                        color: Theme.accent;
+                                        font-size: Theme.font-size-caption;
+                                        font-weight: Theme.font-weight-strong;
+                                        vertical-alignment: center;
+                                    }
                                 }
 
                                 TouchArea {

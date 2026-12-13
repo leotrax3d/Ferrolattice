@@ -3,7 +3,7 @@
 // `Qr.flow`. State comes from src/state/qr.rs.
 
 import { Theme } from "globals.slint";
-import { BusyLine, Button, TextField } from "controls.slint";
+import { BusyArea, Button, Icon, Icons, Spinner, StateMark, TextField } from "controls.slint";
 import { Errors } from "errors.slint";
 
 export global Qr {
@@ -42,6 +42,56 @@ component Note inherits Text {
     wrap: word-wrap;
 }
 
+// A big picture for a step without words: an icon in a soft disc, with a
+// spinner below while the work runs or a tick when it is done.
+component StepPicture inherits VerticalLayout {
+    in property <string> icon;
+    in property <bool> busy;
+    in property <bool> done;
+    in property <string> label;
+    alignment: center;
+    spacing: Theme.space-3;
+    min-height: 160px;
+    accessible-role: image;
+    accessible-label: root.label;
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 88px;
+            height: 88px;
+            Rectangle {
+                x: 0;
+                y: 0;
+                width: 80px;
+                height: 80px;
+                border-radius: 40px;
+                background: Theme.accent.with-alpha(0.12);
+                Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    commands: root.icon;
+                    size: 40px;
+                    line: 1.6px;
+                    tint: Theme.accent;
+                }
+            }
+            if root.done: StateMark {
+                x: parent.width - self.width;
+                y: parent.height - self.height;
+                size: 30px;
+                label: root.label;
+            }
+        }
+    }
+    if root.busy: HorizontalLayout {
+        alignment: center;
+        Spinner {
+            size: Theme.spinner-small;
+            label: root.label;
+        }
+    }
+}
+
 export component QrPanel inherits VerticalLayout {
     // Linking shows a Close button after the end; sign-in leaves via Cancel.
     callback close();
@@ -56,12 +106,13 @@ export component QrPanel inherits VerticalLayout {
         wrap: word-wrap;
     }
 
-    if Qr.step == 1: BusyLine {
-        label: @tr("Preparing the QR code…");
+    if Qr.step == 1: BusyArea {
+        height: 240px;
+        label: @tr("Preparing the QR code");
     }
 
     if Qr.step == 2: Note {
-        text: Qr.flow == 1 ? @tr("On a device where you are already signed in, open the Matrix app, look for the option to link a new device, and scan this code.") : @tr("On the new device, choose to sign in with a QR code and scan this code.");
+        text: Qr.flow == 1 ? @tr("On a device where you are signed in, choose “Link new device” and scan this code.") : @tr("On the new device, choose “Sign in with QR code” and scan this code.");
     }
     if Qr.step == 2: HorizontalLayout {
         alignment: center;
@@ -75,30 +126,29 @@ export component QrPanel inherits VerticalLayout {
             accessible-label: @tr("QR code to scan with your other device");
         }
     }
-    if Qr.step == 2: BusyLine {
-        label: @tr("Waiting for the other device…");
+    if Qr.step == 2: HorizontalLayout {
+        alignment: center;
+        Spinner {
+            size: Theme.spinner-small;
+            label: @tr("Waiting for the other device");
+        }
     }
 
     if Qr.step == 3: Note {
-        text: @tr("The code was scanned. The other device now shows a number with two digits. Enter it here to make sure both devices belong together.");
+        text: @tr("Enter the two digits shown on the other device.");
     }
     if Qr.step == 3: TextField {
         text: "";
         placeholder: @tr("Two digits");
         enabled: !Qr.busy;
+        status: Qr.busy ? 1 : Qr.input-error ? 3 : 0;
+        status-label: Qr.busy ? @tr("Checking") : Qr.input-error ? @tr("Enter two digits") : "";
         edited => { Qr.input-error = false; }
         accepted(t) => { Qr.submit-code(t); }
     }
-    if Qr.step == 3 && Qr.input-error: Note {
-        text: @tr("Please enter the two digits shown on the other device.");
-        color: Theme.accent;
-    }
-    if Qr.step == 3 && Qr.busy: BusyLine {
-        label: @tr("Checking…");
-    }
 
     if Qr.step == 4: Note {
-        text: @tr("Now confirm the sign-in on your other device. Check that it shows this code:");
+        text: @tr("Confirm on your other device. It shows this code:");
     }
     if Qr.step == 4 && Qr.user-code != "": Text {
         text: Qr.user-code;
@@ -107,46 +157,69 @@ export component QrPanel inherits VerticalLayout {
         font-weight: Theme.font-weight-strong;
         horizontal-alignment: center;
     }
-    if Qr.step == 4: BusyLine {
-        label: @tr("Waiting for your confirmation…");
+    if Qr.step == 4: HorizontalLayout {
+        alignment: center;
+        Spinner {
+            size: Theme.spinner-small;
+            label: @tr("Waiting for your confirmation");
+        }
     }
 
     if Qr.step == 5: Note {
-        text: @tr("Your browser opened a page to approve the new device. Check that the code there matches the one on the new device, approve it, then come back here.");
-    }
-    if Qr.step == 5: Note {
-        text: @tr("If the page did not open, copy this link:");
+        text: @tr("Approve the new device in your browser. The code there must match the one on the new device.");
     }
     if Qr.step == 5: TextInput {
         text: Qr.url;
         read-only: true;
         wrap: word-wrap;
-        color: Theme.text-primary;
+        color: Theme.text-secondary;
         font-size: Theme.font-size-caption;
+        accessible-label: @tr("Approval link");
     }
-    if Qr.step == 5: Button {
-        text: @tr("I approved it");
-        enabled: !Qr.busy;
-        clicked => { Qr.confirm-approval(); }
-    }
-
-    if Qr.step == 6: BusyLine {
-        label: @tr("Transferring your encryption keys…");
-    }
-    if Qr.step == 6: Note {
-        text: @tr("This makes the new device confirmed, so it can read your encrypted messages.");
+    if Qr.step == 5: HorizontalLayout {
+        alignment: start;
+        Button {
+            text: @tr("I approved it");
+            busy: Qr.busy;
+            busy-label: @tr("Checking");
+            clicked => { Qr.confirm-approval(); }
+        }
     }
 
-    if Qr.step == 7: Note {
-        text: Qr.flow == 1 ? @tr("Signed in. Your encryption keys have been transferred.") : @tr("The new device is signed in and confirmed.");
+    if Qr.step == 6: StepPicture {
+        icon: Icons.key;
+        busy: true;
+        label: @tr("Transferring your encryption keys");
     }
 
-    if Qr.step == 8: Text {
-        text: Errors.text(Qr.error);
-        color: Theme.accent;
-        font-size: Theme.font-size-body;
+    if Qr.step == 7: StepPicture {
+        icon: Qr.flow == 1 ? Icons.user : Icons.qr;
+        done: true;
+        label: Qr.flow == 1 ? @tr("Signed in") : @tr("Device linked");
+    }
+    if Qr.step == 7: Text {
+        text: Qr.flow == 1 ? @tr("Signed in") : @tr("Device linked");
+        color: Theme.text-primary;
+        font-size: Theme.font-size-title;
         font-weight: Theme.font-weight-strong;
-        wrap: word-wrap;
+        horizontal-alignment: center;
+    }
+
+    if Qr.step == 8: HorizontalLayout {
+        spacing: Theme.space-2;
+        Icon {
+            y: 0;
+            commands: Icons.alert;
+            size: 20px;
+            tint: Theme.danger;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: Errors.text(Qr.error);
+            color: Theme.danger;
+            font-size: Theme.font-size-body;
+            wrap: word-wrap;
+        }
     }
 
     HorizontalLayout {
