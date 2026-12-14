@@ -209,7 +209,7 @@ fn install_calls(app: &AppState<'_>) {
             ui.send(Command::DeclineCall {
                 room_id: room.to_string(),
                 event_id: event.to_string(),
-            })
+            });
         });
     });
     app.on_end_call(|| {
