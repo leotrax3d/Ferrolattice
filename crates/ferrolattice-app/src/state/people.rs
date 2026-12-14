@@ -83,6 +83,7 @@ pub fn install(window: &MainWindow) {
     people.on_toggle_pick(|user_id| {
         with(|ui| ui.toggle_pick(&user_id));
     });
+    #[cfg(not(target_os = "android"))]
     people.on_pick_group_avatar(|| {
         pick_image(Ui::group_avatar_picked);
     });
@@ -119,6 +120,7 @@ pub fn install(window: &MainWindow) {
             }
         });
     });
+    #[cfg(not(target_os = "android"))]
     people.on_change_avatar(|| {
         pick_image(|ui, path| {
             if let (Some(room_id), Some(path)) = (ui.people.info_room.clone(), path) {
@@ -185,6 +187,7 @@ pub fn install(window: &MainWindow) {
 }
 
 /// Runs a file dialog for one picture on a helper thread.
+#[cfg(not(target_os = "android"))]
 fn pick_image(done: impl FnOnce(&mut Ui, Option<PathBuf>) + Send + 'static) {
     let Some(filter_name) = with(|ui| {
         ui.window
@@ -362,6 +365,7 @@ impl Ui {
         });
     }
 
+    #[cfg(not(target_os = "android"))]
     fn group_avatar_picked(&mut self, path: Option<PathBuf>) {
         let Some(path) = path else { return };
         let image = crate::platform::preview(&path, 256).map(slint::Image::from_rgba8);

@@ -26,6 +26,7 @@ use crate::{
 
 mod chat_list;
 mod composer_extras;
+#[cfg(not(target_os = "android"))]
 mod desktop;
 mod links;
 #[path = "media_actions.rs"]
@@ -39,6 +40,7 @@ mod security;
 mod spaces;
 mod threads;
 
+#[cfg(not(target_os = "android"))]
 pub use desktop::{install as install_desktop, shutdown as shutdown_desktop};
 
 thread_local! {
@@ -48,6 +50,28 @@ thread_local! {
 /// Runs `f` with the UI state; `None` before `install` or during shutdown.
 pub fn with<R>(f: impl FnOnce(&mut Ui) -> R) -> Option<R> {
     UI.with(|cell| cell.borrow_mut().as_mut().map(f))
+}
+
+/// Do not send read receipts when another activity covers the conversation.
+#[cfg(target_os = "android")]
+pub fn android_event(event: &slint::android::android_activity::PollEvent<'_>) {
+    use slint::android::android_activity::{MainEvent, PollEvent};
+    let foreground = match event {
+        PollEvent::Main(MainEvent::GainedFocus) => true,
+        PollEvent::Main(MainEvent::LostFocus | MainEvent::Pause | MainEvent::Stop) => false,
+        _ => return,
+    };
+    with(|ui| {
+        ui.foreground = foreground;
+        if foreground
+            && ui
+                .window
+                .upgrade()
+                .is_some_and(|w| w.global::<AppState>().get_at_bottom())
+        {
+            ui.mark_read();
+        }
+    });
 }
 
 /// Takes the backend handle out so `main` can shut it down.
@@ -88,7 +112,10 @@ pub struct Ui {
     error_timer: slint::Timer,
     crypto: security::CryptoState,
     media: media_actions::MediaState,
+    #[cfg(not(target_os = "android"))]
     desktop: Option<desktop::Desktop>,
+    #[cfg(target_os = "android")]
+    foreground: bool,
     spaces: spaces::SpacesState,
     threads: threads::ThreadsState,
     people: people::PeopleState,
@@ -126,7 +153,10 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
         error_timer: slint::Timer::default(),
         crypto: security::CryptoState::default(),
         media: media_actions::MediaState::default(),
+        #[cfg(not(target_os = "android"))]
         desktop: None,
+        #[cfg(target_os = "android")]
+        foreground: false,
         spaces: spaces::SpacesState::default(),
         threads: threads::ThreadsState::new(),
         people: people::PeopleState::default(),
@@ -139,6 +169,8 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
     ui.threads.attach(&app);
     UI.with(|cell| *cell.borrow_mut() = Some(ui));
     install_callbacks(&app);
+    #[cfg(feature = "calls")]
+    install_calls(&app);
     install_login_callbacks(&app);
     profile::install(&app);
     chat_list::install_callbacks(&app);
@@ -150,7 +182,39 @@ pub fn install(window: &MainWindow, backend: BackendHandle) {
     qr::install_callbacks(window);
     people::install(window);
     media_actions::install(&app);
+    #[cfg(not(target_os = "android"))]
     media_actions::install_drop(window);
+}
+
+#[cfg(feature = "calls")]
+fn install_calls(app: &AppState<'_>) {
+    app.set_calls_enabled(!ferrolattice_core::MOCK_BACKEND_ENABLED);
+    app.on_start_call(|video| {
+        with(|ui| {
+            let Some(room_id) = ui.open_room.clone() else {
+                return;
+            };
+            ui.app(|a| {
+                if !a.get_call_active() && a.get_selected_room_id().as_str() == room_id {
+                    a.set_call_failed(false);
+                    a.set_ringing_id(SharedString::new());
+                    a.set_call_active(true);
+                    ui.send(Command::StartCall { room_id, video });
+                }
+            });
+        });
+    });
+    app.on_decline_call(|room, event| {
+        with(|ui| {
+            ui.send(Command::DeclineCall {
+                room_id: room.to_string(),
+                event_id: event.to_string(),
+            })
+        });
+    });
+    app.on_end_call(|| {
+        with(|ui| ui.send(Command::EndCall));
+    });
 }
 
 fn install_callbacks(app: &AppState<'_>) {
@@ -334,6 +398,7 @@ impl Ui {
             a.set_room_color_index(row.color_index);
             a.set_room_avatar(row.avatar.clone());
             a.set_room_has_avatar(row.has_avatar);
+            a.set_call_available(false);
             a.set_room_direct(row.direct);
             a.set_room_muted(row.muted);
             a.set_invite_from(row.preview.clone());
@@ -365,6 +430,7 @@ impl Ui {
         self.reset_threads();
         self.send(Command::CloseRoom);
         self.app(|a| {
+            a.set_call_available(false);
             a.set_chat_open(false);
             a.set_invite_open(false);
             a.set_selected_room_id(SharedString::new());
@@ -467,6 +533,13 @@ impl Ui {
         self.send(Command::LeaveRoom { room_id });
     }
 
+    #[cfg(target_os = "android")]
+    fn can_mark_read(&self) -> bool {
+        self.window
+            .upgrade()
+            .is_some_and(|w| self.foreground && !w.global::<crate::Setup>().get_active())
+    }
+
     fn mark_read(&self) {
         if self.pause_auto_read || !self.can_mark_read() {
             return;
@@ -542,6 +615,41 @@ impl Ui {
                     self.on_typing(&users);
                 }
             }
+            #[cfg(feature = "calls")]
+            Event::IncomingCall { room_id, event_id } => {
+                if let Some(window) = self.window.upgrade()
+                    && !window.global::<crate::Setup>().get_do_not_disturb()
+                    && let Some(row) = self
+                        .rooms
+                        .model
+                        .iter()
+                        .find(|r| r.id.as_str() == room_id && !r.muted && !r.invite)
+                {
+                    let app = window.global::<AppState>();
+                    if !app.get_call_active() {
+                        app.set_ringing_room(row.id);
+                        app.set_ringing_name(row.name);
+                        app.set_ringing_id(event_id.into());
+                    }
+                }
+            }
+            #[cfg(feature = "calls")]
+            Event::RingEnded { event_id } => self.app(|a| {
+                if a.get_ringing_id().as_str() == event_id {
+                    a.set_ringing_id(SharedString::new());
+                }
+            }),
+            #[cfg(feature = "calls")]
+            Event::CallAvailable { room_id, available }
+                if self.open_room.as_ref() == Some(&room_id) =>
+            {
+                self.app(|a| a.set_call_available(available));
+            }
+            #[cfg(feature = "calls")]
+            Event::CallEnded { failed } => self.app(|a| {
+                a.set_call_active(false);
+                a.set_call_failed(failed);
+            }),
             Event::OwnProfile(result) => self.profile_result(result),
             Event::AvatarLoaded { mxc_uri, path } => self.on_avatar(&mxc_uri, &path),
             Event::Error(ferrolattice_core::UserError::BrowserUnavailable) => self.app(|a| {
@@ -549,6 +657,7 @@ impl Ui {
                     ferrolattice_core::UserError::BrowserUnavailable,
                 ));
             }),
+            #[cfg(not(target_os = "android"))]
             Event::Notification {
                 room_id,
                 sender,
@@ -611,6 +720,16 @@ impl Ui {
     fn on_session(&mut self, state: SessionState) {
         match state {
             SessionState::LoggedOut => {
+                self.app(|a| {
+                    a.set_call_active(false);
+                    a.set_call_failed(false);
+                    a.set_call_available(false);
+                });
+                self.app(|a| {
+                    a.set_ringing_id(SharedString::new());
+                    a.set_ringing_name(SharedString::new());
+                    a.set_ringing_room(SharedString::new());
+                });
                 self.qr_sign_in_ended();
                 if let Some(window) = self.window.upgrade() {
                     let setup = window.global::<crate::Setup>();
@@ -630,6 +749,7 @@ impl Ui {
                 self.visible_rooms.clear();
                 self.pause_auto_read = false;
                 self.hold_read_row = false;
+                #[cfg(not(target_os = "android"))]
                 if let Some(desktop) = &mut self.desktop {
                     desktop.clear();
                 }
@@ -736,6 +856,7 @@ impl Ui {
         {
             self.app(|a| a.set_room_muted(row.muted));
         }
+        #[cfg(not(target_os = "android"))]
         self.update_badge();
         if !self.spaces.is_empty() {
             self.refresh_spaces();

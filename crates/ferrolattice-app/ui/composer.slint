@@ -3,6 +3,7 @@
 // message the field is replaced by the recording bar.
 
 import { Theme } from "globals.slint";
+import { Setup } from "setup_state.slint";
 import { Icon, IconButton, Icons } from "controls.slint";
 import { AppState } from "state.slint";
 import { MediaText } from "message_parts.slint";
@@ -243,7 +244,7 @@ export component Composer inherits Rectangle {
                                     People.mention-pick(People.mention-index);
                                     return accept;
                                 }
-                                if event.text == Key.Escape {
+                                if Setup.is-back(event.text) {
                                     People.mention-dismiss();
                                     return accept;
                                 }
@@ -252,7 +253,7 @@ export component Composer inherits Rectangle {
                                 root.submit();
                                 return accept;
                             }
-                            if (event.text == Key.Escape && AppState.compose-mode != 0) {
+                            if (Setup.is-back(event.text) && AppState.compose-mode != 0) {
                                 AppState.cancel-compose();
                                 input.text = "";
                                 return accept;
@@ -289,7 +290,7 @@ export component Composer inherits Rectangle {
                         }
                     }
                 }
-                if input.text == "" && !root.kick: BottomSlot {
+                if !Setup.mobile && input.text == "" && !root.kick: BottomSlot {
                     Reveal {
                         width: parent.width;
                         height: parent.height;

@@ -231,6 +231,7 @@ fn install_settings_callbacks(sec: &Security<'_>) {
             ui.crypto_command(CryptoCommand::ResetRecoveryKey);
         });
     });
+    #[cfg(not(target_os = "android"))]
     sec.on_save_recovery_key(|| {
         with(Ui::save_recovery_key);
     });
@@ -405,6 +406,7 @@ impl Ui {
 
     /// Opens the native save dialog on its own thread (it blocks) and writes
     /// the key there.
+    #[cfg(not(target_os = "android"))]
     fn save_recovery_key(&mut self) {
         let Some(key) = &self.crypto.recovery_key else {
             return;
@@ -642,6 +644,7 @@ impl Ui {
 }
 
 // Do not follow symlinks or overwrite a file with wider permissions.
+#[cfg(not(target_os = "android"))]
 fn write_key(path: &std::path::Path, key: &[u8]) -> std::io::Result<()> {
     use std::io::Write as _;
     let mut options = std::fs::OpenOptions::new();

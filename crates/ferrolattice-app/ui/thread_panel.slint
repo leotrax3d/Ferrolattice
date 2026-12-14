@@ -2,6 +2,7 @@
 // thread with a reply box. Below 700 px (or when the window is too narrow for
 // three columns) it replaces the chat and has a back button.
 
+import { Setup } from "setup_state.slint";
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
 import { Bubble, ChatWallpaper, UnreadBadge } from "components.slint";
@@ -472,7 +473,7 @@ component ThreadComposer inherits Rectangle {
                         root.submit();
                         return accept;
                     }
-                    if (event.text == Key.Escape) {
+                    if (Setup.is-back(event.text)) {
                         AppState.thread-back();
                         return accept;
                     }

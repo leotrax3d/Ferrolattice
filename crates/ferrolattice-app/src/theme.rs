@@ -5,6 +5,10 @@
 
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
+#[cfg(target_os = "android")]
+use crate::system_is_dark;
+#[cfg(not(target_os = "android"))]
+use ferrolattice_theme::system_is_dark;
 use ferrolattice_theme::{CustomScheme, Mode, Palette, Rgb};
 use slint::{ComponentHandle as _, ModelRc, SharedString, VecModel};
 
@@ -290,7 +294,7 @@ pub fn init(window: &MainWindow, preferences: Rc<RefCell<Store>>) -> slint::Time
             },
             custom: prefs.custom.to_scheme(),
             mode: Mode::from_index(prefs.mode),
-            system_dark: ferrolattice_theme::system_is_dark(),
+            system_dark: system_is_dark(),
             kind: Kind::from_index(prefs.wallpaper),
             strength: prefs.wallpaper_strength.clamp(0.0, 1.0),
             scale: window_scale(window),
@@ -327,7 +331,7 @@ pub fn init(window: &MainWindow, preferences: Rc<RefCell<Store>>) -> slint::Time
     let mode = Rc::new(move |i: i32| {
         c.update(|st| {
             st.mode = Mode::from_index(i);
-            st.system_dark = ferrolattice_theme::system_is_dark();
+            st.system_dark = system_is_dark();
         });
     });
     let m = Rc::clone(&mode);
@@ -375,7 +379,7 @@ pub fn init(window: &MainWindow, preferences: Rc<RefCell<Store>>) -> slint::Time
             changed = true;
         }
         if st.mode == Mode::System && ticks.is_multiple_of(SYSTEM_EVERY) {
-            let now = ferrolattice_theme::system_is_dark();
+            let now = system_is_dark();
             if now != st.system_dark {
                 st.system_dark = now;
                 changed = true;

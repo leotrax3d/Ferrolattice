@@ -13,18 +13,19 @@ publish.workspace = true
 name = "ferrolattice"
 path = "src/main.rs"
 
+[features]
+default = ["calls"]
+calls = ["ferrolattice-core/calls"]
+
 [dependencies]
 anyhow.workspace = true
-arboard.workspace = true
 chrono.workspace = true
 directories.workspace = true
 ferrolattice-core.workspace = true
 ferrolattice-theme.workspace = true
 image.workspace = true
-rfd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-slint.workspace = true
 sys-locale = "0.3.2"
 tempfile.workspace = true
 tracing.workspace = true
@@ -33,6 +34,21 @@ tokio = { workspace = true, features = ["sync"] }
 url.workspace = true
 webbrowser.workspace = true
 zeroize.workspace = true
+
+[lib]
+name = "ferrolattice_android"
+path = "src/android.rs"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+arboard.workspace = true
+rfd.workspace = true
+slint = { workspace = true, features = ["backend-winit", "accessibility", "unstable-winit-030"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { workspace = true, features = ["backend-android-activity-06"] }
 
 [build-dependencies]
 slint-build.workspace = true

@@ -78,6 +78,20 @@ export global AppState {
     in-out property <string> typing-names;
     in-out property <int> typing-count: 0;
 
+    // Calls open in the browser. The room ID keeps the confirmation tied to its chat.
+    in-out property <bool> calls-enabled: false;
+    in-out property <bool> call-available: false;
+    in-out property <bool> call-active: false;
+    in-out property <bool> call-failed: false;
+    in-out property <string> call-confirm-room;
+    out property <bool> call-confirm-open: self.calls-enabled && self.call-confirm-room != "" && self.call-confirm-room == self.selected-room-id && self.chat-open && !self.invite-open && !self.call-active;
+    in-out property <string> ringing-room;
+    in-out property <string> ringing-id;
+    in-out property <string> ringing-name;
+    callback decline-call(string, string);
+    callback start-call(bool);
+    callback end-call();
+
     // Timeline scrolling. Bumping `scroll-token` scrolls to the newest message.
     in-out property <int> scroll-token: 0;
     in-out property <bool> loading-older: false;

@@ -40,6 +40,12 @@ impl fmt::Debug for ProfileAction {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Command {
+    #[cfg(feature = "calls")]
+    DeclineCall { room_id: String, event_id: String },
+    #[cfg(feature = "calls")]
+    StartCall { room_id: String, video: bool },
+    #[cfg(feature = "calls")]
+    EndCall,
     /// Refresh or edit the public profile.
     Profile(ProfileAction),
     /// Liveness check; the backend answers with [`Event::Pong`] carrying the same value.
@@ -384,6 +390,14 @@ pub enum MediaPurpose {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Event {
+    #[cfg(feature = "calls")]
+    IncomingCall { room_id: String, event_id: String },
+    #[cfg(feature = "calls")]
+    RingEnded { event_id: String },
+    #[cfg(feature = "calls")]
+    CallAvailable { room_id: String, available: bool },
+    #[cfg(feature = "calls")]
+    CallEnded { failed: bool },
     /// Public display name and avatar URI after loading or editing the profile.
     OwnProfile(Result<(Option<Text>, Option<String>), UserError>),
     /// The backend has started and is ready to accept commands.

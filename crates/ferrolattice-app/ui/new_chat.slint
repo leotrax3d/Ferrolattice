@@ -1,3 +1,4 @@
+import { Setup } from "setup_state.slint";
 // Dialogs to start a direct chat, create a group and invite people to the
 // open chat. All share the person search (user directory of the server).
 
@@ -295,7 +296,7 @@ component GroupDetails inherits VerticalLayout {
 
     HorizontalLayout {
         spacing: Theme.space-4;
-        Rectangle {
+        if !Setup.mobile: Rectangle {
             width: 72px;
             height: 72px;
             accessible-role: button;
@@ -497,7 +498,7 @@ export component PeopleDialog inherits Rectangle {
 
         FocusScope {
             key-pressed(event) => {
-                if event.text == Key.Escape {
+                if Setup.is-back(event.text) {
                     People.close-dialog();
                     return accept;
                 }

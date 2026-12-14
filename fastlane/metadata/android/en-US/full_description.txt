@@ -1,0 +1,7 @@
+Use your Matrix account to chat privately or in groups. Organize rooms in Spaces, follow replies in threads and pin the conversations you use most.
+
+• Edit messages and react with emoji.
+• Verify devices with emoji for end-to-end encrypted chats.
+• Switch between light and dark themes and choose your accent color.
+
+This early Android version supports 64-bit ARM devices running Android 8.0 or later. You need a Matrix account and a homeserver. Keep the app open to receive updates reliably. Experimental voice and video calls open Element Call in your browser and require a compatible MatrixRTC server.

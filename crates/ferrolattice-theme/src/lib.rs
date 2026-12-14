@@ -334,6 +334,7 @@ impl Mode {
 /// Asks the OS whether it uses a dark theme (Windows registry, XDG portal).
 /// Falls back to light if it cannot be determined.
 #[must_use]
+#[cfg(not(target_os = "android"))]
 pub fn system_is_dark() -> bool {
     matches!(dark_light::detect(), Ok(dark_light::Mode::Dark))
 }

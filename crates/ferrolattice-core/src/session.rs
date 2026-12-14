@@ -3,7 +3,7 @@
 //! Layout on disk:
 //! - `<data>/session.json`: [`SessionMeta`] (store ID, user ID, homeserver
 //!   URL), no secrets.
-//! - `<data>/stores/<store_id>/`: the SQLite state/crypto/event-cache stores,
+//! - `<data>/stores/<store_id>/`: the `SQLite` state/crypto/event-cache stores,
 //!   encrypted with a random passphrase.
 //! - Keyring entry `Ferrolattice` / `<store_id>`: JSON [`SessionSecret`]
 //!   holding the passphrase and the access/refresh tokens.
@@ -158,7 +158,19 @@ pub(crate) async fn build_client(
 /// Common client settings: few retries, so failures reach the user quickly
 /// (sync and the send queue retry on their own), and bounded parallelism.
 fn client_builder() -> matrix_sdk::ClientBuilder {
-    Client::builder()
+    let builder = Client::builder();
+    // Android's platform verifier requires a separate JVM component. Use the
+    // Mozilla roots shipped with this build, retaining rustls hostname checks.
+    #[cfg(target_os = "android")]
+    let builder = builder
+        .disable_built_in_root_certificates()
+        .add_root_certificates(
+            webpki_root_certs::TLS_SERVER_ROOT_CERTS
+                .iter()
+                .filter_map(|der| matrix_sdk::reqwest::Certificate::from_der(der).ok())
+                .collect(),
+        );
+    builder
         .request_config(
             RequestConfig::new()
                 .retry_limit(3)
@@ -487,7 +499,7 @@ pub(crate) async fn remove_orphaned_stores(config: &BackendConfig, keep: Option<
     }
 }
 
-/// SQLite pool workers can still hold the database briefly after the last
+/// `SQLite` pool workers can still hold the database briefly after the last
 /// SDK client drops. Windows refuses to delete those files until they close.
 pub(crate) async fn remove_dir(path: &Path) -> Result<(), CoreError> {
     let mut delays = [25, 50, 100, 200, 400, 800].into_iter();

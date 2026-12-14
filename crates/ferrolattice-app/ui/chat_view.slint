@@ -1,5 +1,6 @@
 // Right column: chat header, timeline and composer; empty state and invite.
 
+import { Setup } from "setup_state.slint";
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
 import { ChatWallpaper } from "components.slint";
@@ -55,7 +56,7 @@ component ChatHeader inherits Rectangle {
     HorizontalLayout {
         padding-left: Theme.space-2;
         padding-right: Theme.space-2;
-        spacing: Theme.space-3;
+        spacing: root.width < 420px ? Theme.space-1 : Theme.space-3;
         if root.narrow: IconButton {
             y: (parent.height - self.height) / 2;
             icon: Icons.back;
@@ -151,6 +152,15 @@ component ChatHeader inherits Rectangle {
                 background: Theme.unread-badge;
                 border-width: 2px;
                 border-color: Theme.sidebar;
+            }
+        }
+
+        if AppState.calls-enabled && !AppState.call-active && !AppState.call-available && !AppState.invite-open: IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.phone;
+            label: @tr("Call options");
+            clicked => {
+                AppState.call-confirm-room = AppState.selected-room-id;
             }
         }
 
@@ -359,7 +369,7 @@ component MessageSearchPanel inherits Rectangle {
                             AppState.msg-search(self.text);
                         }
                         key-pressed(event) => {
-                            if event.text == Key.Escape {
+                            if Setup.is-back(event.text) {
                                 AppState.msg-search-close();
                                 return accept;
                             }
@@ -482,6 +492,24 @@ export component ChatView inherits Rectangle {
             if !AppState.invite-open: Rectangle {
                 vertical-stretch: 1;
                 VerticalLayout {
+                    if AppState.calls-enabled && AppState.call-available && !AppState.call-active: HorizontalLayout {
+                        padding: Theme.space-2;
+                        spacing: Theme.space-2;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: @tr("A call is in progress");
+                            color: Theme.text-primary;
+                            font-size: Theme.font-size-body;
+                            vertical-alignment: center;
+                        }
+                        Button {
+                            compact: true;
+                            text: @tr("Join call");
+                            clicked => {
+                                AppState.call-confirm-room = AppState.selected-room-id;
+                            }
+                        }
+                    }
                     Timeline {
                         vertical-stretch: 1;
                     }

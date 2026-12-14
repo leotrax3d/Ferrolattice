@@ -35,7 +35,7 @@ export component SettingsPage inherits Rectangle {
     TouchArea { }
     FocusScope {
         key-pressed(event) => {
-            if event.text == Key.Escape {
+            if Setup.is-back(event.text) {
                 Setup.settings-open = false;
                 return accept;
             }
@@ -99,12 +99,12 @@ export component SettingsPage inherits Rectangle {
                     LanguageChooser { }
                 }
 
-                Section {
+                if !Setup.mobile: Section {
                     title: @tr("Notifications");
                     NotificationOptions { }
                 }
 
-                Section {
+                if !Setup.mobile: Section {
                     title: @tr("Desktop");
                     DesktopOptions { }
                 }
@@ -138,7 +138,7 @@ export component SettingsPage inherits Rectangle {
                         }
                         VerticalLayout {
                             spacing: Theme.space-1;
-                            Button {
+                            if !Setup.mobile: Button {
                                 text: @tr("Change picture");
                                 enabled: !AppState.profile-busy;
                                 primary: false;

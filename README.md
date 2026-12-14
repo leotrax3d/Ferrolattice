@@ -1,10 +1,10 @@
 # Ferrolattice
 
-**Ferrolattice is a lightweight Matrix chat client written in Rust, for Windows and Linux.**
+**Ferrolattice is a lightweight Matrix chat client written in Rust, for Windows and Linux, with an experimental Android port.**
 
-It is **pure Rust** from top to bottom: the interface is built with [Slint](https://slint.dev), the Matrix
+The interface is built with [Slint](https://slint.dev), the Matrix
 protocol is handled by [matrix-rust-sdk](https://github.com/matrix-org/matrix-rust-sdk), and there is no web
-view, no Electron and no Tauri. The goal is a chat app that starts fast, stays small and uses little memory:
+view, no Electron and no Tauri. The desktop goal is a chat app that starts fast, stays small and uses little memory:
 
 - under 150 MB of RAM when idle,
 - a single native binary with no runtime dependencies besides system libraries (about 80 MB release build, most of it the Matrix SDK),
@@ -41,7 +41,32 @@ The screenshots show the mock backend with made-up data.
 - **Languages:** English and German.
 - **Packaging:** a Flatpak manifest is included (`packaging/flatpak/`).
 
-Voice and video calls are not part of the app yet.
+### Voice and video calls (experimental)
+
+In a joined room, select the phone icon and choose audio or video. A running
+call offers **Join call**. Incoming ring notifications appear in the running
+app and can be answered or declined. Answering opens the same confirmation
+dialog. Muted rooms and Do Not Disturb suppress the prompt.
+
+The default `calls` feature uses the Matrix SDK widget driver and
+[Element Call](https://call.element.io/) in your browser. Your homeserver
+needs MatrixRTC with a compatible LiveKit service. Keep Ferrolattice running.
+Grant browser permissions only when you want to participate. Hang up in the
+browser to release media devices. Android can suspend the client in the
+background, and a stopped app cannot ring. This implementation does not
+provide native background calling or a push gateway.
+
+The widget sees the selected room's identity, member data and call keys.
+It receives restricted Matrix capabilities via a temporary loopback page.
+The browser handles WebRTC. Encrypted rooms use per-participant keys.
+The widget is remote code and must be trusted. Disable calls at build time
+with `cargo build -p ferrolattice-app --no-default-features`.
+
+## Android (experimental)
+
+The [Android build guide](packaging/android/README.md) covers ARM64 devices from Android 8.0,
+limitations and signing. The [F-Droid submission checklist](packaging/fdroid/README.md) tracks
+remaining release work. There is no published F-Droid build yet.
 
 ## Build from source
 

@@ -2,7 +2,7 @@
 use ferrolattice_core::{Command, ProfileAction, Text, UserError};
 use slint::{Image, SharedString};
 
-use super::{Ui, media_actions, with};
+use super::{Ui, with};
 use crate::{AppState, convert};
 
 pub(super) fn install(app: &AppState<'_>) {
@@ -15,11 +15,12 @@ pub(super) fn install(app: &AppState<'_>) {
     app.on_remove_picture(|| {
         with(|ui| ui.change_profile(ProfileAction::RemovePicture));
     });
+    #[cfg(not(target_os = "android"))]
     app.on_choose_picture(|| {
         let Some(id) = with(|ui| ui.account.clone()).flatten() else {
             return;
         };
-        media_actions::pick_in_background(
+        super::media_actions::pick_in_background(
             move |ui, path| {
                 if let Some(path) = path
                     && ui.account.as_ref() == Some(&id)

@@ -39,7 +39,7 @@ const NETWORK_TIMEOUT: Duration = Duration::from_secs(15);
 /// Long-poll timeout of classic sync.
 const CLASSIC_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 /// Longest wait between sync retries while offline.
-const MAX_RETRY_DELAY: Duration = Duration::from_secs(60);
+const MAX_RETRY_DELAY: Duration = Duration::from_mins(1);
 
 /// Receiving end of the backend's event channel.
 ///
@@ -188,6 +188,11 @@ impl EventSink {
 pub(crate) struct Task(TaskHandle<()>);
 
 impl Task {
+    #[cfg(feature = "calls")]
+    pub(crate) fn is_running(&self) -> bool {
+        !self.0.is_finished()
+    }
+
     pub(crate) fn spawn(future: impl Future<Output = ()> + Send + 'static) -> Self {
         Self(tokio::spawn(future))
     }
@@ -227,6 +232,8 @@ struct Session {
     avatars: Avatars,
     media: MediaStore,
     voice: VoiceSession,
+    #[cfg(feature = "calls")]
+    calls: crate::calls::Calls,
     sync: SyncHandle,
     room: Option<OpenRoom>,
     /// The open thread of the open room.
@@ -249,6 +256,10 @@ impl Session {
 
     /// Stops syncing and closes the room; the client stays usable.
     async fn stop(&mut self) {
+        #[cfg(feature = "calls")]
+        {
+            self.calls = crate::calls::Calls::default();
+        }
         self.thread = None;
         self.room = None;
         self.profile_task = None;
@@ -448,7 +459,39 @@ impl Backend {
                     })
                 });
             }
+            #[cfg(feature = "calls")]
+            Command::DeclineCall { room_id, event_id } => {
+                let room = get_room(&session.client, &room_id)?;
+                if let Ok(id) = matrix_sdk::ruma::EventId::parse(event_id) {
+                    let events = self.events.clone();
+                    tokio::spawn(async move {
+                        let content =
+                            matrix_sdk::ruma::events::rtc::decline::RtcDeclineEventContent::new(id);
+                        if let Err(error) = room.send(content).await {
+                            events.error(&CoreError::from(error));
+                        }
+                    });
+                }
+            }
+            #[cfg(feature = "calls")]
+            Command::StartCall { room_id, video } => {
+                if let Ok(room) = get_room(&session.client, &room_id)
+                    && open_room(session, &room_id).is_ok()
+                    && room.state() == matrix_sdk::RoomState::Joined
+                {
+                    session.calls.start(room, video, self.events.clone());
+                } else {
+                    self.events.emit(Event::CallEnded { failed: true });
+                }
+            }
+            #[cfg(feature = "calls")]
+            Command::EndCall => session.calls.end(&self.events),
             Command::OpenRoom { room_id } => {
+                #[cfg(feature = "calls")]
+                session.calls.watch(
+                    get_room(&session.client, &room_id).ok(),
+                    self.events.clone(),
+                );
                 // Drop the old timelines first so two rooms are never in memory.
                 session.thread = None;
                 session.room = None;
@@ -468,6 +511,8 @@ impl Backend {
                 }
             }
             Command::CloseRoom => {
+                #[cfg(feature = "calls")]
+                session.calls.watch(None, self.events.clone());
                 session.thread = None;
                 session.room = None;
             }
@@ -991,16 +1036,13 @@ impl Backend {
             let media = media.clone();
             tokio::spawn(async move { media.trim().await });
         }
-        let mut tasks = vec![self.watch_session_changes(&client, &meta)];
-
-        tasks.push(crate::spaces::watch(
-            &client,
-            avatars.clone(),
-            self.events.clone(),
-        ));
-        tasks.push(
+        let mut tasks = vec![
+            self.watch_session_changes(&client, &meta),
+            crate::spaces::watch(&client, avatars.clone(), self.events.clone()),
             crate::notifications::listen(&client, avatars.clone(), self.events.clone()).await,
-        );
+            #[cfg(feature = "calls")]
+            crate::calls::incoming(&client, self.events.clone()),
+        ];
         let mut sync = SyncHandle::Classic;
         if !matches!(client.sliding_sync_version(), SlidingSyncVersion::None) {
             match SyncService::builder(client.clone())
@@ -1060,6 +1102,8 @@ impl Backend {
             avatars,
             media,
             voice: VoiceSession::default(),
+            #[cfg(feature = "calls")]
+            calls: crate::calls::Calls::default(),
             sync,
             room: None,
             thread: None,

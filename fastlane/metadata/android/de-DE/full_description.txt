@@ -1,0 +1,7 @@
+Chatte mit deinem Matrix-Konto zu zweit oder in Gruppen. Ordne Räume in Spaces, verfolge Antworten in Threads und hefte häufig genutzte Chats oben an.
+
+• Bearbeite Nachrichten und reagiere mit Emojis.
+• Überprüfe Geräte per Emoji für Ende-zu-Ende-verschlüsselte Chats.
+• Wechsle zwischen hellem und dunklem Design und wähle deine Akzentfarbe.
+
+Diese frühe Android-Version unterstützt Geräte mit 64-Bit-ARM-Prozessor ab Android 8.0. Du brauchst ein Matrix-Konto und einen Homeserver. Lass die App geöffnet, um neue Nachrichten zuverlässig zu empfangen. Experimentelle Sprach- und Videoanrufe öffnen Element Call im Browser und benötigen einen kompatiblen MatrixRTC-Server.

@@ -1,16 +1,18 @@
 //! Things that differ between Linux and Windows: opening files, file dialogs
 //! and the clipboard. Files open through the system's own tools.
 
-#[cfg(not(windows))]
+use std::path::Path;
+#[cfg(not(target_os = "android"))]
+use std::path::PathBuf;
+#[cfg(not(target_os = "android"))]
+use std::process::Command;
+#[cfg(not(any(windows, target_os = "android")))]
 use std::process::Stdio;
-use std::{
-    path::{Path, PathBuf},
-    process::Command,
-};
 
 /// File types that run code when "opened" (programs, scripts, shortcuts,
 /// installers, disk images that auto-mount). Received files of these types
 /// are only shown in the file manager, never opened with one click.
+#[cfg(any(test, not(target_os = "android")))]
 const RISKY_EXTENSIONS: &str = "\
     ade adp app appimage application appref-ms appx appxbundle bat bin cab chm cmd com cpl \
     crx deb desktop diagcab dll dmg docm exe flatpakref gadget hta inf ins iso img isp jar \
@@ -18,6 +20,7 @@ const RISKY_EXTENSIONS: &str = "\
     ps2 psc1 psm1 py pyw rb reg rpm run scf scr sct search-ms settingcontent-ms sh shb shs \
     snap sys url vb vbe vbs vhd vhdx website ws wsc wsf wsh xbap xlsm xll zsh";
 
+#[cfg(any(test, not(target_os = "android")))]
 fn is_risky(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
         RISKY_EXTENSIONS
@@ -29,6 +32,7 @@ fn is_risky(path: &Path) -> bool {
 /// Opens a received or downloaded file with the program the system has
 /// chosen for it. Files that could run code are shown in the file manager
 /// instead, so a click on an attachment never starts a program.
+#[cfg(not(target_os = "android"))]
 pub fn open_path(path: &Path) {
     if is_risky(path) {
         tracing::info!("not opening a file type that can run code; showing it instead");
@@ -65,6 +69,7 @@ pub fn open_url(link: &str) {
 }
 
 /// Shows a file in the file manager (selected, where the platform can).
+#[cfg(not(target_os = "android"))]
 pub fn show_in_folder(path: &Path) {
     #[cfg(windows)]
     let result = Command::new("explorer")
@@ -87,6 +92,7 @@ pub fn show_in_folder(path: &Path) {
 }
 
 /// Files the user picks (blocking: call from a helper thread).
+#[cfg(not(target_os = "android"))]
 pub fn pick_files() -> Vec<PathBuf> {
     rfd::FileDialog::new()
         .set_title("Ferrolattice")
@@ -95,6 +101,7 @@ pub fn pick_files() -> Vec<PathBuf> {
 }
 
 /// A place to save `name` (blocking: call from a helper thread).
+#[cfg(not(target_os = "android"))]
 pub fn pick_save_path(name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
         .set_title("Ferrolattice")
@@ -105,6 +112,7 @@ pub fn pick_save_path(name: &str) -> Option<PathBuf> {
 /// What the clipboard holds that can be sent: files (copied in a file manager)
 /// or a picture (screenshot, copied image). A picture is written to a PNG in
 /// the app's private temp folder. `None` if there is only text or nothing.
+#[cfg(not(target_os = "android"))]
 pub fn clipboard_files(
     clipboard: &mut arboard::Clipboard,
     paste_dir: &mut Option<tempfile::TempDir>,

@@ -11,17 +11,17 @@ publish.workspace = true
 
 [features]
 default = []
+calls = ["matrix-sdk/experimental-widgets", "dep:axum", "tokio/net"]
 # `spawn()` starts a mock backend that emits the same events with generated
 # fake data (layout work, scroll tests with 10,000 messages).
 mock = []
 
 [dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"], optional = true }
 cpal.workspace = true
-directories.workspace = true
 futures-util.workspace = true
 getrandom.workspace = true
 image.workspace = true
-keyring.workspace = true
 matrix-sdk.workspace = true
 matrix-sdk-base.workspace = true
 matrix-sdk-ui.workspace = true
@@ -37,6 +37,15 @@ tracing.workspace = true
 url.workspace = true
 webbrowser.workspace = true
 zeroize.workspace = true
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+directories.workspace = true
+keyring.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-native-keyring-store = "2.0.0"
+webpki-root-certs = "1"
+keyring-core = "1.1.0"
 
 [dev-dependencies]
 tracing-subscriber.workspace = true

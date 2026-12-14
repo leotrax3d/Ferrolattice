@@ -12,7 +12,7 @@ use ferrolattice_core::{Command, MediaPurpose, Text, UserError, VoiceSpeed, Voic
 use slint::{ComponentHandle as _, Model as _, SharedString};
 
 use super::{Ui, with};
-use crate::{AppState, MainWindow, TimelineRow, emoji, format, platform};
+use crate::{AppState, TimelineRow, emoji, format, platform};
 
 /// What the composer is doing besides sending a new message.
 #[derive(Default)]
@@ -36,7 +36,9 @@ pub struct MediaState {
     /// Item IDs of messages whose file was saved: where.
     saved: HashMap<String, PathBuf>,
     voice_speed: VoiceSpeedIndex,
+    #[cfg(not(target_os = "android"))]
     clipboard: Option<arboard::Clipboard>,
+    #[cfg(any(test, not(target_os = "android")))]
     clipboard_temp: Option<tempfile::TempDir>,
     highlight_timer: slint::Timer,
     jump_timer: slint::Timer,
@@ -75,6 +77,7 @@ pub fn install(app: &AppState<'_>) {
     app.on_delete_message(|index| {
         with(|ui| ui.delete(index));
     });
+    #[cfg(not(target_os = "android"))]
     app.on_copy_message(|index| {
         with(|ui| ui.copy(index));
     });
@@ -90,9 +93,11 @@ pub fn install(app: &AppState<'_>) {
     app.on_media_clicked(|index| {
         with(|ui| ui.media_clicked(index));
     });
+    #[cfg(not(target_os = "android"))]
     app.on_save_media(|index| {
         with(|ui| ui.save_media(index));
     });
+    #[cfg(not(target_os = "android"))]
     app.on_show_in_folder(|index| {
         with(|ui| ui.show_in_folder(index));
     });
@@ -105,6 +110,7 @@ pub fn install(app: &AppState<'_>) {
     app.on_jump_to(|event_id| {
         with(|ui| ui.jump_to(&event_id));
     });
+    #[cfg(not(target_os = "android"))]
     app.on_attach(|| {
         with(|ui| {
             if let Some(room_id) = ui.open_room.clone() {
@@ -119,6 +125,7 @@ pub fn install(app: &AppState<'_>) {
             }
         });
     });
+    #[cfg(not(target_os = "android"))]
     app.on_paste(|| with(Ui::paste).unwrap_or(false));
     app.on_send_confirm(|caption| {
         with(|ui| ui.send_confirm(&caption));
@@ -138,6 +145,7 @@ pub fn install(app: &AppState<'_>) {
     app.on_viewer_close(|| {
         with(Ui::close_viewer);
     });
+    #[cfg(not(target_os = "android"))]
     app.on_save_viewer(|| {
         with(Ui::save_viewer);
     });
@@ -151,7 +159,8 @@ pub fn install(app: &AppState<'_>) {
 
 /// Lets the window take dropped files (X11 and Windows; winit does not
 /// report drops on Wayland).
-pub fn install_drop(window: &MainWindow) {
+#[cfg(not(target_os = "android"))]
+pub fn install_drop(window: &crate::MainWindow) {
     use slint::winit_030::{EventResult, WinitWindowAccessor as _, winit::event::WindowEvent};
     window.window().on_winit_window_event(|_, event| {
         if let WindowEvent::DroppedFile(path) = event {
@@ -164,6 +173,7 @@ pub fn install_drop(window: &MainWindow) {
 
 /// Runs `pick` (a blocking dialog) on a helper thread and hands the result to
 /// the UI thread.
+#[cfg(not(target_os = "android"))]
 pub(super) fn pick_in_background<T: Send + 'static>(
     done: impl FnOnce(&mut Ui, T) + Send + 'static,
     pick: impl FnOnce() -> T + Send + 'static,
@@ -299,6 +309,7 @@ impl Ui {
         }
     }
 
+    #[cfg(not(target_os = "android"))]
     fn copy(&mut self, index: i32) {
         let Some(row) = self.row(index) else { return };
         let text = row.text.to_string();
@@ -423,6 +434,9 @@ impl Ui {
                     purpose: MediaPurpose::View,
                 });
             }
+            #[cfg(target_os = "android")]
+            _ => self.on_error(crate::errors::code(UserError::MediaFailed)),
+            #[cfg(not(target_os = "android"))]
             _ => {
                 self.update_row(&row.id, |r| r.file_state = 1);
                 self.send(Command::FetchMedia {
@@ -434,11 +448,13 @@ impl Ui {
         }
     }
 
+    #[cfg(not(target_os = "android"))]
     fn save_media(&mut self, index: i32) {
         let Some(row) = self.row(index) else { return };
         self.save_item(row.id.to_string(), row.file_name.to_string());
     }
 
+    #[cfg(not(target_os = "android"))]
     pub(super) fn save_item(&self, item_id: String, name: String) {
         let Some(room_id) = self.open_room.clone() else {
             return;
@@ -459,6 +475,7 @@ impl Ui {
         );
     }
 
+    #[cfg(not(target_os = "android"))]
     fn show_in_folder(&mut self, index: i32) {
         let Some(row) = self.row(index) else { return };
         if let Some(path) = self.media.saved.get(row.id.as_str()) {
@@ -481,6 +498,7 @@ impl Ui {
         });
     }
 
+    #[cfg(not(target_os = "android"))]
     fn save_viewer(&mut self) {
         if let Some(item_id) = self.media.viewer_item.clone() {
             let name = self
@@ -528,7 +546,9 @@ impl Ui {
                 self.update_row(item_id, |r| r.file_state = if ok { 2 } else { 0 });
                 if let Some(path) = path {
                     match purpose {
+                        #[cfg(not(target_os = "android"))]
                         MediaPurpose::Open => platform::open_path(&path),
+                        #[cfg(not(target_os = "android"))]
                         MediaPurpose::ShowInFolder => platform::show_in_folder(&path),
                         MediaPurpose::SaveTo(_) => {
                             self.media.saved.insert(item_id.to_owned(), path);
@@ -560,6 +580,7 @@ impl Ui {
     // ---- sending files ----
 
     /// Adds files to the send dialog (attach button, drop, paste).
+    #[cfg(not(target_os = "android"))]
     pub(super) fn queue_files(&mut self, files: Vec<PathBuf>) {
         if self.open_room.is_none() {
             return;
@@ -651,6 +672,7 @@ impl Ui {
 
     /// Ctrl+V: takes a picture or files from the clipboard. `false` leaves
     /// the paste to the text field.
+    #[cfg(not(target_os = "android"))]
     fn paste(&mut self) -> bool {
         if self.open_room.is_none() {
             return false;

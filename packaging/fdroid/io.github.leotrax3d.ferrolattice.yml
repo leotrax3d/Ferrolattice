@@ -1,0 +1,40 @@
+Categories:
+  - Messaging
+License: GPL-3.0-only
+SourceCode: https://github.com/leotrax3d/ferrolattice
+IssueTracker: https://github.com/leotrax3d/ferrolattice/issues
+Changelog: https://github.com/leotrax3d/ferrolattice/releases
+
+AutoName: Ferrolattice
+
+RepoType: git
+Repo: https://github.com/leotrax3d/ferrolattice.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: v0.1.0
+    sudo:
+      - apt-get update
+      - apt-get install -y cmake ninja-build pkg-config zip clang libclang-dev python3
+        openjdk-21-jdk-headless
+    output: target/android/ferrolattice-unsigned.apk
+    build:
+      - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+      - export PATH="$JAVA_HOME/bin:$HOME/.cargo/bin:$PATH"
+      - export ANDROID_HOME="$$SDK$$" ANDROID_NDK_ROOT="$$NDK$$"
+      - curl -fsSL https://static.rust-lang.org/rustup/archive/1.28.2/x86_64-unknown-linux-gnu/rustup-init
+        -o /tmp/rustup-init
+      - echo '20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c  /tmp/rustup-init'
+        | sha256sum -c -
+      - chmod +x /tmp/rustup-init
+      - /tmp/rustup-init -y --profile minimal --default-toolchain 1.96.0 --target
+        aarch64-linux-android
+      - export FORCE_SKIA_BUILD=1
+      - bash packaging/android/build.sh
+    ndk: r27d
+
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1

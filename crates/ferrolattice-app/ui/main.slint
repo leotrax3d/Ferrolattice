@@ -5,7 +5,7 @@
 import { Theme } from "globals.slint";
 import { ThemeDemo } from "theme-demo.slint";
 import { ChatWallpaper } from "components.slint";
-import { Icon, Icons, KeyFocus, Spinner } from "controls.slint";
+import { Button, Icon, IconButton, Icons, KeyFocus, Spinner } from "controls.slint";
 import { AppState } from "state.slint";
 import { ChatList } from "chat_list.slint";
 import { ChatView } from "chat_view.slint";
@@ -99,6 +99,74 @@ component Banner inherits Rectangle {
     }
 }
 
+component IncomingCall inherits Rectangle {
+    background: Theme.surface;
+    preferred-height: row.preferred-height;
+    row := HorizontalLayout {
+        padding: Theme.space-2;
+        spacing: Theme.space-1;
+        Text {
+            horizontal-stretch: 1;
+            text: @tr("Incoming call: {}", AppState.ringing-name);
+            color: Theme.text-primary;
+            font-size: Theme.font-size-body;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Button {
+            compact: true;
+            primary: false;
+            text: @tr("Decline");
+            clicked => {
+                AppState.decline-call(AppState.ringing-room, AppState.ringing-id);
+                AppState.ringing-id = "";
+            }
+        }
+        Button {
+            compact: true;
+            text: @tr("Answer");
+            clicked => {
+                AppState.room-clicked(AppState.ringing-room);
+                AppState.call-confirm-room = AppState.ringing-room;
+                AppState.ringing-id = "";
+            }
+        }
+    }
+}
+
+component CallStatus inherits Rectangle {
+    in property <bool> failed;
+    background: Theme.surface;
+    preferred-height: row.preferred-height;
+    row := HorizontalLayout {
+        padding: Theme.space-2;
+        spacing: Theme.space-2;
+        Text {
+            horizontal-stretch: 1;
+            text: root.failed ? @tr("Could not open the call.") : @tr("Call opened in your browser. Hang up there to stop your microphone and camera.");
+            color: root.failed ? Theme.danger : Theme.text-primary;
+            font-size: Theme.font-size-body;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        if root.failed: IconButton {
+            icon: Icons.close;
+            label: @tr("Dismiss");
+            clicked => {
+                AppState.call-failed = false;
+            }
+        }
+        if !root.failed: Button {
+            compact: true;
+            text: @tr("End call");
+            primary: false;
+            clicked => {
+                AppState.end-call();
+            }
+        }
+    }
+}
+
 component Chats inherits Rectangle {
     // Width of the left column, changed by dragging its right edge.
     in-out property <length> sidebar-width: 380px;
@@ -124,6 +192,11 @@ component Chats inherits Rectangle {
             text: Errors.text(AppState.error-code);
         }
         if Security.session-state == 2 && !Security.banner-dismissed: SessionBanner { }
+        if AppState.calls-enabled && AppState.ringing-id != "" && !AppState.call-active: IncomingCall { }
+        if AppState.calls-enabled && AppState.call-failed: CallStatus {
+            failed: true;
+        }
+        if AppState.calls-enabled && AppState.call-active: CallStatus { }
         Rectangle {
             vertical-stretch: 1;
             if !root.narrow: HorizontalLayout {
@@ -184,8 +257,8 @@ export component MainWindow inherits Window {
     icon: @image-url("../../../assets/icons/ferrolattice-256.png");
     preferred-width: 1100px;
     preferred-height: 720px;
-    min-width: 400px;
-    min-height: 480px;
+    min-width: Setup.mobile ? 320px : 400px;
+    min-height: Setup.mobile ? 240px : 480px;
     background: Theme.background;
     default-font-family: Theme.font-family;
 
@@ -202,10 +275,13 @@ export component MainWindow inherits Window {
     forward-focus: shortcuts;
 
     shortcuts := FocusScope {
-        width: parent.width;
-        height: parent.height;
+        x: root.safe-area-insets.left;
+        y: root.safe-area-insets.top;
+        width: parent.width - self.x - root.safe-area-insets.right;
+        height: max(0px, (root.virtual-keyboard-size.height > 0px ? min(parent.height - root.safe-area-insets.bottom, root.virtual-keyboard-position.y) : parent.height - root.safe-area-insets.bottom) - self.y);
         property <bool> chats-active: !root.show-theme-demo && AppState.screen == 2 && !Setup.active && !Setup.settings-open && Security.dialog == 0;
         property <bool> chat-open: AppState.chat-open;
+        property <string> selected-room: AppState.selected-room-id;
         focus-on-tab-navigation: false;
 
         changed chats-active => {
@@ -220,8 +296,16 @@ export component MainWindow inherits Window {
             }
         }
         changed chat-open => {
+            if !self.chat-open {
+                AppState.call-confirm-room = "";
+            }
             if self.chats-active {
                 self.focus();
+            }
+        }
+        changed selected-room => {
+            if AppState.call-confirm-room != self.selected-room {
+                AppState.call-confirm-room = "";
             }
         }
 
@@ -229,8 +313,16 @@ export component MainWindow inherits Window {
             if !self.chats-active || AppState.viewer-open || AppState.send-open || AppState.forward-open || AppState.browse-open {
                 return reject;
             }
+            if AppState.call-confirm-open {
+                if Setup.is-back(event.text) {
+                    AppState.call-confirm-room = "";
+                    AppState.refocus-token += 1;
+                    return accept;
+                }
+                return reject;
+            }
             if People.confirm != 0 || People.dialog != 0 || People.info-open {
-                if event.text != Key.Escape { return reject; }
+                if !Setup.is-back(event.text) { return reject; }
                 if People.confirm != 0 {
                     People.confirm = 0;
                 } else if People.dialog != 0 {
@@ -240,19 +332,19 @@ export component MainWindow inherits Window {
                 }
                 return accept;
             }
-            if event.text == Key.Escape && People.mention-open {
+            if Setup.is-back(event.text) && People.mention-open {
                 People.mention-dismiss();
                 return accept;
             }
-            if event.text == Key.Escape && AppState.leave-confirm-open {
+            if Setup.is-back(event.text) && AppState.leave-confirm-open {
                 AppState.leave-confirm-open = false;
                 return accept;
             }
-            if event.text == Key.Escape && AppState.popup-menu != 0 {
+            if Setup.is-back(event.text) && AppState.popup-menu != 0 {
                 AppState.popup-menu = 0;
                 return accept;
             }
-            if event.text == Key.Escape && (AppState.menu-open || AppState.picker-open) {
+            if Setup.is-back(event.text) && (AppState.menu-open || AppState.picker-open) {
                 AppState.menu-open = false;
                 AppState.picker-open = false;
                 return accept;
@@ -274,7 +366,7 @@ export component MainWindow inherits Window {
         }
 
         key-pressed(event) => {
-            if event.text != Key.Escape || !self.chats-active || AppState.viewer-open || AppState.send-open || AppState.forward-open || AppState.browse-open {
+            if !Setup.is-back(event.text) || !self.chats-active || AppState.viewer-open || AppState.send-open || AppState.forward-open || AppState.browse-open {
                 return reject;
             }
             if AppState.search-text != "" {
@@ -333,6 +425,7 @@ export component MainWindow inherits Window {
                 alignment: start;
                 Text {
                     text: @tr("Sign in to Ferrolattice");
+                    wrap: word-wrap;
                     color: Theme.text-primary;
                     font-size: Theme.font-size-headline;
                     font-weight: Theme.font-weight-strong;

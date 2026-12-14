@@ -132,8 +132,12 @@ pub(crate) struct Store {
 impl Store {
     fn load(persistent: bool) -> Self {
         let path = if persistent {
-            directories::ProjectDirs::from("org", "Ferrolattice", "Ferrolattice")
-                .map(|dirs| dirs.config_dir().join("preferences.json"))
+            #[cfg(target_os = "android")]
+            let dir = crate::android_data_dir();
+            #[cfg(not(target_os = "android"))]
+            let dir = directories::ProjectDirs::from("org", "Ferrolattice", "Ferrolattice")
+                .map(|dirs| dirs.config_dir().to_owned());
+            dir.map(|d| d.join("preferences.json"))
         } else {
             None
         };
@@ -204,6 +208,7 @@ fn apply_language(setup: &Setup<'_>, language: Language) {
 
 /// Registers or removes the automatic start (a system call that may wait for
 /// the user, so it runs on its own thread) and then stores the new state.
+#[cfg(not(target_os = "android"))]
 fn change_autostart(window: &MainWindow, enabled: bool, minimized: bool) {
     let setup = window.global::<Setup>();
     if setup.get_autostart_pending() {
@@ -245,6 +250,7 @@ pub(crate) fn install(window: &MainWindow) -> Rc<RefCell<Store>> {
     let setup = window.global::<Setup>();
     let prefs = &store.preferences;
     apply_language(&setup, prefs.language);
+    setup.set_mobile(cfg!(target_os = "android"));
     setup.set_app_version(env!("CARGO_PKG_VERSION").into());
     setup.set_completed(prefs.completed || mock);
     setup.set_active(!setup.get_completed());
@@ -257,25 +263,27 @@ pub(crate) fn install(window: &MainWindow) -> Rc<RefCell<Store>> {
     let people = window.global::<People>();
     people.set_link_previews(prefs.link_previews);
     people.set_link_previews_encrypted(prefs.link_previews_encrypted);
-    let weak = window.as_weak();
-    setup.on_toggle_autostart(move || {
-        let Some(window) = weak.upgrade() else { return };
-        let setup = window.global::<Setup>();
-        change_autostart(&window, !setup.get_autostart(), setup.get_start_minimized());
-    });
-    let weak = window.as_weak();
-    setup.on_toggle_start_minimized(move || {
-        let Some(window) = weak.upgrade() else { return };
-        let setup = window.global::<Setup>();
-        let minimized = !setup.get_start_minimized();
-        if setup.get_autostart() {
-            change_autostart(&window, true, minimized);
-        } else {
-            setup.set_start_minimized(minimized);
-            setup.invoke_options_changed();
-        }
-    });
-
+    #[cfg(not(target_os = "android"))]
+    {
+        let weak = window.as_weak();
+        setup.on_toggle_autostart(move || {
+            let Some(window) = weak.upgrade() else { return };
+            let setup = window.global::<Setup>();
+            change_autostart(&window, !setup.get_autostart(), setup.get_start_minimized());
+        });
+        let weak = window.as_weak();
+        setup.on_toggle_start_minimized(move || {
+            let Some(window) = weak.upgrade() else { return };
+            let setup = window.global::<Setup>();
+            let minimized = !setup.get_start_minimized();
+            if setup.get_autostart() {
+                change_autostart(&window, true, minimized);
+            } else {
+                setup.set_start_minimized(minimized);
+                setup.invoke_options_changed();
+            }
+        });
+    }
     let store = Rc::new(RefCell::new(store));
     let state = Rc::clone(&store);
     let weak = window.as_weak();

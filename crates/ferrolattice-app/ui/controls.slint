@@ -10,6 +10,7 @@ export global Icons {
     out property <string> emoji: "M 12 3 A 9 9 0 1 0 12 21 A 9 9 0 1 0 12 3 Z M 8 14 Q 12 18 16 14 M 9 9.5 L 9 9.7 M 15 9.5 L 15 9.7";
     out property <string> send: "M 3 20 L 21 12 L 3 4 L 3 10 L 15 12 L 3 14 Z";
     out property <string> mic: "M 12 3 A 3 3 0 0 0 9 6 L 9 12 A 3 3 0 0 0 15 12 L 15 6 A 3 3 0 0 0 12 3 Z M 5.5 11 A 6.5 6.5 0 0 0 18.5 11 M 12 17.5 L 12 21";
+    out property <string> phone: "M 5 3 L 9 3 L 11 8 L 8.5 10.5 Q 10 14 13.5 15.5 L 16 13 L 21 15 L 21 19 Q 21 21 19 21 C 10 21 3 14 3 5 Q 3 3 5 3 Z";
     out property <string> back: "M 15 5 L 8 12 L 15 19";
     out property <string> bell: "M 6 17 L 6 11 A 6 6 0 0 1 18 11 L 18 17 L 20 19 L 4 19 L 6 17 M 10 21 L 14 21";
     out property <string> mute: "M 6 17 L 6 11 A 6 6 0 0 1 14 5.3 M 18 11 L 18 17 L 20 19 L 4 19 L 6 17 M 10 21 L 14 21 M 3 3 L 21 21";
@@ -285,6 +286,7 @@ export component IconButton inherits Rectangle {
 }
 
 export component Button inherits Rectangle {
+    in property <bool> compact: false;
     in property <string> text;
     in property <bool> primary: true;
     in property <bool> enabled: true;
@@ -298,7 +300,7 @@ export component Button inherits Rectangle {
     callback clicked;
     min-height: 40px;
     max-height: 40px;
-    preferred-width: label.preferred-width + 2 * Theme.space-6;
+    preferred-width: label.preferred-width + 2 * (root.compact ? Theme.space-2 : Theme.space-6);
     border-radius: Theme.radius-control;
     background: !root.enabled && !root.busy ? Theme.divider : root.primary ? (root.pressed ? Theme.accent.darker(0.22) : root.hovered ? Theme.accent.darker(0.1) : Theme.accent) : Theme.fill(root.hovered, root.pressed);
     animate background {

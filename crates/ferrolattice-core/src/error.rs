@@ -1,3 +1,5 @@
+#[cfg(target_os = "android")]
+use keyring_core as keyring;
 use matrix_sdk::{
     ClientBuildError, HttpError, authentication::oauth::OAuthError, ruma::api::error::ErrorKind,
 };

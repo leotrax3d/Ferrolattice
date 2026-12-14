@@ -1,5 +1,7 @@
 //! Where the backend keeps its files and secrets.
 
+#[cfg(target_os = "android")]
+use keyring_core as keyring;
 use std::{
     collections::HashMap,
     fmt,
@@ -15,7 +17,7 @@ const KEYRING_SERVICE: &str = "Ferrolattice";
 /// Backend configuration: directories and the secret storage.
 #[derive(Debug, Clone)]
 pub struct BackendConfig {
-    /// Persistent data: `session.json` (no secrets) and the encrypted SQLite
+    /// Persistent data: `session.json` (no secrets) and the encrypted `SQLite`
     /// stores under `stores/<id>/`.
     pub data_dir: PathBuf,
     /// Disposable data: avatar thumbnails under `avatars/`.
@@ -33,6 +35,7 @@ impl BackendConfig {
     /// # Errors
     ///
     /// Fails if the system has no home directory.
+    #[cfg(not(target_os = "android"))]
     pub fn platform_default() -> Result<Self, CoreError> {
         let dirs = directories::ProjectDirs::from("org", "Ferrolattice", "Ferrolattice")
             .ok_or(CoreError::NoDataDir)?;
@@ -41,6 +44,36 @@ impl BackendConfig {
             cache_dir: dirs.cache_dir().to_owned(),
             secrets: SecretStorage::Keyring,
             device_name: "Ferrolattice".to_owned(),
+        })
+    }
+
+    /// Android requires an explicit app-private path supplied by the activity.
+    ///
+    /// # Errors
+    ///
+    /// Always returns [`CoreError::NoDataDir`]. Use [`Self::android`] instead.
+    #[cfg(target_os = "android")]
+    pub fn platform_default() -> Result<Self, CoreError> {
+        Err(CoreError::NoDataDir)
+    }
+
+    /// Use the activity's internal files directory after Android has initialized
+    /// the NDK context. The store encrypts preferences with Android Keystore.
+    ///
+    /// # Errors
+    ///
+    /// Fails for a relative path or if the secure store cannot be initialized.
+    #[cfg(target_os = "android")]
+    pub fn android(files: &Path) -> Result<Self, CoreError> {
+        if !files.is_absolute() {
+            return Err(CoreError::NoDataDir);
+        }
+        keyring::set_default_store(android_native_keyring_store::Store::new()?);
+        Ok(Self {
+            data_dir: files.join("data"),
+            cache_dir: files.join("cache"),
+            secrets: SecretStorage::Keyring,
+            device_name: "Ferrolattice (Android)".to_owned(),
         })
     }
 
@@ -94,7 +127,7 @@ impl BackendConfig {
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub enum SecretStorage {
-    /// The OS keyring (Secret Service on Linux, Credential Manager on Windows).
+    /// The OS keyring (Secret Service on Linux, Credential Manager on Windows, Android Keystore).
     Keyring,
     /// Process memory, shared between clones. Only for tests.
     Memory(MemorySecrets),

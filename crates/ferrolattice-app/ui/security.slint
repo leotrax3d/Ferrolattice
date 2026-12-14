@@ -637,7 +637,7 @@ component RecoveryKeyCard inherits VerticalLayout {
             label: @tr("Copied");
         }
 
-        Button {
+        if !Setup.mobile: Button {
             text: @tr("Save as file…");
             primary: false;
             clicked => {
@@ -1054,7 +1054,7 @@ export component SecurityDialogs inherits Rectangle {
             self.focus();
         }
         key-pressed(event) => {
-            if event.text == Key.Escape {
+            if Setup.is-back(event.text) {
                 Security.close-dialog();
                 return accept;
             }

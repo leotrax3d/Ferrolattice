@@ -3409,3 +3409,80 @@ msgstr "Erneut versuchen"
 msgctxt "Timeline"
 msgid "Loading older messages"
 msgstr "Ältere Nachrichten werden geladen"
+
+#: ui/chat_view.slint
+msgctxt "ChatHeader"
+msgid "Call options"
+msgstr "Anrufoptionen"
+
+#: ui/chat_view.slint
+msgctxt "ChatView"
+msgid "A call is in progress"
+msgstr "Ein Anruf läuft"
+
+#: ui/chat_view.slint
+msgctxt "ChatView"
+msgid "Join call"
+msgstr "Anruf beitreten"
+
+#: ui/overlays.slint
+msgctxt "CallDialog"
+msgid "Join this call?"
+msgstr "Diesem Anruf beitreten?"
+
+#: ui/overlays.slint
+msgctxt "CallDialog"
+msgid "Start a call?"
+msgstr "Anruf starten?"
+
+#: ui/overlays.slint
+msgctxt "CallDialog"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ui/overlays.slint
+msgctxt "CallDialog"
+msgid "Element Call (call.element.io) will open in your browser. The browser may ask for access to your microphone and, for video calls, your camera."
+msgstr "Element Call (call.element.io) öffnet sich im Browser. Der Browser fragt möglicherweise nach Zugriff auf dein Mikrofon und bei Videoanrufen auch auf deine Kamera."
+
+#: ui/overlays.slint
+msgctxt "CallDialog"
+msgid "Audio call"
+msgstr "Sprachanruf"
+
+#: ui/overlays.slint
+msgctxt "CallDialog"
+msgid "Video call"
+msgstr "Videoanruf"
+
+#: ui/main.slint
+msgctxt "CallStatus"
+msgid "Could not open the call."
+msgstr "Der Anruf konnte nicht geöffnet werden."
+
+#: ui/main.slint
+msgctxt "CallStatus"
+msgid "Call opened in your browser. Hang up there to stop your microphone and camera."
+msgstr "Der Anruf wurde im Browser geöffnet. Lege dort auf, damit Mikrofon und Kamera ausgeschaltet werden."
+
+#: ui/main.slint
+msgctxt "CallStatus"
+msgid "Dismiss"
+msgstr "Schließen"
+
+#: ui/main.slint
+msgctxt "CallStatus"
+msgid "End call"
+msgstr "Anruf beenden"
+
+msgctxt "IncomingCall"
+msgid "Incoming call: {}"
+msgstr "Anruf: {}"
+
+msgctxt "IncomingCall"
+msgid "Decline"
+msgstr "Ablehnen"
+
+msgctxt "IncomingCall"
+msgid "Answer"
+msgstr "Annehmen"

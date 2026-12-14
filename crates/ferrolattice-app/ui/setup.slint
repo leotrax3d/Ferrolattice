@@ -1,3 +1,4 @@
+import { PrivacyOptions } from "people_parts.slint";
 import { Theme } from "globals.slint";
 import { Avatar, Button, Icon, Icons, Spinner, StateMark } from "controls.slint";
 import { AppearancePanel } from "appearance.slint";
@@ -126,8 +127,8 @@ export component SetupWizard inherits Rectangle {
     min-width: 0px;
 
     card := Rectangle {
-        width: min(parent.width - 2 * Theme.space-4, Setup.step == 0 ? 880px : 560px);
-        height: min(parent.height - 2 * Theme.space-4, Setup.step == 0 ? 540px : 520px);
+        width: parent.width < 400px ? parent.width : min(parent.width - 2 * Theme.space-4, Setup.step == 0 ? 880px : 560px);
+        height: parent.height < 480px ? parent.height : min(parent.height - 2 * Theme.space-4, Setup.step == 0 ? 540px : 520px);
         background: Theme.surface;
         border-width: 1px;
         border-color: Theme.divider;
@@ -138,7 +139,7 @@ export component SetupWizard inherits Rectangle {
 
         VerticalLayout {
             padding: parent.width < 420px ? Theme.space-4 : Theme.space-6;
-            spacing: Theme.space-4;
+            spacing: card.height < 400px ? Theme.space-1 : Theme.space-4;
 
             HorizontalLayout {
                 spacing: Theme.space-3;
@@ -147,7 +148,7 @@ export component SetupWizard inherits Rectangle {
                     text: Setup.step == 0 ? @tr("Welcome to Ferrolattice")
                         : Setup.step == 1 ? @tr("Your Matrix account")
                         : Setup.step == 2 ? @tr("Security")
-                        : Setup.step == 3 ? @tr("Notifications and startup")
+                        : Setup.step == 3 && Setup.mobile ? @tr("SettingsPage" => "Privacy") : Setup.step == 3 ? @tr("Notifications and startup")
                         : @tr("Ready to chat");
                     vertical-alignment: center;
                 }
@@ -202,8 +203,9 @@ export component SetupWizard inherits Rectangle {
                     if Setup.step == 3: PageIn {
                         from: root.dir * Theme.motion-page;
                         spacing: Theme.space-5;
-                        NotificationOptions { }
-                        DesktopOptions { }
+                        if Setup.mobile: PrivacyOptions { }
+                        if !Setup.mobile: NotificationOptions { }
+                        if !Setup.mobile: DesktopOptions { }
                     }
                     if Setup.step == 4: PageIn {
                         from: root.dir * Theme.motion-page;
@@ -233,9 +235,10 @@ export component SetupWizard inherits Rectangle {
             }
 
             HorizontalLayout {
-                spacing: Theme.space-3;
+                spacing: card.width < 420px ? Theme.space-1 : Theme.space-3;
                 if Setup.step > 0: Button {
                     horizontal-stretch: 0;
+                    compact: card.width < 420px;
                     text: @tr("Back");
                     primary: false;
                     enabled: root.ready-to-leave;
@@ -249,6 +252,7 @@ export component SetupWizard inherits Rectangle {
                 }
                 if Setup.completed && Setup.step < 4: Button {
                     horizontal-stretch: 0;
+                    compact: card.width < 420px;
                     text: @tr("Close");
                     primary: false;
                     enabled: root.ready-to-leave;
@@ -256,6 +260,7 @@ export component SetupWizard inherits Rectangle {
                 }
                 if !Setup.completed && Setup.step != 1 && Setup.step < 4: Button {
                     horizontal-stretch: 0;
+                    compact: card.width < 420px;
                     text: @tr("Skip");
                     primary: false;
                     enabled: root.ready-to-leave;
@@ -266,6 +271,7 @@ export component SetupWizard inherits Rectangle {
                 }
                 Button {
                     horizontal-stretch: 0;
+                    compact: card.width < 420px;
                     text: Setup.step == 4 ? @tr("Start chatting") : @tr("Next");
                     enabled: root.ready-to-leave && (Setup.step != 1 || AppState.screen == 2);
                     clicked => {

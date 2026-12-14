@@ -1,3 +1,4 @@
+import { Setup } from "setup_state.slint";
 // Parts of a message bubble: pictures and videos, voice messages, file cards,
 // the quote of a reply and the reaction chips.
 
@@ -68,6 +69,7 @@ export component PictureBlock inherits Rectangle {
     clip: true;
     background: Theme.divider;
     accessible-role: button;
+    accessible-enabled: !Setup.mobile || root.item.media-kind != 2;
     accessible-label: root.item.file-name;
 
     if root.item.has-thumb: Image {
@@ -82,7 +84,7 @@ export component PictureBlock inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
     }
-    if root.item.media-kind == 2: Rectangle {
+    if !Setup.mobile && root.item.media-kind == 2: Rectangle {
         width: 48px;
         height: 48px;
         x: (parent.width - self.width) / 2;
@@ -124,13 +126,13 @@ export component PictureBlock inherits Rectangle {
             vertical-alignment: center;
         }
     }
-    KeyFocus {
+    if !Setup.mobile || root.item.media-kind != 2: KeyFocus {
         activated => {
             AppState.media-clicked(root.index);
         }
     }
 
-    TouchArea {
+    if !Setup.mobile || root.item.media-kind != 2: TouchArea {
         mouse-cursor: pointer;
         pointer-event(e) => {
             if e.button == PointerEventButton.right && e.kind == PointerEventKind.up {
@@ -274,15 +276,16 @@ export component FileBlock inherits Rectangle {
     background: Theme.divider.with-alpha(0.55);
     clip: true;
     accessible-role: button;
+    accessible-enabled: !Setup.mobile;
     accessible-label: root.item.file-name;
 
-    KeyFocus {
+    if !Setup.mobile: KeyFocus {
         activated => {
             AppState.media-clicked(root.index);
         }
     }
 
-    TouchArea {
+    if !Setup.mobile: TouchArea {
         mouse-cursor: pointer;
         pointer-event(e) => {
             if e.button == PointerEventButton.right && e.kind == PointerEventKind.up {
@@ -340,7 +343,7 @@ export component FileBlock inherits Rectangle {
                 label: @tr("Downloading");
             }
         }
-        if root.item.file-state != 1 && root.item.upload-progress < 0: Rectangle {
+        if !Setup.mobile && root.item.file-state != 1 && root.item.upload-progress < 0: Rectangle {
             width: 32px;
             height: 32px;
             y: (parent.height - self.height) / 2;

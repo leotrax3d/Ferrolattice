@@ -12,6 +12,8 @@
 mod audio;
 mod avatars;
 mod backend;
+#[cfg(feature = "calls")]
+mod calls;
 mod chat;
 mod config;
 mod convert;

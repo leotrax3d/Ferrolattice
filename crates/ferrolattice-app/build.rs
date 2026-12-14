@@ -1,4 +1,8 @@
 fn main() {
+    // Support Android devices with 16 KiB memory pages, including with NDK r27.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        println!("cargo::rustc-link-arg-cdylib=-Wl,-z,max-page-size=16384");
+    }
     // Translations are compiled into the binary, so no .mo files have to be
     // installed and the same build works on Windows and Linux. The language is
     // picked from the system locale at startup (English is the source language).

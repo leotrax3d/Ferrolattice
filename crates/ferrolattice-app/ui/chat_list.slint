@@ -1,6 +1,7 @@
 // Left column: header with own avatar and menu, search, filter chips and the
 // virtualized chat list.
 
+import { Setup } from "setup_state.slint";
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
 import { ChipButton, UnreadBadge } from "components.slint";
@@ -134,17 +135,51 @@ component RoomItem inherits Rectangle {
         }
     }
 
+    function room-menu(x: length, y: length) {
+        AppState.popup-room = root.room;
+        AppState.popup-x = touch.absolute-position.x + x;
+        AppState.popup-y = touch.absolute-position.y + y;
+        AppState.popup-menu = 3;
+    }
+
+    // A long press replaces right-click on touch screens. A recycled row
+    // must never open the menu for another room while the finger is down.
+    property <string> pressed-room;
+    property <bool> menu-shown;
+    hold := Timer {
+        running: false;
+        interval: 500ms;
+        triggered => {
+            self.stop();
+            if touch.pressed && root.pressed-room == root.room.id && !root.room.invite {
+                root.menu-shown = true;
+                root.room-menu(touch.pressed-x, touch.pressed-y);
+            }
+        }
+    }
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => {
-            root.clicked();
+            if !root.menu-shown && root.pressed-room == root.room.id {
+                root.clicked();
+            }
+        }
+        moved => {
+            if abs(self.mouse-x - self.pressed-x) > 10px || abs(self.mouse-y - self.pressed-y) > 10px {
+                hold.stop();
+            }
         }
         pointer-event(event) => {
+            if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                root.menu-shown = false;
+                root.pressed-room = root.room.id;
+                hold.restart();
+            }
+            if event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel {
+                hold.stop();
+            }
             if event.kind == PointerEventKind.up && event.button == PointerEventButton.right && !root.room.invite {
-                AppState.popup-room = root.room;
-                AppState.popup-x = self.absolute-position.x + self.mouse-x;
-                AppState.popup-y = self.absolute-position.y + self.mouse-y;
-                AppState.popup-menu = 3;
+                root.room-menu(self.mouse-x, self.mouse-y);
             }
         }
     }
@@ -407,7 +442,7 @@ export component ChatList inherits Rectangle {
                         AppState.open-first-chat();
                     }
                     key-pressed(event) => {
-                        if event.text == Key.Escape && self.text != "" {
+                        if Setup.is-back(event.text) && self.text != "" {
                             root.clear-search();
                             return accept;
                         }
@@ -451,10 +486,14 @@ export component ChatList inherits Rectangle {
             }
         }
 
-        // Filter chips
-        Rectangle {
+        // Scroll through filters when the space bar leaves too little room.
+        Flickable {
             height: 44px;
-            HorizontalLayout {
+            content-height: self.height;
+            content-width: max(self.width, filters.preferred-width);
+            filters := HorizontalLayout {
+                width: parent.content-width;
+                height: parent.height;
                 padding-left: Theme.space-3;
                 padding-right: Theme.space-3;
                 padding-top: 6px;

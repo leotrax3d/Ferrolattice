@@ -3,6 +3,7 @@
 // them, leave chat. Plus the confirmation dialog for leaving, removing,
 // banning and blocking.
 
+import { Setup } from "setup_state.slint";
 import { ListView } from "std-widgets.slint";
 import { Theme } from "globals.slint";
 import { Avatar, Button, Icon, IconButton, Icons, Spinner, SwitchRow, TextField, KeyFocus } from "controls.slint";
@@ -555,7 +556,7 @@ export component ChatInfoPanel inherits Rectangle {
 
         FocusScope {
             key-pressed(event) => {
-                if event.text == Key.Escape {
+                if Setup.is-back(event.text) {
                     People.close-info();
                     return accept;
                 }

@@ -36,7 +36,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const PASSWORD: &str = "correct horse battery staple";
 const REGISTRATION_TOKEN: &str = "ferrolattice-test";
-const WAIT: Duration = Duration::from_secs(60);
+const WAIT: Duration = Duration::from_mins(1);
 
 fn homeserver() -> String {
     std::env::var("FERROLATTICE_TEST_HOMESERVER")
