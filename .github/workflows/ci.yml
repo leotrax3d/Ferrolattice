@@ -91,13 +91,26 @@ jobs:
         with:
           targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@v2
-      - name: Build and inspect unsigned Android APK
+      - name: Check call permissions and message routing
+        run: node --test tools/relay.test.cjs
+      - name: Build and verify both Android packages
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.3.13750724"
           export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/27.3.13750724"
           bash packaging/android/build.sh --debug
+          bash packaging/android/verify.sh target/android/ferrolattice-unsigned.apk
+          bash packaging/android/test-apk.sh
+          bash packaging/android/verify.sh --signed --test-id target/android/ferrolattice-test.apk
+          (cd target/android && sha256sum ferrolattice-test.apk > ferrolattice-test.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ferrolattice-android-arm64-test
+          path: |
+            target/android/ferrolattice-test.apk
+            target/android/ferrolattice-test.apk.sha256
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: ferrolattice-android-arm64-unsigned

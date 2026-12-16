@@ -89,15 +89,7 @@ impl Bridge {
             driver,
             active,
         });
-        let app = Router::new()
-            .route("/", get(page))
-            .route("/relay.js", get(page))
-            .route("/start", post(relay))
-            .route("/send", post(relay))
-            .route("/poll", post(relay))
-            .route("/close", post(relay))
-            .layer(DefaultBodyLimit::max(1024 * 1024))
-            .with_state(session);
+        let app = routes(session);
 
         tokio::task::spawn_blocking(move || webbrowser::open(&launch))
             .await
@@ -122,6 +114,18 @@ impl Bridge {
             } => result,
         }
     }
+}
+
+fn routes(session: Arc<Session>) -> Router {
+    Router::new()
+        .route("/", get(page))
+        .route("/relay.js", get(page))
+        .route("/start", post(relay))
+        .route("/send", post(relay))
+        .route("/poll", post(relay))
+        .route("/close", post(relay))
+        .layer(DefaultBodyLimit::max(1024 * 1024))
+        .with_state(session)
 }
 
 async fn page(State(session): State<Arc<Session>>, headers: HeaderMap, uri: Uri) -> Response {
@@ -203,6 +207,63 @@ mod tests {
         let first = bind().await?;
         assert!(first.origin().starts_with("http://127.0.0.1:"));
         assert_ne!(first.origin(), bind().await?.origin());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn local_call_lifecycle() -> Result<(), Box<dyn std::error::Error>> {
+        use matrix_sdk::{
+            reqwest::Client,
+            widget::{WidgetDriver, WidgetSettings},
+        };
+
+        let bridge = bind().await?;
+        let origin = bridge.origin();
+        let widget = "https://call.element.io/#?widgetId=synthetic";
+        let settings = WidgetSettings::new("synthetic".into(), true, widget)?;
+        let (_driver, handle) = WidgetDriver::new(settings);
+        let (active, mut updates) = watch::channel(Activity::Waiting);
+        let app = routes(Arc::new(Session {
+            access: Access {
+                host: bridge.host,
+                origin: origin.clone(),
+                token: "synthetic".into(),
+            },
+            widget: Url::parse(widget)?,
+            driver: handle,
+            active,
+        }));
+        let server = tokio::spawn(async move { axum::serve(bridge.listener, app).await });
+        let client = Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(5))
+            .build()?;
+        let post = |path: &str| {
+            client
+                .post(format!("{origin}/{path}"))
+                .header("origin", origin.as_str())
+                .header("x-call-token", "synthetic")
+        };
+
+        let page = client.get(&origin).send().await?.error_for_status()?;
+        assert_eq!(page.headers()[header::CACHE_CONTROL], "no-store");
+        assert!(
+            page.headers()[header::CONTENT_SECURITY_POLICY]
+                .to_str()?
+                .contains("frame-ancestors 'none'")
+        );
+        assert!(!page.text().await?.contains("synthetic"));
+        let denied = client.post(format!("{origin}/start")).send().await?;
+        assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+        assert_eq!(post("start").send().await?.text().await?, widget);
+        assert!(matches!(*updates.borrow(), Activity::Waiting));
+        post("send").body(r#"{"api":"fromWidget","action":"content_loaded","widgetId":"synthetic","requestId":"1","data":{}}"#)
+            .send().await?.error_for_status()?;
+        assert!(matches!(*updates.borrow_and_update(), Activity::Connected));
+        assert_eq!(post("close").send().await?.status(), StatusCode::NO_CONTENT);
+        assert!(matches!(*updates.borrow(), Activity::Closed));
+        assert_eq!(post("start").send().await?.status(), StatusCode::GONE);
+        server.abort();
         Ok(())
     }
 

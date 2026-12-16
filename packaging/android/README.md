@@ -14,7 +14,23 @@ bash packaging/android/build.sh --debug
 
 Omit `--debug` for the optimized release profile. The script emits `target/android/ferrolattice-unsigned.apk`. Both variants require signing. The default rust-skia build can fetch a binary cache. For F-Droid see [the source build checklist](../fdroid/README.md).
 
-## Local installation
+## Install the isolated test app
+
+Download the `ferrolattice-android-arm64-test` artifact from a trusted CI run and extract it. Check the checksum with `sha256sum -c ferrolattice-test.apk.sha256` in the extracted folder. Install with `adb install ferrolattice-test.apk` or open the APK on the device.
+
+**Ferrolattice Test** uses the separate package ID `io.github.leotrax3d.ferrolattice.test`. It can coexist with the regular app. Each build uses a fresh temporary signing key. To try another build, protect any keys you need, then uninstall the previous **test app** first. This clears its private storage. Use a disposable Matrix account.
+
+To generate and validate this package locally after the unsigned build, run
+
+```sh
+bash packaging/android/verify.sh target/android/ferrolattice-unsigned.apk
+bash packaging/android/test-apk.sh
+bash packaging/android/verify.sh --test-id --signed target/android/ferrolattice-test.apk
+```
+
+These checks use OpenSSL and the zip and unzip utilities. They verify the manifest, permission list, ARM64 library, native entry points, 16 KiB alignment and test signature. Run `node --test tools/relay.test.cjs` to test the browser relay with synthetic messages.
+
+## Local installation with a persistent key
 
 Keep the test key private and outside the checkout. Create it once. These commands prompt for passwords.
 
